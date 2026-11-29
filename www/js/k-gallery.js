@@ -248,7 +248,7 @@
     el.img.setAttribute('src', src);
     if (el.img.complete && el.img.naturalWidth) layoutImg();
   }
-  function showItemSoft() { var it = curItem(); if (!it) return; var key = it.key + '|' + (it.kind === 'img' ? (G().url(S.id, it.ref) ? 1 : 0) : 0); if (key !== shown) showItem(false); }
+  function showItemSoft() { var it = curItem(); if (!it) return; var key = it.key + '|' + ((it.kind === 'img' ? G().url(S.id, it.ref) : posterUrl(it)) ? 1 : 0); if (key !== shown && !S.playing) showItem(false); }
   // 지금 고른 사진 · 영상을 큰 자리에 그린다. 눌러서 온 영상은 곧 틀 수 있게(autoPlay)
   function showItem(autoPlay) {
     var it = curItem(); hqTok++;
@@ -264,9 +264,10 @@
       else if (u) { setImgSrc(u); if (it.hq) startHq(it); }
       else { el.img.removeAttribute('src'); if (el.stage) layoutImg(); }
     } else {
-      shown = it.key + '|0';
+      var pu = posterUrl(it);
+      shown = it.key + '|' + (pu ? 1 : 0);
       el.hq.hidden = true;
-      var pu = posterUrl(it); if (pu) setImgSrc(pu); else el.img.removeAttribute('src');
+      if (pu) setImgSrc(pu); else el.img.removeAttribute('src');
       if (autoPlay) playVideo();
     }
     paintCap(); paintStage(); updateTiles();

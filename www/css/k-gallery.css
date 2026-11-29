@@ -137,7 +137,7 @@ html[data-style="light"] .kgx-vp.pose{background:radial-gradient(80% 70% at 50% 
 .kgx-sp{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:kgxSpin .8s linear infinite;flex:none}
 @keyframes kgxSpin{to{transform:rotate(360deg)}}
 .kgx-st.fail .kgx-sp{display:none}
-.kgx-hq{position:absolute;right:12px;top:12px;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(5,8,20,.66);color:#fff;font-size:12px;font-weight:800;z-index:3;pointer-events:none}
+.kgx-hq{position:absolute;right:12px;top:12px;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(24,30,58,.86);border:1px solid rgba(255,255,255,.22);color:#fff;font-size:12px;font-weight:800;z-index:6;pointer-events:none}
 .kgx-hq[hidden]{display:none}
 
 /* 화살표 · 이름표 */
