@@ -3979,7 +3979,8 @@
   APP_VERSION = 'v10.30';       // v10.30(O-0961·O-0960): 「만화」 — 서재 | 웹툰 탭, 웹툰 요일별·완결 전체 목록(표지 격자 3열·크게 보기 2열에서 작가 줄, 인기·업데이트·별점), 표지를 누르면 서재에 담지 않고 바로 읽기, 회차 1화부터/최신 화부터 정렬(작품별 기억), PC 만화도 서재에서 빼기(PC 보관 폴더로 옮김). 스위치 MANGA_BROWSE, versionCode 174. 서버는 manga_* 새 요청 종류 4개뿐, 새 권한·새 네이티브 코드 없음
   APP_VERSION = 'v10.31';       // v10.31(O-0967): 「만화」 — 웹툰 탭 위에 「플랫폼」 한 줄(칩 줄 + 전체 N곳)과 전체 플랫폼 시트(그룹·이름 찾기·★ 자주 보는 곳·▲▼·숨기기). 정식 플랫폼을 전부 목록에 보이게 하고, 앱에서 읽을 수 있는 곳(지금은 네이버웹툰, 시험을 통과한 곳은 PC가 알려 주는 대로 늘어남)은 인기·최신·검색·열기·읽기·담기, 나머지는 「확인 중」 또는 「정식 사이트 열기」. 스위치 MANGA_PLATFORMS · versionCode 175
   APP_VERSION = 'v10.32';       // v10.32(O-0980): 「만화」 읽기 화면에 「편하게 보기」 — 저절로 내리기(속도 5단계) · 화면을 톡 눌러 한 화면씩 · 음량 버튼으로 넘기기 · 읽는 동안 화면 켜 두기 · 다 읽으면 다음 화로 이어서(5초·연속 3화). 스위치 MANGA_EASY. 안드로이드 쪽에 음량 키 가로채기(KBridge.setVolumeKeys)가 들어가 새 APK 설치 필요, 새 권한 없음, 서버·PC 중계 변경 없음 · versionCode 176
-  APP_VERSION = 'v10.34';       // v10.34(O-0986): 케이 새 옷 28벌(서버 묶음 48벌) — 옷장 묶음 「캐주얼」「코스튬」 추가, 매일 자동 옷 바꾸기 목록에 일반 옷 19벌 추가(코스튬 9벌은 제외, js/k-outfit-auto.js 의 COSTUME_IDS). 앱 코드 판은 새 옷 이름·그림을 서버 목록에서 읽는다.
+  APP_VERSION = 'v10.35';       // v10.35(O-0987): 케이 「옷 사진 보기」 — 꾸미기 옷장 칸의 「사진」 단추 · 「지금 모습」의 「사진 보기」로 열어, 입지 않은 옷도 표정 5 · 전신 · 자세 7 · 인사/평소/말하기 영상을 한눈에 보고 한 장을 화면 가득(좌우 넘기기 · 두 손가락 확대 · 두 번 눌러 확대) 본다. 폭 700 이상은 왼쪽 격자 + 오른쪽 큰 사진. 서버 목록에 선명한 사진(files.hq)이 있으면 크게 볼 때 바꿔 보인다. 받는 진행을 막대 + 퍼센트로(보기 화면 · 옷 입히기 양쪽) · 15초 멈추면 「연결이 느립니다」 · 끝내 못 받으면 「받지 못했습니다 · 다시 받기」. 스위치 KW_GALLERY · KW_WAIT_PROGRESS · versionCode 179
+  // (v10.34 이전 설명)        // v10.34(O-0986): 케이 새 옷 28벌(서버 묶음 48벌) — 옷장 묶음 「캐주얼」「코스튬」 추가, 매일 자동 옷 바꾸기 목록에 일반 옷 19벌 추가(코스튬 9벌은 제외, js/k-outfit-auto.js 의 COSTUME_IDS). 앱 코드 판은 새 옷 이름·그림을 서버 목록에서 읽는다.
   // (v10.33 이전 설명)        // v10.33(O-0980): 「저절로 내리기」 속도를 5단계 → 7단계로(6 = 한 화면 약 2.5초, 7 = 약 1.8초). 1~5·기본값 3·옛 저장값 그대로. 네이티브·서버·PC 중계 변경 없음 · versionCode 177
   var PC_LAYOUT = 'on';  /* O-0929 v10.24 PC 화면 맞춤 — 'off' 면 <html data-pc="off"> 를 붙여 pc-layout.css 가 통째로 빠진다. 안드로이드 앱(Capacitor) 안에서도 끈다. */
   try { if (PC_LAYOUT === 'off' || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) document.documentElement.setAttribute('data-pc', 'off'); } catch (e) {}
@@ -7878,7 +7879,14 @@
    *   KW_SET_FADE     「설정」 탭을 올렸을 때 사진이 [뒤로] 줄 뒤로 비치지 않게 서서히 사라진다 · false = 예전처럼 비친다
    *   KW_FOLLOW_CSS   줄어드는 움직임을 CSS 가 스크롤에 붙여 돌린다(폰에서 떨리지 않게) · false = 스크립트가 스크롤마다 값을 적는 방식(실기기에서 CSS 방식이 이상할 때의 비상용) */
   var KW_FOLLOW = 'dock', KW_FOLLOW_SIZE = 0.20, KW_FOLLOW_WIDE = true, KW_SET_FADE = true, KW_FOLLOW_CSS = true;
-  try { if (window.KWFollow) KWFollow.init(KW_FOLLOW, { size: KW_FOLLOW_SIZE, wide: KW_FOLLOW_WIDE, setFade: KW_SET_FADE, css: KW_FOLLOW_CSS }); } catch (e) {}
+  /* O-0987 케이 「옷 사진 보기」 + 받기 진행 표시
+   *   KW_GALLERY        'on' = 옷장 칸의 「사진」 단추 · 「지금 모습」의 「사진 보기」 · 사진 보기 화면(js/k-gallery.js) · 'off' = 단추도 화면도 없다(v10.34 와 같다)
+   *   KW_WAIT_PROGRESS  'on' = 서버 옷을 눌러 받는 동안 막대 + 퍼센트 · 15초 멈추면 「연결이 느립니다」 · 끝내 못 받으면 「받지 못했습니다 [다시 받기]」 · 'off' = 예전 「받는 중」 글자 + 30초 뒤 거두기
+   *   둘 다 'off' 면 받는 흐름은 v10.34 그대로다(KChar.assets.config 가 불리지 않는다). 앱은 APK 라 끄려면 새 빌드가 필요하다 — 서버에서 끄는 길은 만들지 않았다(KW_* · KFS_UI 와 같은 방식). */
+  var KW_GALLERY = 'on', KW_WAIT_PROGRESS = 'on';
+  var kgalOn = KW_GALLERY === 'on' && !!window.KGallery && !!window.KChar && !!KChar.gallery;
+  try { if (window.KChar && KChar.assets && KChar.assets.config) KChar.assets.config({ track: kgalOn || KW_WAIT_PROGRESS === 'on', hq: kgalOn }); } catch (e) {}
+  try { if (window.KWFollow) KWFollow.init(KW_FOLLOW, { size: KW_FOLLOW_SIZE, wide: KW_FOLLOW_WIDE, setFade: KW_SET_FADE, css: KW_FOLLOW_CSS, prog: KW_WAIT_PROGRESS === 'on', retry: function (id) { kwWear(id); } }); } catch (e) {}
   // v9.6: 꾸미기 화면의 「옷 / 설정」 탭. 옷 탭 = 옷장만 · 설정 탭 = 설정만(목소리 → 움직임 → 음성 대화 효과음 → (폰만) 바탕화면 위젯 → 글자 크기 → 시작 인사).
   //   고른 탭은 저장하지 않는다 — 꾸미기를 열 때마다 「옷」에서 시작한다(예전 「옷 / 머리」 탭도 저장하지 않았다 → 남아 있는 옛 선택값이 없다).
   //   모르는 값(옛 'hair' 등)이 와도 「옷」으로 본다.
@@ -7954,6 +7962,7 @@
         if (multiCat && c !== lastCat) { lastCat = c; head = '<div class="kw-cat">' + esc(c || '기타') + ' <small>' + cats[c] + '벌</small></div>'; }
         return head + '<button type="button" class="kw-item' + (on ? ' on' : '') + '" data-outfit="' + esc(o.id) + '">' +
           '<span class="kw-th"><img src="' + esc(KChar.thumbUrl(o)) + '" alt="" loading="lazy">' + (on ? '<span class="kw-on">입는 중</span>' : '') +
+          (kgalOn ? '<span class="kw-gal" role="button" tabindex="0" data-kgal="' + esc(o.id) + '" aria-label="' + esc(o.name) + ' 사진 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" fill="currentColor"/></svg>사진</span>' : '') +     // O-0987: 입지 않고 사진만 보는 길(칸 본체를 누르면 지금처럼 바로 입는다)
           '</span>' +
           '<span class="kw-nm">' + esc(o.name) + '</span></button>';
       }).join('') +
@@ -7970,6 +7979,8 @@
     try { paintKwSyncNote(); } catch (e) {}           // (O-0487) 옷 맞추기가 실제로 켜져 있을 때만 「모든 기기에 함께 적용됩니다」
     var sb = $('kwShowBtn');                           // v9.19(O-0557) 패션쇼 단추 — 스위치가 켜져 있고 옷이 있을 때만
     if (sb) { sb.hidden = !kfsOn || !KChar.outfits().length; sb.classList.toggle('calm', !KChar.motionOn()); if (sb.parentNode) sb.parentNode.classList.toggle('has-show', !sb.hidden); }   // has-show: 폰 폭에서 안내 글을 둘째 줄로(k-fashion-show.css)
+    var gb = $('kwGalBtn'); if (gb) gb.hidden = !kgalOn;        // O-0987 「지금 모습」 카드의 「사진 보기」
+    try { if (window.KWFollow && KWFollow.repaint) KWFollow.repaint(); } catch (e) {}     // O-0987 목록을 다시 그렸으니 받는 중인 칸의 진행 표시를 바로 다시 붙인다
     renderKVoices();
     renderKFull();
     renderKIntro();
@@ -8484,6 +8495,14 @@
    * 무엇을 보일지(패션쇼 영상 → 인사 영상 → 서 있는 그림)와 받기는 KChar.show(k-character.js).
    *   KFS_UI   'on' = 단추가 보인다 · 'off' = 단추가 없다(v9.18 과 같은 화면 — 쇼 화면은 만들어지지도 않는다)
    *   KFS_SEG  한 벌 길이(초) — 패션쇼 영상(라2: 걸어 나와 → 한 바퀴 → 포즈)이 8초라 8 */
+  if (kgalOn) {                                          // O-0987 옷 사진 보기 — 목록 · 지금 옷 · 「이 옷 입기」(kwWear 와 같은 길)만 넘겨준다. 그림 · 받기는 KChar.gallery
+    KGallery.init({
+      list: function () { return kwSorted(KChar.outfits()).list; },
+      cur: function () { return KChar.outfit().id; },
+      wear: function (id) { return kwWear(id, { quiet: true }); },
+      toast: function (m) { toast(m); }
+    });
+  }
   var KFS_UI = 'off', KFS_SEG = 8;       // v9.48: 패션쇼 단추를 숨김('off') — 되살리려면 'on' 한 줄(쇼 화면 · 영상 · 그림 자산은 그대로 있다)
   var kfsOn = KFS_UI === 'on' && !!window.KFShow && !!window.KChar && !!KChar.show;
   if (kfsOn) {
@@ -8874,19 +8893,23 @@
     });
   });
   /* 옷장에서 옷 한 벌을 입는다 — 옷장 칸을 누를 때와 패션쇼 「이 옷 입기」(O-0557)가 함께 쓰는 하나의 길(옷 맞추기 O-0487 도 KChar.setOutfit 의 onWear 로 그대로 따라간다) */
-  function kwWear(id) {
-    if (!window.KChar || !id) return;
+  function kwWear(id, opt) {                              // O-0987 opt.quiet = 사진 보기 화면이 부른 것 — 「받고 있습니다」 안내는 그 화면 안의 진행 표시가 대신한다. 돌려주는 값 = KChar.setOutfit 의 값
+    if (!window.KChar || !id) return false;
     var kmGhost = (window.KMotion && id !== KChar.outfit().id) ? KMotion.snap($('kwHero')) : null;   // v9.6(O-0387): 바꾸기 직전 모습을 한 장 떠 둔다(효과용 — 옷은 아래에서 즉시 바뀐다)
     var sr = KChar.setOutfit(id);
-    if (sr === 'pending') { toast('옷을 받고 있습니다. 잠시만 기다려 주십시오.'); return; }        // v9.5: 서버 옷 — 사진을 다 받으면 바로 갈아입는다
+    if (sr === 'pending') { if (!(opt && opt.quiet)) toast('옷을 받고 있습니다. 잠시만 기다려 주십시오.'); return sr; }        // v9.5: 서버 옷 — 사진을 다 받으면 바로 갈아입는다
     if (sr) { renderKWardrobe(); if (isOpen(chatView)) renderChat(); toast(KChar.outfit().name + josaRo(KChar.outfit().name) + ' 갈아입었습니다.');
       if (window.KMotion) KMotion.outfitSwap($('kwHero'), kmGhost); }                                 // 옷은 이미 바뀌었고, 그 위에 반짝임만 얹는다(0.6초 안)
+    return sr;
   }
   if ($('kWardrobeView')) $('kWardrobeView').addEventListener('click', function (ev) {
     var t = ev.target;
     if (!t.closest || !window.KChar) return;
     var rq = t.closest('[data-kreq]');
     if (rq) { openKDecorRequest(rq.getAttribute('data-kreq')); return; }
+    var kg = t.closest('[data-kgal]');                   // O-0987: 「사진」 단추는 입기보다 먼저 판정한다(칸 안에 들어 있다)
+    if (kg) { if (kgalOn) KGallery.open(kg.getAttribute('data-kgal'), { from: kg }); return; }
+    if (t.closest('#kwGalBtn')) { if (kgalOn) KGallery.open(KChar.outfit().id, { from: $('kwGalBtn') }); return; }
     var it = t.closest('[data-outfit]');
     if (it) { kwWear(it.getAttribute('data-outfit')); return; }
     var tr = t.closest('[data-try]');
@@ -8913,6 +8936,11 @@
       }
       KChar.voice.setPref(vn); renderKVoices(); toast(vn ? '이 기기 음성으로 읽어 드리겠습니다.' : '케이 기본 목소리로 읽어 드리겠습니다.');
     }
+  });
+  if ($('kwGrid')) $('kwGrid').addEventListener('keydown', function (ev) {          // O-0987: 「사진」 단추(span)는 키보드에서 Enter · Space 로
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    var kg = ev.target && ev.target.closest ? ev.target.closest('[data-kgal]') : null; if (!kg) return;
+    ev.preventDefault(); ev.stopPropagation(); kg.click();
   });
   // v9.7: 줄이 단추가 아니라 div(role=button)라 키보드(PC판)에서도 Enter·Space 로 고를 수 있게
   if ($('kwVoices')) $('kwVoices').addEventListener('keydown', function (ev) {
@@ -9743,6 +9771,7 @@
     if ($('syncGate') && isOpen($('syncGate'))) { hideSyncGate(); return true; }   // PC 연동 암호창도 뒤로가기로 닫히게
     if (isOpen(modal)) { closeModal(); return true; }
     if (window.KVStage && KVStage.isOpen()) { KVStage.close(); return true; }   // O-0490: 케이 목소리 무대 화면 → 꾸미기 「설정」으로(예시 소리도 멈춘다)
+    if (window.KGallery && KGallery.isOpen && KGallery.isOpen()) { KGallery.back(); return true; }   // O-0987: 케이 옷 사진 보기 → (확대 풀기 · 격자로 · 닫기) → 꾸미기 「옷」으로
     if (window.KFShow && KFShow.isOpen()) { KFShow.close(); return true; }      // O-0557: 케이 패션쇼 → 꾸미기 「옷」으로
     if (convoOn) { stopConvo(false); return true; }   // 연속 대화 중 뒤로 = 음성 대화 끝내기(화면 유지)
     if (chatRecording) { endListen('manualcancel'); return true; }   // 듣는 중 뒤로 = 이번 듣기 취소

@@ -118,6 +118,27 @@ html.kwf-docked .app::before{height:calc(var(--sat) + var(--rec-h, 0px) + 76px);
 .kw-item.kwf-wait .kw-th{border-color:var(--p1);border-style:dashed}
 .kw-item.kwf-wait .kw-th::after{content:"받는 중";position:absolute;left:6px;top:6px;padding:2px 8px;border-radius:999px;background:rgba(5,8,20,.72);color:#fff;
   font-size:11px;font-weight:800;line-height:1.5}                                 /* 「입는 중」 꼬리표와 같은 크기로 고정(글자 크기 설정을 따라 커지면 칸 속 얼굴을 가린다) */
+/* O-0987 받기 진행(스위치 KW_WAIT_PROGRESS): 누른 칸에 막대 + 퍼센트(app.js 가 data-prog 를 적을 때만) · 끝내 못 받으면 「다시 받기」 */
+.kw-item.kwf-wait .kw-th[data-prog]::after{content:"받는 중 " attr(data-prog) "%";font-variant-numeric:tabular-nums}
+.kw-item.kwf-wait .kw-th[data-prog]::before{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;z-index:2;
+  background:linear-gradient(90deg,var(--p1) var(--kwp,0%),rgba(255,255,255,.38) var(--kwp,0%));transition:background .25s linear}
+.kw-item.kwf-fail .kw-th{border-color:#E5484D;border-style:dashed}
+.kw-item.kwf-fail .kw-th::after{content:"↻ 다시 받기";position:absolute;left:6px;top:6px;padding:2px 8px;border-radius:999px;background:rgba(190,32,40,.9);color:#fff;
+  font-size:11px;font-weight:800;line-height:1.5}
+/* 화면 아래 진행 알림 — 칸이 화면 밖이어도 보인다. 밝은 · 어두운 화면 모두 같은 어두운 알약 */
+.kwp{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom, 0px));z-index:30;width:min(calc(100vw - 32px), 380px);box-sizing:border-box;
+  padding:10px 14px 12px;border-radius:16px;background:rgba(10,14,32,.94);color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);
+  display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;font-size:13.5px;line-height:1.35}
+.kwp[hidden]{display:none}
+.kwp-t{grid-column:1 / -1;display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-weight:700}
+.kwp-n{font-variant-numeric:tabular-nums;font-weight:800}
+.kwp-bar{grid-column:1 / -1;height:6px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden}
+.kwp-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#3B82F6,#22D3EE);transition:width .25s linear}
+.kwp.slow .kwp-bar i{background:repeating-linear-gradient(135deg,#F59E0B 0 8px,#FBBF24 8px 16px)}
+.kwp.fail{background:rgba(70,14,20,.96)}
+.kwp-btn{grid-column:1 / -1;min-height:44px;border:0;border-radius:12px;background:#fff;color:#7a1118;font:inherit;font-weight:800;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.kwp-bar i,.kw-item.kwf-wait .kw-th[data-prog]::before{transition:none}}
+
 
 /* ── 넓은 화면(폴드 펼침): 왼쪽에 사진을 붙여 두고 오른쪽에서 고른다(「옷」 · 「설정」 탭 모두). 폭은 홈 2단과 같은 760 ── */
 html.kwf-wide .app{max-width:760px}

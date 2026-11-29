@@ -50,6 +50,7 @@
   <link rel="stylesheet" href="css/k-intro.css"><!-- O-0116 시작 인사·전신 -->
   <link rel="stylesheet" href="css/k-voice-stage.css"><!-- O-0490 케이 목소리 고르는 화면(케이 무대) -->
   <link rel="stylesheet" href="css/k-fashion-show.css"><!-- O-0557 케이 패션쇼 -->
+  <link rel="stylesheet" href="css/k-gallery.css"><!-- O-0987 케이 옷 사진 보기(#kGallery · .kgx-* · 옷장 칸 「사진」 · 「사진 보기」 칩) -->
   <link rel="stylesheet" href="css/pc-layout.css"><!-- O-0929 v10.24 PC 화면 맞춤(폭 1024px 이상·마우스일 때만 — 폰은 그대로). 반드시 마지막에 -->
 </head>
 <body>
@@ -555,6 +556,8 @@
         <div class="kw-hero-main">
           <span class="kface wide" data-kface="wardrobe" data-khd aria-hidden="true"></span>
           <div class="kw-hero-cap"><small>지금 모습</small><b id="kwCurName">버건디 정장</b></div>
+          <!-- O-0987: 이 옷의 사진 · 영상을 입지 않고 크게 보는 길(스위치 KW_GALLERY 가 켜져 있을 때만 보인다) -->
+          <button type="button" class="kw-gal-chip" id="kwGalBtn" hidden aria-label="지금 모습 사진 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" fill="currentColor"/></svg>사진 보기</button>
         </div>
         <!-- O-0116: 전신(있는 옷만 보임). 누르면 인사 영상 -->
         <button type="button" class="kw-fb" id="kwFull" aria-label="케이 전신 보기 — 누르면 인사합니다">
@@ -965,6 +968,7 @@
 <script src="js/smartoffice/so-core.js"></script><!-- S-Office 공통 틀 — 형식 모듈(js/smartoffice/<형식>/so-<형식>.js)은 처음 열 때 불러온다 -->
 <script src="js/k-voice-stage.js"></script><!-- O-0490 케이 목소리 고르는 화면(케이 무대) — 화면 틀만 미리 정의해 둔다(app.js 가 켠다) -->
 <script src="js/k-fashion-show.js"></script><!-- O-0557 케이 패션쇼 — 화면 틀만 미리 정의해 둔다(app.js 가 켠다) -->
+<script src="js/k-gallery.js"></script><!-- O-0987 케이 옷 사진 보기 — 화면 틀만 미리 정의해 둔다(app.js 가 켠다) -->
 <script src="js/k-character.js"></script>
 <script src="js/k-scene.js"></script><!-- v9.4 일하는 케이(장면·한마디) -->
 <script src="js/k-clips.js"></script><!-- O-0616 일할 때 케이 영상(녹음 준비·PC 받음·명함·건강) — k-scene.js 가 reset 때 부른다 -->

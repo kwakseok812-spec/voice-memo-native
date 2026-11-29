@@ -415,6 +415,8 @@
     if (!kind || kind === 'video' || kind === 'bow') { add(f.bow); add(f.bow_poster); add(f.bow_alt); add(f.bow_alt_poster); }
     // v9.19(O-0557) 패션쇼 영상: 「전부」(기기 정리 kaGc 가 남길 것)에는 넣고, 입을 때 받는 「영상」 묶음(video)에는 넣지 않는다 — 패션쇼를 열 때만 받는다(KChar.show.ensure)
     if (!kind || kind === 'show') { add(f.show); add(f.show_poster); }
+    // O-0987 「옷 사진 보기」 크게 볼 때 쓰는 선명한 사진(files.hq — 표정 · 전신). 「전부」(기기 정리 kaGc 가 남길 것)에는 넣고(보기 화면이 켜진 기기만), 입을 때 받는 묶음(core · pose · video)에는 넣지 않는다 — 크게 볼 때만 한 장씩 받는다.
+    if (kind === 'hq' || (hqOn && !kind)) add(f.hq);
     return out;
   }
   function kaHas(names) { var S = window.KStore; return !!S && names.every(function (n) { return S.has(n); }); }
@@ -475,7 +477,7 @@
     Object.keys(ka.eff).forEach(function (id) { kaNames(ka.eff[id]).forEach(function (n) { if (S.has(n)) names.push(n); }); });
     return S.load(names);
   }
-  function kaRepaint() { compose(); refreshAll(true); notify(); writePlan(); }
+  function kaRepaint() { compose(); refreshAll(true); notify(); writePlan(); jobsTouch(); }
   var KA_LIST_MS = 8000, KA_FILE_MS = 45000;      // 시간 제한: 목록 8초 · 파일 45초(느린 연결의 0.7MB 영상 기준). 넘으면 그만두고 다음 기회에 다시
   // 시간 제한이 있는 받기(멈춘 연결 때문에 영영 끝나지 않는 일이 없게). 넘으면 요청을 끊고 실패로 돌려준다.
   function kaTimed(url, opt, ms) {
@@ -665,7 +667,7 @@
       else if (JSON.stringify(ka.eff[e.id]) !== JSON.stringify(e)) {
         // 파일은 그대로이고 설명 값만 바뀐 경우(이름·자막 시점 등)는 바로 새 것으로
         //   v9.19(O-0557): 패션쇼 영상만 더해지거나 바뀐 경우도 바로 새 것으로(쇼 영상은 입을 때 받는 파일이 아니다)
-        var shw = kaNames(e, 'show');
+        var shw = kaNames(e, 'show').concat(kaNames(e, 'hq'));      // O-0987: 선명한 사진(hq)만 더해지거나 바뀐 경우도 바로 새 것으로(입을 때 받는 파일이 아니다)
         if (kaNames(e).every(function (n) { return shw.indexOf(n) >= 0 || kaNames(ka.eff[e.id]).indexOf(n) >= 0; })) ka.eff[e.id] = e;
       }
     });
@@ -730,6 +732,107 @@
       });
     });
   }
+  /* ====================== O-0987 받기 진행(막대 + 퍼센트) · 옷 사진 보기 ======================
+   * 「받는 중」만 보이고 끝이 안 나 고장처럼 보이던 것을 막으려고, 받는 일마다 「일(job)」을 하나 적어 둔다 — 일 하나 = 파일 이름 묶음.
+   *   · 퍼센트 = 받은 파일 크기 합 ÷ 전체(서버 목록의 bytes 가 다 있으면 크기로, 아니면 파일 개수로). 한 파일 안에서는 올라가지 않는다(받는 함수는 그대로 — 파일 하나는 통째로 받는다).
+   *   · 멈춤 = 받은 양이 STALL_MS(15초) 동안 늘지 않으면 slow. 실패 = 그 일이 끝났는데 못 받은 파일이 남음(fail) → 화면이 「받지 못했습니다 · 다시 받기」를 그린다.
+   *   · 일 이름: 'wear:옷id'(입히려고 받기 — setOutfit) · 'gal:옷id'(사진 보기가 받는 사진) · 'one:파일이름'(선명한 사진 · 영상 한 개).
+   * 스위치(app.js: KW_GALLERY · KW_WAIT_PROGRESS)가 둘 다 꺼져 있으면 config 가 불리지 않아 trk=false → 입히기 길은 v10.34 그대로다.
+   * 보기 화면이 받는 것은 사진(표정 · 전신 · 자세)뿐이다. 영상 · 선명한 사진은 누르거나 크게 볼 때 한 개씩 받는다. */
+  var trk = false, hqOn = false, STALL_MS = 15000;
+  var jobs = {};
+  function uniq(a) { return a.filter(function (n, i, x) { return n && x.indexOf(n) === i; }); }
+  function nameOf(ref) { return isKs(ref) ? ref.slice(3) : ''; }
+  function jobCalc(j) {
+    var S = window.KStore, by = (ka.m && ka.m.bytes) || {}, bytes = j.names.every(function (n) { return by[n] > 0; });
+    var tot = 0, got = 0, d = 0;
+    j.names.forEach(function (n) { var x = bytes ? by[n] : 1; tot += x; if (S && S.url(n)) { got += x; d++; } });
+    return { total: j.names.length, done: d, w: got, wt: tot };
+  }
+  function jobTouch(j) { var c = jobCalc(j); if (c.w > j.w) { j.w = c.w; j.last = Date.now(); } return c; }
+  function jobsTouch() { Object.keys(jobs).forEach(function (k) { if (jobs[k].state === 'run') jobTouch(jobs[k]); }); }
+  function jobBegin(key, names) {
+    var j = jobs[key]; if (j && j.state === 'run') return j;
+    j = jobs[key] = { key: key, names: uniq(names), state: 'run', w: -1, last: Date.now(), p: null };
+    var c = jobTouch(j); if (!j.names.length || c.done >= c.total) j.state = 'ok';
+    return j;
+  }
+  function jobFinish(j) { if (!j) return; var c = jobCalc(j); j.state = (c.done >= c.total) ? 'ok' : 'fail'; j.p = null; }
+  // 지금 이 일의 모습: { state: none | run | ok | fail, pct, done, total, slow, missing }
+  function progress(key) {
+    var j = jobs[key]; if (!j) return { state: 'none', pct: 0, done: 0, total: 0, slow: false, missing: 0 };
+    var c = jobTouch(j), all = c.done >= c.total, st = (j.state === 'run' && all) ? 'ok' : j.state;
+    if (st === 'ok') j.state = 'ok';
+    return { state: st, pct: all ? 100 : Math.min(99, Math.floor(100 * c.w / (c.wt || 1))), done: c.done, total: c.total, slow: st === 'run' && (Date.now() - j.last) >= STALL_MS, missing: c.total - c.done };
+  }
+  // 그 옷을 입히려고 받을 파일(ensureOutfit 이 받는 것과 같다: 사진 → 자세 그림 → 영상. 데이터 절약 모드는 영상 없음)
+  function wearNames(id) {
+    var e = showEntry(id); if (!e) return [];
+    return uniq(kaNames(e, 'core').concat(kaNames(e, 'pose')).concat(saveData() ? [] : kaNames(e, 'video')));
+  }
+  function jobFailText() {                                  // 왜 못 받았나를 쉬운 말로(서버 목록을 읽은 마지막 결과를 따른다)
+    var st = ka.state;
+    if (st === 'nopass') return '연동 암호를 넣으면 받을 수 있습니다';
+    if (st === 'badpass') return '연동 암호를 확인해 주십시오';
+    if (st === 'noserver' || st === 'bad' || st === 'empty') return '옷 목록을 불러오지 못했습니다';
+    return '';
+  }
+
+  /* ---- 사진 보기: 한 벌이 가진 그림 · 영상 목록 ----
+   * 어디서 읽나: 옷(findOutfit — 앱 안 13벌 + 서버 옷이 합쳐진 것)이 지금 쓰는 파일 이름을 그대로 쓴다(채팅 · 꾸미기가 보이는 것과 같은 그림).
+   * 선명한 사진(hq)만 서버의 가장 새 목록(showEntry)에서 읽는다 — 목록에 없으면 보통 사진 그대로. */
+  var GAL_EXPR = [['neutral', '평소'], ['smile', '미소'], ['cheer', '환호'], ['concern', '걱정'], ['thinking', '생각']];
+  var GAL_POSE = [['guide', '안내'], ['desk', '책상'], ['note', '메모'], ['report', '보고'], ['clip', '클립보드'], ['sorry', '사과'], ['idle', '얼굴']];   // idle = 얼굴 클로즈업(눈으로 확인)
+  function galItems(id) {
+    var o = findOutfit(id); if (!o) return [];
+    var e = showEntry(id), eh = ka.eff[id], hq = (e && e.files && e.files.hq) || (eh && eh.files && eh.files.hq) || {}, out = [];
+    function hqRef(n) { return n ? ks(n) : ''; }
+    GAL_EXPR.forEach(function (x) { var f = (o.expr || {})[x[0]]; if (f) out.push({ key: 'e:' + x[0], kind: 'img', group: 'expr', label: x[1], ref: f, hq: hqRef(hq.expr && hq.expr[x[0]]) }); });
+    if (o.fullbody) out.push({ key: 'b', kind: 'img', group: 'body', label: '전신', ref: o.fullbody, hq: hqRef(hq.fullbody) });
+    GAL_POSE.forEach(function (x) { var f = (o.poses || {})[x[0]]; if (f) out.push({ key: 'p:' + x[0], kind: 'img', group: 'pose', label: x[1], ref: f, hq: '' }); });
+    function vid(k, label, ref, poster) { if (ref) out.push({ key: 'v:' + k, kind: 'vid', group: 'vid', label: label, ref: ref, poster: poster || '', hq: '' }); }
+    vid('bow', '인사', o.bow, o.bowPoster);
+    (o.bowAlt || []).forEach(function (b, i) { vid('bow' + (i + 2), '인사 ' + (i + 2), b.video, b.poster); });
+    vid('idle', '평소', o.idle, ''); vid('talk', '말하기', o.talk, '');
+    var sr = showRefs(o); vid('show', '패션쇼', sr.show, sr.showPoster);
+    return out;
+  }
+  function galUrl(id, ref) { var o = findOutfit(id); return (o && ref) ? url(o, ref) : ''; }
+  function galNeed(names) { var S = window.KStore; return names.filter(function (n) { return n && !(S && S.url(n)); }); }
+  // 사진만 차례로 받는다(한 번에 하나). 연달아 2개 못 받으면 멈춘다(끊긴 연결에서 파일마다 45초씩 기다리지 않게) → 「받지 못했습니다 · 다시 받기」
+  function galEnsure(id, onEach) {
+    var key = 'gal:' + id, all = uniq(galItems(id).filter(function (i) { return i.kind === 'img'; }).map(function (i) { return nameOf(i.ref); })), j = jobs[key];
+    if (j && j.state === 'run' && j.p) return j.p;
+    j = jobBegin(key, all);
+    var need = galNeed(all);
+    if (!need.length) { j.state = 'ok'; return Promise.resolve(true); }
+    j.state = 'run';
+    j.p = (ka.m ? Promise.resolve() : kaFetchManifest(true)).then(function () {
+      var fails = 0;
+      return need.reduce(function (pr, n) {
+        return pr.then(function () {
+          if (fails >= 2 || !galNeed([n]).length) return;
+          return kaFetchFile(n).then(function (r) { if (r) fails = 0; else fails++; jobTouch(j); if (onEach) try { onEach(n); } catch (e) {} });
+        });
+      }, Promise.resolve());
+    }).then(function () { jobFinish(j); compose(); notify(); return j.state === 'ok'; }, function () { jobFinish(j); return false; });
+    return j.p;
+  }
+  // 한 장 · 한 영상을 받는다. what = 'hq'(선명한 사진) | 'main'(영상과 그 첫 장면). 일 이름 = 'one:' + 첫 파일 이름(galOneKey)
+  function galNames(it, what) { return uniq(what === 'hq' ? [nameOf(it.hq)] : [nameOf(it.ref), nameOf(it.poster)]); }
+  function galOneKey(it, what) { var n = galNames(it || {}, what); return n.length ? 'one:' + n[0] : ''; }
+  function galFetch(it, what) {
+    var names = galNames(it || {}, what), key = galOneKey(it || {}, what);
+    if (!key || !galNeed(names).length) return Promise.resolve(true);
+    var j = jobs[key];
+    if (j && j.state === 'run' && j.p) return j.p;
+    j = jobBegin(key, names); j.state = 'run';
+    j.p = (ka.m ? Promise.resolve() : kaFetchManifest(true)).then(function () { return kaFetchAll(galNeed(names), function () { jobTouch(j); }); })
+      .then(function () { jobFinish(j); return j.state === 'ok'; }, function () { jobFinish(j); return false; });
+    return j.p;
+  }
+  function kaConfig(o) { o = o || {}; trk = !!o.track; hqOn = !!o.hq; }
+
   /* ====================== v9.19(O-0557) 케이 패션쇼 ======================
    * 쇼는 옷마다 「패션쇼 동작 영상(show) → 전신 인사 영상(bow) → 서 있는 그림」 차례로 대신한다(js/k-fashion-show.js 가 그린다).
    * 영상 이름은 서버 목록(ka.m — 가장 새 목록)을 먼저 본다: 쇼 영상은 입을 때 받는 파일이 아니라서, 기억한 묶음(eff)이 옛것이어도 쇼는 새 목록의 영상을 쓴다.
@@ -823,7 +926,9 @@
     src = src === 'remote' ? 'remote' : 'user';
     if (so.pending) {                                   // (v9.5) 서버 옷: 사진을 다 받은 뒤에 입힌다. 'pending' 을 돌려준다(앱이 「받고 있습니다」 안내)
       ka.want = id; ka.wantSrc = src; ka.wantAt = at || Date.now();
-      ensureOutfit(id).then(function () { var o2 = findOutfit(id); if (ka.want === id && o2 && !o2.pending) { var s2 = ka.wantSrc, a2 = ka.wantAt; ka.want = ''; setOutfit(id, s2, a2); } });
+      var wj = trk ? jobBegin('wear:' + id, wearNames(id)) : null;     // O-0987: 받는 진행(막대 + 퍼센트)을 셀 수 있게 이 옷의 받을 파일을 적어 둔다(스위치 꺼짐이면 null — 예전 그대로)
+      var wearFail = function () { if (wj) { var o3 = findOutfit(id); wj.state = (o3 && !o3.pending) ? 'ok' : 'fail'; wj.p = null; if (ka.want === id) notify(); } };   // 끝내 다 못 받았다(받을 목록이 없는 경우 포함) — 예전에는 아무 안내 없이 끝났다. 화면이 「받지 못했습니다」를 그릴 수 있게 알린다
+      ensureOutfit(id).then(function () { var o2 = findOutfit(id); if (ka.want === id && o2 && !o2.pending) { var s2 = ka.wantSrc, a2 = ka.wantAt; ka.want = ''; if (wj) wj.state = 'ok'; setOutfit(id, s2, a2); } else wearFail(); }, wearFail);
       return 'pending';
     }
     ka.want = '';
@@ -1164,8 +1269,10 @@
     // v9.5 서버 자산
     assetsReady: assetsReady, bowState: bowState, callSet: callSet,
     show: { plan: showPlan, ensure: ensureShow, has: function (id) { var o = findOutfit(id); return !!(o && showRefs(o).show); } },   // v9.19(O-0557) 케이 패션쇼
+    gallery: { items: galItems, url: galUrl, ensure: galEnsure, fetch: galFetch, oneKey: galOneKey, hqUrl: function (it) { var n = it && nameOf(it.hq); return (n && window.KStore) ? KStore.url(n) : ''; }, failText: jobFailText },   // O-0987 옷 사진 보기(k-gallery.js)
     assets: { state: function () { return ka.state; }, refresh: function () { return kaFetchManifest(true); }, ensureOutfit: ensureOutfit, ensureThumbs: ensureThumbs,
               wanting: function () { return ka.want; }, saveData: saveData,
+              progress: progress, config: kaConfig,                       // O-0987 받기 진행(막대 + 퍼센트) · 스위치 연결
               // (O-0487) 받는 중인 옷이 누구의 것인지 · 그 기다림 접기 · 아는 옷인지
               wantInfo: function () { return ka.want ? { id: ka.want, src: ka.wantSrc || 'user', at: ka.wantAt || 0 } : null; },
               dropWant: function (src) { if (ka.want && (!src || (ka.wantSrc || 'user') === src)) ka.want = ''; },
