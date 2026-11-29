@@ -4,7 +4,7 @@
  * 이 파일은 두 가지만 한다.
  *  ① 순수 계산(화면·통신 없음 — 노드에서도 그대로 시험): 오늘이 며칠째인지(한국시간 새벽 4시 기준), 그날 입을 옷.
  *     · 모든 기기가 같은 코드·같은 목록(IDS)·같은 씨앗이라 폰과 PC판이 같은 옷을 낸다.
- *     · 20벌이 한 바퀴. 한 바퀴 안에서는 매일 다른 옷(섞어 놓은 순서대로), 바퀴가 바뀌는 날에도 어제 옷은 안 나온다.
+ *     · 39벌이 한 바퀴(v10.34 전에는 20벌). 한 바퀴 안에서는 매일 다른 옷(섞어 놓은 순서대로), 바퀴가 바뀌는 날에도 어제 옷은 안 나온다.
  *  ② 시작 전 준비(early): k-intro.js(시작 인사)보다 먼저 불려, 「오늘 옷」을 이 기기가 이미 입어 본 적이 있으면(인사 계획이 저장돼 있으면)
  *     저장된 옷·인사 계획을 오늘 옷으로 미리 바꿔 둔다 → 시작 인사가 처음부터 오늘 옷으로 나온다. 못 하면 아무것도 건드리지 않는다
  *     (그때는 app.js 가 시작 인사가 끝난 뒤 갈아입힌다 — 시작을 늦추지 않는다).
@@ -17,12 +17,19 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var LIST_VER = 1;                 // 옷 목록이 늘거나 빠질 때 올린다(그날부터 새 바퀴 순서). 옷 목록(서버 20벌)과 같은 순서로 적는다.
+  var LIST_VER = 2;                 // 옷 목록이 늘거나 빠질 때 올린다(그날부터 새 바퀴 순서). v2(O-0986): 일반 옷 19벌 추가 = 39벌 한 바퀴. 옷 목록(서버 묶음)과 같은 순서로 적는다.
   var IDS = [
     'burgundy_suit', 'navy_suit', 'bow_blouse', 'champagne_satin_blouse', 'floral_dress', 'black_dress', 'offshoulder',
     'red_evening', 'silver_halter', 'emerald_one_shoulder', 'purple_velvet', 'rosegold_sequin', 'sapphire_mandarin',
-    'white_bodycon', 'navy_wrap', 'camel_knit_bodycon', 'black_mini', 'cobalt_tube', 'champagne_slit_gown', 'white_vneck_gown'
+    'white_bodycon', 'navy_wrap', 'camel_knit_bodycon', 'black_mini', 'cobalt_tube', 'champagne_slit_gown', 'white_vneck_gown',
+    // v2(O-0986): 새 일반 옷 19벌(정장·블라우스 2 · 원피스·드레스 12 · 캐주얼 5)
+    'winter_coat', 'white_shirt_pencil',
+    'black_backless_gown', 'wine_satin_slip', 'red_velvet_mini', 'red_offshoulder_bodycon', 'black_leather_mini_dress', 'gold_sequin_halter',
+    'black_cutout_bodycon', 'black_blazer_dress', 'red_silk_qipao', 'pink_satin_bustier', 'lavender_satin_slip', 'white_halter_leather_skirt',
+    'crop_tee_denim', 'crop_top_leggings', 'grey_offshoulder_knit', 'black_turtleneck_knit', 'black_leather_jacket'
   ];
+  // 코스튬 9벌은 자동 바꾸기에 넣지 않는다(회의·학교에서 화면이 보일 때 저절로 뜨지 않게 — 대표님 답 대기). 넣기로 정해지면 아래 목록을 위 IDS 끝에 이어 붙이고 LIST_VER 를 올린다.
+  var COSTUME_IDS = ['bunny_girl', 'santa_girl', 'maid_costume', 'flight_attendant', 'catsuit_cat_ears', 'cheerleader', 'racing_model', 'police_costume', 'devil_costume'];
   var DAY = 86400000;
   var SHIFT = 5 * 3600000;          // 한국시간(+9시간)에서 새벽 4시를 하루의 시작으로(−4시간) = 세계시 기준 +5시간. 기기 시차 설정과 무관
   var AUTO_EARLY = true;
@@ -97,7 +104,7 @@
   }
 
   var api = {
-    LIST_VER: LIST_VER, IDS: IDS.slice(), DAY: DAY, SHIFT: SHIFT,
+    LIST_VER: LIST_VER, IDS: IDS.slice(), COSTUME_IDS: COSTUME_IDS.slice(), DAY: DAY, SHIFT: SHIFT,
     dayNum: dayNum, dayStart: dayStart, outfitFor: outfitFor, perm: perm,
     early: early, onFor: onFor,
     K: { ON: KEY_ON, SINCE: KEY_SINCE, DAY: KEY_DAY, PICK: KEY_PICK, EARLY: KEY_EARLY, PLANS: KEY_PLANS }
