@@ -31,6 +31,9 @@ html.kwf-docked .kw-gal-chip{opacity:0;pointer-events:none}                     
   font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
 .kgx.open{display:flex}
 .kgx button{font-family:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* O-0987 수정: 위 줄이 더 세서 어두운 바탕 위 흰 글자 지정을 밝은 화면에서 덮었다 — 흰 글자가 필요한 단추만 다시 흰색으로 */
+.kgx button.kgx-t,.kgx button.kgx-arr,.kgx button.kgx-play,.kgx button.kgx-wear,.kgx button.kgx-pr,.kgx button.kgx-str{color:#fff}
+.kgx button.kgx-wear[data-st="on"]{color:var(--muted)}
 .kgx svg{width:22px;height:22px;flex:none}
 
 /* 머리줄: 뒤로 · 옷 이름 · (넓은 폭) 이전/다음 옷 + 이 옷 입기 */
@@ -82,6 +85,7 @@ html:not([data-style="light"]) .kgx-prog.slow .kgx-pt{color:#FBBF24}
 .kgx-gh:first-child{margin-top:4px}
 .kgx-gh::after{content:"";flex:1;height:1px;background:var(--glass-b)}
 .kgx-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.kgx-grid.g-expr{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}                 /* 표정 5장은 한 줄에(4열이면 한 칸이 외톨이로 떨어졌다) */
 .kgx-t{position:relative;aspect-ratio:1/1;padding:0;border-radius:12px;overflow:hidden;border:2px solid var(--glass-b);background:#1a2140;color:#fff;transition:transform .12s ease,border-color .12s ease}
 html[data-style="light"] .kgx-t{background:#cfd6e9}
 .kgx-t img{width:100%;height:100%;object-fit:cover;display:block}
@@ -173,7 +177,7 @@ html[data-style="light"] .kgx-vp.pose{background:radial-gradient(80% 70% at 50% 
 .kgx.wide .kgx-wctl{display:flex}
 .kgx.wide .kgx-bot{display:none}
 .kgx.wide .kgx-list{flex:none;width:308px;border-right:1px solid var(--glass-b);padding-bottom:20px}
-.kgx.wide .kgx-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kgx.wide .kgx-grid,.kgx.wide .kgx-grid.g-expr{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .kgx.wide .kgx-stage{display:block;position:relative;inset:auto;flex:1;min-width:0}
 .kgx.wide .kgx-ib .kgx-bk{display:block}
 .kgx.wide .kgx-ib .kgx-xx{display:none}

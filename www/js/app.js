@@ -8499,7 +8499,7 @@
     KGallery.init({
       list: function () { return kwSorted(KChar.outfits()).list; },
       cur: function () { return KChar.outfit().id; },
-      wear: function (id) { return kwWear(id, { quiet: true }); },
+      wear: function (id) { var r = kwWear(id, { quiet: true }); try { if (r === 'pending' && window.KWFollow && KWFollow.wait) KWFollow.wait(id); } catch (e) {} return r; },      // O-0987 수정: 화면을 닫아도 꾸미기 쪽에 같은 진행 · 실패 표시가 이어지게
       toast: function (m) { toast(m); }
     });
   }

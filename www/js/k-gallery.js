@@ -212,7 +212,7 @@
         part += '<button type="button" class="kgx-t ' + it.group + '" data-gi="' + i + '" aria-label="' + esc(it.label) + (it.kind === 'vid' ? ' 영상' : '') + '"><img alt="" decoding="async" draggable="false">' +
           (it.kind === 'vid' ? '<span class="kgx-tp">' + glyph('play') + '</span>' : '') + '<span class="kgx-tf">' + glyph('redo') + '</span><span class="kgx-tl">' + esc(it.label) + '</span></button>';
       }
-      if (part) h += '<div class="kgx-gh">' + GROUPS[gi][1] + '</div><div class="kgx-grid">' + part + '</div>';
+      if (part) h += '<div class="kgx-gh">' + GROUPS[gi][1] + '</div><div class="kgx-grid g-' + GROUPS[gi][0] + '">' + part + '</div>';
     }
     el.grid.innerHTML = h || '<div class="kgx-empty">사진이 없습니다</div>';
     el.tiles = el.grid.querySelectorAll('.kgx-t');
@@ -260,8 +260,8 @@
       var u = G().url(S.id, it.ref), hu = it.hq ? G().hqUrl(it) : '';
       shown = it.key + '|' + (u ? 1 : 0);
       el.hq.hidden = true;
-      if (hu) { setImgSrc(hu); prefetchHq(); }
-      else if (u) { setImgSrc(u); if (it.hq) startHq(it); }
+      if (hu) { setImgSrc(hu); if (bigNow()) prefetchHq(); }
+      else if (u) { setImgSrc(u); if (it.hq && bigNow()) startHq(it); }      // O-0987 수정: 선명한 사진은 크게 볼 때(폰 큰 사진 · 펼친 폭의 오른쪽 한 장)만 받는다 — 격자만 열어 둔 동안은 받지 않는다
       else { el.img.removeAttribute('src'); if (el.stage) layoutImg(); }
     } else {
       var pu = posterUrl(it);
@@ -273,6 +273,7 @@
     paintCap(); paintStage(); updateTiles();
   }
   // 선명한 사진: 받아서 디코딩이 끝난 뒤에 바꾼다(받는 동안 작은 「선명하게」 표시). 못 받으면 보통 사진 그대로 — 조용히.
+  function bigNow() { return S.wide || S.mode === 'big'; }
   function startHq(it) {
     var tok = hqTok; el.hq.hidden = false;
     G().fetch(it, 'hq').then(function (ok) {
