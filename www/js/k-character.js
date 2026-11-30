@@ -576,15 +576,19 @@
   // 기억한 묶음에 새 묶음 next 의 자리 중 「준비된 것」을 옮겨 적는다. first = 처음 부를 때(기기에 없는 옛 자리도 옮긴다).
   //   willGet = 이번에 받을 이름들({이름: 1}) — 이번에 받지 않을 새 파일이 든 자리(데이터 절약 모드의 영상)는 예전(v9.17)처럼 바로 새것으로 적는다(옛 영상을 붙잡지 않는다).
   //   돌려주는 값 { full: next 와 같아졌다, changed: 이번에 바뀐 것이 있다 }
-  function kaMergeSlots(id, next, first, willGet) {
+  //   only = (O-1003) 일부 자리만 옮긴다(g → true/false). 있으면 이름 · 설명 같은 낱개 값은 건드리지 않고, 다 옮겼어도 목록의 것으로 통째로 바꾸지 않는다.
+  function kaMergeSlots(id, next, first, willGet, only) {
     var cur = ka.eff[id] || next;
     if (cur === next || JSON.stringify(cur) === JSON.stringify(next)) return { full: true, changed: false };
     var m = JSON.parse(JSON.stringify(cur)), S = window.KStore, metaKeys = {};
     m.files = m.files || {};
     KA_SLOTS.forEach(function (g) { g.meta.forEach(function (k) { metaKeys[k] = 1; }); });
-    Object.keys(next).forEach(function (k) { if (k !== 'files' && !metaKeys[k]) m[k] = JSON.parse(JSON.stringify(next[k])); });   // 이름 · 설명 같은 값은 바로 새것
-    Object.keys(m).forEach(function (k) { if (k !== 'files' && !metaKeys[k] && !(k in next)) delete m[k]; });
+    if (!only) {
+      Object.keys(next).forEach(function (k) { if (k !== 'files' && !metaKeys[k]) m[k] = JSON.parse(JSON.stringify(next[k])); });   // 이름 · 설명 같은 값은 바로 새것
+      Object.keys(m).forEach(function (k) { if (k !== 'files' && !metaKeys[k] && !(k in next)) delete m[k]; });
+    }
     kaSlotList(cur, next).forEach(function (g) {
+      if (only && !only(g)) return;
       if (kaSlotVal(m, g) === kaSlotVal(next, g)) return;
       var nn = kaSlotNames(next, g), cn = kaSlotNames(m, g);
       var take = !nn.length || kaReady(nn) || (first && !(cn.length && cn.every(function (n) { return S.has(n); })))
@@ -594,7 +598,7 @@
       g.meta.forEach(function (k) { if (next[k] !== undefined) m[k] = next[k]; else delete m[k]; });
     });
     var full = kaSlotList(m, next).every(function (g) { return kaSlotVal(m, g) === kaSlotVal(next, g); });
-    if (full) m = next;                                   // 다 옮겼으면 목록의 것 그대로(다음 목록과 비교가 예전과 같게)
+    if (full && !only) m = next;                          // 다 옮겼으면 목록의 것 그대로(다음 목록과 비교가 예전과 같게)
     var changed = JSON.stringify(m) !== JSON.stringify(cur);
     if (changed) { ka.eff[id] = m; kaSave(); }
     return { full: full, changed: changed };
@@ -643,6 +647,55 @@
         });
       });
   }
+  /* (O-1003) 입지 않은 옷도 서버 목록의 인사 영상 변화를 따라간다.
+   *   예전에는 이미 쓰던 옷의 묶음(eff)이 「입었을 때」만 새 목록으로 넘어가서, 서버에서 인사 영상을 더하거나 바꾸거나 빼도 입지 않은 옷의 「옷 사진 보기」에는 옛 칸이 그대로였다.
+   *   옮기는 자리는 둘뿐이다: ① 인사 영상 짝(bow · bow_poster · bow_alt · bow_alt_poster + 길이 · 시점) ② 서버에서 빠진 영상 자리(평소 · 말하기 · 통화 · 장면 · 패션쇼). 사진 · 표정 · 전신 · 자세 그림은 건드리지 않는다.
+   *   파일: 입어 본 옷(사진을 받아 둔 옷) 또는 옛 인사 영상을 받아 둔 옷만, 데이터 절약 · 모바일 데이터가 아닐 때, 뒤에서 한 번에 하나씩 받고 다 받은 자리부터 바꾼다. 받아 두지 않은 옷 · 데이터 절약일 때는 이름만 새것으로 적고
+   *   파일은 그 옷을 입거나 사진 보기에서 누를 때 받는다. 지금 입은 옷 · 받는 중인 옷은 건드리지 않는다(ensureOutfit 이 맡는다). 못 받은 자리는 옛것 그대로 두고 다음 목록 때 다시 해 본다.
+   *   KA_IDLE_REFRESH 'off' = v10.35 와 같다. */
+  var KA_IDLE_REFRESH = 'on';
+  function kaBgOk() {                                   // 뒤에서 조용히 받아도 되는가 — 데이터 절약도 모바일 데이터도 아닐 때
+    if (saveData()) return false;
+    try { if (navigator.connection && navigator.connection.type === 'cellular') return false; } catch (e) {}
+    return true;
+  }
+  function kaIdleOnly(next) {                           // 옮길 자리: 인사 영상 짝 · 서버에서 빠진 영상 자리
+    return function (g) {
+      if (g.f.indexOf('bow') >= 0) return true;
+      if (g.f.indexOf('expr') >= 0) return false;       // 사진 묶음은 빠졌어도 여기서 바꾸지 않는다
+      return !kaSlotNames(next, g).length;
+    };
+  }
+  var kaIdle = { p: null, again: false };
+  function kaIdleRefresh() {
+    if (KA_IDLE_REFRESH !== 'on' || !ka.m || !window.KStore) return Promise.resolve(false);
+    if (kaIdle.p) { kaIdle.again = true; return kaIdle.p; }
+    var S = window.KStore, wear = outfit().id, bg = kaBgOk(), queue = [], changedAny = false, targets = [];
+    (ka.m.outfits || []).forEach(function (next) {
+      if (!next || !next.id || !/^[a-z0-9_]+$/i.test(next.id) || !next.files || typeof next.files !== 'object') return;
+      var id = next.id, cur = ka.eff[id];
+      if (!cur || id === wear || id === ka.want || JSON.stringify(cur) === JSON.stringify(next)) return;
+      var only = kaIdleOnly(next), willGet = {}, cn0 = kaNames(cur, 'core'), worn = cn0.length > 0 && cn0.every(function (n) { return S.has(n); });   // worn = 입어 본 옷(사진을 받아 둠)
+      kaSlotList(cur, next).forEach(function (g) {
+        if (!only(g) || kaSlotVal(cur, g) === kaSlotVal(next, g)) return;
+        var nn = kaSlotNames(next, g), cn = kaSlotNames(cur, g);
+        // 옛 영상을 기기에 받아 두었고(바꾸면 잃는다) 뒤에서 받아도 되면: 새 파일을 받은 뒤에 바꾼다. 아니면 지금 이름만 바꾼다.
+        if (bg && nn.length && ((cn.length && cn.every(function (n) { return S.has(n); })) || worn) && !kaReady(nn)) nn.forEach(function (n) { if (!S.url(n)) { willGet[n] = 1; queue.push(n); } });
+      });
+      targets.push({ id: id, next: next, only: only, willGet: willGet });
+    });
+    targets.forEach(function (t) { var r = kaMergeSlots(t.id, t.next, true, t.willGet, t.only); if (r.changed) changedAny = true; });
+    if (changedAny) { kaRepaint(); kaGc(); }
+    queue = uniq(queue).filter(function (n) { return !S.has(n) || !S.url(n); });
+    if (!queue.length) return Promise.resolve(changedAny);
+    kaIdle.p = kaFetchAll(queue, function () {              // 하나 받을 때마다: 다 준비된 자리는 새것으로
+      var ch = false;
+      targets.forEach(function (t) { if (t.id !== outfit().id && ka.eff[t.id]) { var r = kaMergeSlots(t.id, t.next, true, t.willGet, t.only); if (r.changed) ch = true; } });
+      if (ch) kaRepaint();
+    }).then(function () { kaGc(); kaRepaint(); return true; }, function () { return false; })
+      .then(function (v) { kaIdle.p = null; if (kaIdle.again) { kaIdle.again = false; kaIdleRefresh(); } return v; });
+    return kaIdle.p;
+  }
   // 어느 묶음에서도 쓰지 않는 저장 파일을 지운다(새 목록을 받은 뒤에만 부른다)
   function kaGc() {
     var S = window.KStore; if (!S || !ka.m) return;
@@ -689,7 +742,7 @@
         if (!m) { ka.state = 'empty'; return false; }            // 서버에 아직 목록이 없다 → 아무것도 바꾸지 않는다
         if (!kaAdopt(m)) { ka.state = 'bad'; return false; }     // 비었거나 형식이 이상한 목록 → 받아들이지 않고, 받아 둔 파일도 지우지 않는다
         ka.state = 'ok';
-        return kaDropWrong().then(kaLoadStored).then(function () { kaRepaint(); kaGc(); return ensureOutfit(outfit().id); }).then(function () { return true; });
+        return kaDropWrong().then(kaLoadStored).then(function () { try { kaIdleRefresh(); } catch (e) {} kaRepaint(); kaGc(); return ensureOutfit(outfit().id); }).then(function () { return true; });   // O-1003: 입지 않은 옷의 인사 영상 변화 반영(뒤에서 받는 것은 기다리지 않는다)
       }, function (e) { ka.fetching = null; ka.state = (e && e.status === 404) ? 'noserver' : (e && (e.status === 403 || e.status === 401 || e.status === 400)) ? 'badpass' : 'offline'; return false; });
     return ka.fetching;
   }

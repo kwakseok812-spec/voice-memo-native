@@ -3979,7 +3979,8 @@
   APP_VERSION = 'v10.30';       // v10.30(O-0961·O-0960): 「만화」 — 서재 | 웹툰 탭, 웹툰 요일별·완결 전체 목록(표지 격자 3열·크게 보기 2열에서 작가 줄, 인기·업데이트·별점), 표지를 누르면 서재에 담지 않고 바로 읽기, 회차 1화부터/최신 화부터 정렬(작품별 기억), PC 만화도 서재에서 빼기(PC 보관 폴더로 옮김). 스위치 MANGA_BROWSE, versionCode 174. 서버는 manga_* 새 요청 종류 4개뿐, 새 권한·새 네이티브 코드 없음
   APP_VERSION = 'v10.31';       // v10.31(O-0967): 「만화」 — 웹툰 탭 위에 「플랫폼」 한 줄(칩 줄 + 전체 N곳)과 전체 플랫폼 시트(그룹·이름 찾기·★ 자주 보는 곳·▲▼·숨기기). 정식 플랫폼을 전부 목록에 보이게 하고, 앱에서 읽을 수 있는 곳(지금은 네이버웹툰, 시험을 통과한 곳은 PC가 알려 주는 대로 늘어남)은 인기·최신·검색·열기·읽기·담기, 나머지는 「확인 중」 또는 「정식 사이트 열기」. 스위치 MANGA_PLATFORMS · versionCode 175
   APP_VERSION = 'v10.32';       // v10.32(O-0980): 「만화」 읽기 화면에 「편하게 보기」 — 저절로 내리기(속도 5단계) · 화면을 톡 눌러 한 화면씩 · 음량 버튼으로 넘기기 · 읽는 동안 화면 켜 두기 · 다 읽으면 다음 화로 이어서(5초·연속 3화). 스위치 MANGA_EASY. 안드로이드 쪽에 음량 키 가로채기(KBridge.setVolumeKeys)가 들어가 새 APK 설치 필요, 새 권한 없음, 서버·PC 중계 변경 없음 · versionCode 176
-  APP_VERSION = 'v10.35';       // v10.35(O-0987): 케이 「옷 사진 보기」 — 꾸미기 옷장 칸의 「사진」 단추 · 「지금 모습」의 「사진 보기」로 열어, 입지 않은 옷도 표정 5 · 전신 · 자세 7 · 인사/평소/말하기 영상을 한눈에 보고 한 장을 화면 가득(좌우 넘기기 · 두 손가락 확대 · 두 번 눌러 확대) 본다. 폭 700 이상은 왼쪽 격자 + 오른쪽 큰 사진. 서버 목록에 선명한 사진(files.hq)이 있으면 크게 볼 때 바꿔 보인다. 받는 진행을 막대 + 퍼센트로(보기 화면 · 옷 입히기 양쪽) · 15초 멈추면 「연결이 느립니다」 · 끝내 못 받으면 「받지 못했습니다 · 다시 받기」. 스위치 KW_GALLERY · KW_WAIT_PROGRESS · versionCode 179
+  APP_VERSION = 'v10.36';       // v10.36(O-1003): 케이 옷 — 입지 않은 옷도 서버의 인사 영상 변화가 반영된다(옷 사진 보기에 인사 칸이 맞게 나온다). 서버에서 뺀 영상 칸은 입지 않은 옷에서도 빠진다. 데이터 절약 모드에서 인사 영상이 없는 옷의 전신을 처음 누르면 받은 뒤 바로 재생. 화면 문구·배치 변경 없음. 스위치 KA_IDLE_REFRESH(k-character.js) · KW_BOW_AUTOPLAY · versionCode 180
+  // (v10.35 이전 설명)        // v10.35(O-0987): 케이 「옷 사진 보기」 — 꾸미기 옷장 칸의 「사진」 단추 · 「지금 모습」의 「사진 보기」로 열어, 입지 않은 옷도 표정 5 · 전신 · 자세 7 · 인사/평소/말하기 영상을 한눈에 보고 한 장을 화면 가득(좌우 넘기기 · 두 손가락 확대 · 두 번 눌러 확대) 본다. 폭 700 이상은 왼쪽 격자 + 오른쪽 큰 사진. 서버 목록에 선명한 사진(files.hq)이 있으면 크게 볼 때 바꿔 보인다. 받는 진행을 막대 + 퍼센트로(보기 화면 · 옷 입히기 양쪽) · 15초 멈추면 「연결이 느립니다」 · 끝내 못 받으면 「받지 못했습니다 · 다시 받기」. 스위치 KW_GALLERY · KW_WAIT_PROGRESS · versionCode 179
   // (v10.34 이전 설명)        // v10.34(O-0986): 케이 새 옷 28벌(서버 묶음 48벌) — 옷장 묶음 「캐주얼」「코스튬」 추가, 매일 자동 옷 바꾸기 목록에 일반 옷 19벌 추가(코스튬 9벌은 제외, js/k-outfit-auto.js 의 COSTUME_IDS). 앱 코드 판은 새 옷 이름·그림을 서버 목록에서 읽는다.
   // (v10.33 이전 설명)        // v10.33(O-0980): 「저절로 내리기」 속도를 5단계 → 7단계로(6 = 한 화면 약 2.5초, 7 = 약 1.8초). 1~5·기본값 3·옛 저장값 그대로. 네이티브·서버·PC 중계 변경 없음 · versionCode 177
   var PC_LAYOUT = 'on';  /* O-0929 v10.24 PC 화면 맞춤 — 'off' 면 <html data-pc="off"> 를 붙여 pc-layout.css 가 통째로 빠진다. 안드로이드 앱(Capacitor) 안에서도 끈다. */
@@ -7999,6 +8000,16 @@
    *   둘 다 예전 값이면 v9.9 와 똑같이 움직인다. 인사 영상이 없는 옷 · 움직임을 끈 기기 · 다른 머리 조합은 전신 사진 그대로다. */
   var KW_FB_STILL = 'poster', KW_BOW_END = 'hold';
   var kwFullKey = null;
+  /* O-1003 KW_BOW_AUTOPLAY: 'on' = 인사 영상이 아직 없는 옷의 전신을 눌러 받기 시작했으면, 다 받은 뒤 같은 옷 · 같은 화면이면 바로 튼다(예전에는 한 번 더 눌러야 했다). 'off' = v10.35 와 같다. */
+  var KW_BOW_AUTOPLAY = 'on', kwBowWait = '';
+  function kwBowAutoplay(wid) {
+    try {
+      var fb = $('kwFull');
+      if (!fb || !window.KChar || KChar.outfit().id !== wid || !isOpen($('kWardrobeView')) || fb.classList.contains('bowing')) return;
+      if (!(KChar.bowUrl && KChar.bowUrl()) || !KChar.motionOn()) return;
+      fb.click();
+    } catch (e) {}
+  }
   function kwFullStill() {                                 // 전신 칸에 깔 그림: 다음에 틀 인사 영상의 첫 장면(없으면 전신 사진)
     var u = KChar.fullbodyUrl(), nx = null;
     try { if (u && KW_FB_STILL === 'poster' && KChar.bowPeek && KChar.motionOn()) nx = KChar.bowPeek(); } catch (e) { nx = null; }
@@ -8046,7 +8057,18 @@
     if (!bow) {                                            // v9.4: 인사 영상이 없는 옷 — 눌러도 아무 일 없던 것을 한 줄 안내로
       toast('인사 영상은 준비 중입니다');
       // v9.5: 서버 목록에는 있는데 아직 못 받은 영상이면 지금 받는다(데이터 절약 모드여도 — 직접 누르셨으므로). 받으면 「눌러 보세요」가 뜬다.
-      try { if (KChar.bowState && KChar.bowState() === 'pending' && KChar.assets) KChar.assets.ensureOutfit(KChar.outfit().id, { bow: true }); } catch (e) {}
+      try {
+        if (KChar.bowState && KChar.bowState() === 'pending' && KChar.assets) {
+          var wid = KChar.outfit().id;
+          var pw = KChar.assets.ensureOutfit(wid, { bow: true });
+          // O-1003: 받고 나면 한 번 더 누르지 않아도 바로 틀어 준다(데이터 절약 모드에서 처음 누른 경우). 그사이 옷을 바꾸거나 화면을 닫았으면 틀지 않는다.
+          if (KW_BOW_AUTOPLAY === 'on' && kwBowWait !== wid) {
+            kwBowWait = wid;
+            var done = function () { if (kwBowWait === wid) kwBowWait = ''; kwBowAutoplay(wid); };
+            if (pw && pw.then) pw.then(done, done); else done();
+          }
+        }
+      } catch (e) {}
       return;
     }
     if (!KChar.motionOn() || !v) return;                  // 움직임 꺼짐 → 사진 그대로
