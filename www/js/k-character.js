@@ -659,10 +659,13 @@
     try { if (navigator.connection && navigator.connection.type === 'cellular') return false; } catch (e) {}
     return true;
   }
-  function kaIdleOnly(next) {                           // 옮길 자리: 인사 영상 짝 · 서버에서 빠진 영상 자리
+  // 허용 목록: 이 열쇠들만 「영상」으로 보고 옮기거나 뺀다. 목록에 없는 열쇠(thumb · poses · hq · expr · avatar · fullbody · expr_hd · 앞으로 생길 새 열쇠)는 어떤 경우에도 건드리지 않는다.
+  var KA_VIDEO_KEYS = { bow: 1, bow_poster: 1, bow_alt: 1, bow_alt_poster: 1, idle: 1, talk: 1, pose_videos: 1, scene_clips: 1,
+                        call_poster: 1, call_listen: 1, call_think: 1, call_talk: 1, show: 1, show_poster: 1 };
+  function kaIdleOnly(next) {                           // 옮길 자리: 인사 영상 짝(바뀜 · 더해짐 · 빠짐) · 서버에서 빠진 영상 자리(빠짐만)
     return function (g) {
+      if (!g.f.length || !g.f.every(function (k) { return KA_VIDEO_KEYS[k] === 1; })) return false;   // 영상 열쇠로만 이뤄진 자리만
       if (g.f.indexOf('bow') >= 0) return true;
-      if (g.f.indexOf('expr') >= 0) return false;       // 사진 묶음은 빠졌어도 여기서 바꾸지 않는다
       return !kaSlotNames(next, g).length;
     };
   }
