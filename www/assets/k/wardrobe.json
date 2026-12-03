@@ -1,5 +1,5 @@
 {
- "version": 5,
+ "version": 6,
  "default": "burgundy_suit",
  "expressions": [
   "neutral",
@@ -28,8 +28,6 @@
    },
    "category": "정장·블라우스",
    "thumb": "thumb.jpg",
-   "idle": "idle.mp4",
-   "talk": "talk.mp4",
    "fullbody": "fullbody.jpg",
    "bow": "bow.mp4",
    "bow_poster": "bow_poster.jpg",
@@ -45,8 +43,20 @@
     "sorry": "pose_apology.webp",
     "idle": "pose_idle.webp"
    },
-   "bow_cue": 1.04,
-   "bow_len": 4.21
+   "bow_cue": 0.6,
+   "bow_len": 4.17,
+   "bow_alt": [
+    "bow2.mp4"
+   ],
+   "bow_alt_poster": [
+    "bow2_poster.jpg"
+   ],
+   "bow_alt_cue": [
+    0.5
+   ],
+   "bow_alt_len": [
+    4.17
+   ]
   },
   {
    "id": "navy_suit",

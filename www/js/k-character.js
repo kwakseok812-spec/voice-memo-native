@@ -103,7 +103,7 @@
   var VOICE_KEY = 'smart_k_voice';       // '' = 케이 목소리(PC 가 만든 소리) / 그 외 = 이 기기 음성 이름(글 채팅 [듣기]에서만 쓰인다)
   // wardrobe.json 을 못 읽어도(오프라인·오류) 앱이 깨지지 않게 최소 기본값
   var FALLBACK = { version: 1, default: 'burgundy_suit', outfits: [{ id: 'burgundy_suit', name: '버건디 정장',
-    expr: { neutral: 'expr_neutral.jpg' }, avatar: { neutral: 'av_neutral.jpg' }, thumb: 'thumb.jpg', idle: 'idle.mp4', talk: 'talk.mp4' }] };
+    expr: { neutral: 'expr_neutral.jpg' }, avatar: { neutral: 'av_neutral.jpg' }, thumb: 'thumb.jpg', idle: '', talk: '' }] };
   var data = { default: FALLBACK.default, outfits: FALLBACK.outfits.map(function (o) { return normOutfit(o); }) };
   var curId = '', listeners = [];
   var bundled = [];                        // 번들(wardrobe.json) 옷 — 서버 카탈로그를 다시 적용해도 중복되지 않게 따로 둔다
