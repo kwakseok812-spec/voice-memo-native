@@ -3988,6 +3988,7 @@
   APP_VERSION = 'v10.46';       // v10.46(O-1048): 케이 전신 사진 크기·위치 맞추기 — 레드 이브닝 · 실버 홀터 전신을 다른 옷과 같은 높이로 내림(앱 안 파일 교체, 이름 · 크기 그대로), 실버 홀터 전신 좌우 가장자리 검은 세로줄 제거. 화면 · 동작 · 문구 변경 없음 · versionCode 190
   APP_VERSION = 'v10.47';       // v10.47(O-1048): 케이 옷 4벌(네이비 정장·샴페인 새틴 블라우스·사파이어 차이나 칼라 드레스의 앱 안 파일 교체, 네이비 랩 원피스는 서버 묶음)을 새로 그린 그림으로 교체(이름 · 크기 그대로). 화면 · 동작 · 문구 변경 없음 · versionCode 191
   APP_VERSION = 'v10.50';       // v10.50(O-1059): 신상 10벌을 케이 옷장에 더해 60벌(정장·오피스 11 · 원피스 10 · 이브닝·파티 8 · 미니 원피스 13 · 캐주얼 7 · 유니폼·코스튬 11, 옷 목록은 서버에서 받는다) · 꽃무늬 원피스와 와인 새틴 슬립 원피스 인사 영상 교체 · 「▶ 전체보기」 60편 · versionCode 194 | v10.49(O-1057): 인사 영상을 새 몸으로 다시 만든 27벌에 맞춰 「전체보기」 자르기 표(GREET_TRIM)와 버건디 인사 영상(앱 안 파일)을 새 값으로 바꿈 | v10.48(O-1050): 케이 꾸미기 옷장 머리줄에 「▶ 전체보기」 — 옷 전부를 옷장 순서대로 옷마다 손 하트 인사 영상 한 편씩 이어서 본다(총 50편 · 앞뒤 정지 구간을 자르고 영상을 겹쳐 끊김 없이 · 묶음 건너뛰기 칩 · 와이파이가 아니면 받을 데이터 양을 먼저 묻는다 · 움직임 줄이기면 전신 그림 3초씩). 스위치 KFS_REEL · versionCode 192
+  APP_VERSION = 'v10.51';       // v10.51(O-1065): 옷장 「전체보기」를 열기 전에 서버 옷 목록을 맞춘다 — 새로 올라온 옷의 옷장 사진을 아직 못 받았으면 받는 동안 잠깐(최대 8초) 기다린 뒤 열어, 앱을 켠 직후 곧바로 열면 50벌로 고정되던 것을 60벌 전부로 · 스위치 KFS_LIST_SYNC · versionCode 195
   // (v10.39 이전 설명)        // v10.39(O-0990): 케이 옷 2벌(더스티 핑크 보우 블라우스 · 샴페인 새틴 블라우스) 새 전신 — 옷장 사진 · 전신이 새 그림으로 바뀐다(앱 안 파일 교체, 표정 · 작은 얼굴 · 자세는 그대로). 화면 · 동작 · 문구 변경 없음 · versionCode 183
   // (v10.38 이전 설명)        // v10.38(O-1005): 케이 옷 레드 이브닝(10번) 새 그림 — 옷장 사진 · 표정 5 · 전신 · 작은 얼굴이 새 그림으로 바뀐다(앱 안 파일 교체). 화면 · 동작 · 문구 변경 없음 · versionCode 182
   // (v10.37 이전 설명)        // v10.37(O-0990): 케이 옷 6벌(에메랄드 원숄더 · 실버 홀터 · 로즈골드 시퀸 · 퍼플 벨벳 · 사파이어 만다린 · 오프숄더) 새 그림 — 옷장 사진 · 표정 5 · 전신 · 작은 얼굴이 새 그림으로 바뀐다(앱 안 파일 교체). 화면 · 동작 · 문구 변경 없음 · versionCode 181
@@ -8545,6 +8546,22 @@
   var KFS_UI = 'off', KFS_SEG = 8;       // v9.48: 패션쇼 단추를 숨김('off') — 되살리려면 'on' 한 줄(쇼 화면 · 영상 · 그림 자산은 그대로 있다)
   var kfsReel = KFS_REEL === 'on' && !!window.KChar && !!KChar.greet;
   var kfsOn = (KFS_UI === 'on' || kfsReel) && !!window.KFShow && !!window.KChar && !!KChar.show;
+  /* O-1065 「전체보기」: 열기 전에 서버 옷 목록을 맞춘다(새로 올라온 옷의 옷장 사진을 아직 못 받았으면 받는 동안 잠깐 기다린다 — 최대 8초, 0.7초가 넘으면 한 줄 안내).
+   *   전체보기는 연 순간의 옷 목록으로 고정되기 때문에, 앱을 켠 직후 곧바로 열면 새 옷이 빠진 채(50벌) 열리던 것을 막는다. 못 받아도 가진 목록으로 연다.
+   *   KFS_LIST_SYNC 'off' 이면 v10.50 그대로(곧바로 연다). */
+  var KFS_LIST_SYNC = 'on';
+  var kfsOpening = false;
+  function kfsOpenFresh() {
+    if (kfsOpening) return;
+    var A = window.KChar && KChar.assets;
+    if (KFS_LIST_SYNC !== 'on' || !A || !A.listReady) { KFShow.open(); return; }
+    kfsOpening = true;
+    var done = false, tTell = 0, tCap = 0;
+    function go() { if (done) return; done = true; clearTimeout(tTell); clearTimeout(tCap); kfsOpening = false; try { KFShow.open(); } catch (e) {} }
+    tTell = setTimeout(function () { if (!done) { try { toast('옷 목록을 확인하고 있습니다.'); } catch (e) {} } }, 700);
+    tCap = setTimeout(go, 8000);
+    try { Promise.resolve(A.listReady()).then(go, go); } catch (e) { go(); }
+  }
   if (kfsOn) {
     KFShow.init({
       seg: KFS_SEG,
@@ -8563,7 +8580,7 @@
     if ($('kwShowBtn')) $('kwShowBtn').addEventListener('click', function () {
       try { if (kvPvStop()) renderKVoices(); } catch (e) {}       // 목소리 미리 듣기 · 전신 인사가 돌고 있으면 멈춘다(쇼는 소리가 없다)
       try { stopKFullBow(); } catch (e) {}
-      KFShow.open();
+      kfsOpenFresh();
     });
   }
   if (window.KChar) {

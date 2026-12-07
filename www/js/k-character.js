@@ -833,6 +833,22 @@
       });
     });
   }
+  /* O-1065 「전체보기」를 열기 전에 서버 옷 목록을 맞춘다. 전체보기는 연 순간의 옷 목록으로 고정되는데, 서버에 새로 올라온 옷은 옷장 사진(thumb)을 기기에 받은 뒤에야
+   *   목록(KChar.outfits())에 들어간다 — 앱을 켠 직후 곧바로 「전체보기」를 누르면 새 옷이 빠진 채(예: 50벌) 고정됐다. 그래서 열기 전에 목록을 한 번 새로 보고
+   *   아직 못 받은 옷장 사진만 받아 둔다(현재 옷 묶음 · 영상은 기다리지 않는다). 이미 다 받아 두었으면 서버 목록 확인(60초 안에 한 번 봤으면 건너뜀)만 하고 바로 끝난다.
+   *   같은 때 여러 번 불러도 받는 일은 하나를 같이 쓴다. 실패·오프라인이면 false 로 끝나(던지지 않는다) 부르는 쪽이 가진 목록으로 연다. */
+  var listWait = null;
+  function listReady() {
+    if (listWait) return listWait;
+    listWait = kaFetchManifest(false).then(function () {
+      if (!ka.m || !window.KStore) return false;
+      var need = [];
+      Object.keys(ka.eff).forEach(function (id) { var f = ka.eff[id].files || {}; if (f.expr && f.thumb && !KStore.url(f.thumb) && need.indexOf(f.thumb) < 0) need.push(f.thumb); });
+      if (!need.length) return true;
+      return kaFetchAll(need).then(function (ok) { kaRepaint(); return ok; });
+    }).then(function (v) { listWait = null; return v; }, function () { listWait = null; return false; });
+    return listWait;
+  }
   /* ====================== O-0987 받기 진행(막대 + 퍼센트) · 옷 사진 보기 ======================
    * 「받는 중」만 보이고 끝이 안 나 고장처럼 보이던 것을 막으려고, 받는 일마다 「일(job)」을 하나 적어 둔다 — 일 하나 = 파일 이름 묶음.
    *   · 퍼센트 = 받은 파일 크기 합 ÷ 전체(서버 목록의 bytes 가 다 있으면 크기로, 아니면 파일 개수로). 한 파일 안에서는 올라가지 않는다(받는 함수는 그대로 — 파일 하나는 통째로 받는다).
@@ -1431,7 +1447,7 @@
     greet: { plan: greetPlan, ensure: greetEnsure, info: greetInfo },   // O-1050 케이 인사 전체보기
     show: { plan: showPlan, ensure: ensureShow, has: function (id) { var o = findOutfit(id); return !!(o && showRefs(o).show); } },   // v9.19(O-0557) 케이 패션쇼
     gallery: { items: galItems, url: galUrl, ensure: galEnsure, fetch: galFetch, oneKey: galOneKey, hqUrl: function (it) { var n = it && nameOf(it.hq); return (n && window.KStore) ? KStore.url(n) : ''; }, failText: jobFailText },   // O-0987 옷 사진 보기(k-gallery.js)
-    assets: { state: function () { return ka.state; }, refresh: function () { return kaFetchManifest(true); }, ensureOutfit: ensureOutfit, ensureThumbs: ensureThumbs,
+    assets: { state: function () { return ka.state; }, refresh: function () { return kaFetchManifest(true); }, ensureOutfit: ensureOutfit, ensureThumbs: ensureThumbs, listReady: listReady,
               wanting: function () { return ka.want; }, saveData: saveData,
               progress: progress, config: kaConfig,                       // O-0987 받기 진행(막대 + 퍼센트) · 스위치 연결
               // (O-0487) 받는 중인 옷이 누구의 것인지 · 그 기다림 접기 · 아는 옷인지
