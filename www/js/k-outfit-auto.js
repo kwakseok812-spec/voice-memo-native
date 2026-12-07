@@ -29,7 +29,7 @@
     'crop_tee_denim', 'crop_top_leggings', 'grey_offshoulder_knit', 'black_turtleneck_knit', 'black_leather_jacket'
   ];
   // 코스튬 9벌은 자동 바꾸기에 넣지 않는다(회의·학교에서 화면이 보일 때 저절로 뜨지 않게 — 대표님 답 대기). 넣기로 정해지면 아래 목록을 위 IDS 끝에 이어 붙이고 LIST_VER 를 올린다.
-  var COSTUME_IDS = ['bunny_girl', 'santa_girl', 'maid_costume', 'flight_attendant', 'catsuit_cat_ears', 'cheerleader', 'racing_model', 'police_costume', 'devil_costume'];
+  var COSTUME_IDS = ['bunny_girl', 'santa_girl', 'maid_costume', 'flight_attendant', 'catsuit_cat_ears', 'cheerleader', 'racing_model', 'police_costume', 'devil_costume', 'angel_costume'];
   var DAY = 86400000;
   var SHIFT = 5 * 3600000;          // 한국시간(+9시간)에서 새벽 4시를 하루의 시작으로(−4시간) = 세계시 기준 +5시간. 기기 시차 설정과 무관
   var AUTO_EARLY = true;
