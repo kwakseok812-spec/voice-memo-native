@@ -432,6 +432,50 @@
     return c;
   }
   function saveData() { try { return !!(navigator.connection && navigator.connection.saveData); } catch (e) { return false; } }
+  /* v10.44(O-1045): 옷장 묶음·순서 표 — 옷 50벌을 한 곳에서 정한다(옷 키 기준).
+   *   표에 있는 옷은 서버·wardrobe.json 의 category · name 을 무시하고 이 표의 묶음 이름·순서·rename 을 쓴다(앱 안 옷과 서버 옷을 한 줄로 세운다).
+   *   표에 없는 옷(앞으로 서버에 올라오는 새 옷): 서버가 준 category 가 표의 묶음 이름과 같으면 그 묶음 끝에, 아니면 맨 끝 「새 옷」에 붙는다.
+   *   표에 있는데 목록에 없는 옷 키는 건너뛴다(옷이 늘고 빠져도 안 깨진다).
+   *   on:false 이면 v10.43 과 똑같이 동작한다(이 표를 전혀 쓰지 않는다). 옷을 더하면 여기에도 한 줄 더한다. */
+  var KW_LAYOUT = {
+    on: true,
+    groups: [
+      { cat: '정장·오피스', ids: ['burgundy_suit', 'navy_suit', 'bow_blouse', 'champagne_satin_blouse', 'white_shirt_pencil', 'black_blazer_dress'] },
+      { cat: '원피스', ids: ['floral_dress', 'camel_knit_bodycon', 'navy_wrap', 'black_dress', 'white_bodycon', 'cobalt_tube', 'emerald_one_shoulder', 'sapphire_mandarin', 'purple_velvet', 'wine_satin_slip'] },
+      { cat: '이브닝·파티', ids: ['red_evening', 'silver_halter', 'champagne_slit_gown', 'white_vneck_gown', 'black_backless_gown', 'rosegold_sequin', 'gold_sequin_halter'] },
+      { cat: '미니 원피스', ids: ['black_mini', 'lavender_satin_slip', 'pink_satin_bustier', 'red_velvet_mini', 'red_offshoulder_bodycon', 'black_cutout_bodycon', 'grey_offshoulder_knit', 'black_turtleneck_knit', 'black_leather_mini_dress', 'red_silk_qipao'] },
+      { cat: '캐주얼', ids: ['winter_coat', 'offshoulder', 'crop_tee_denim', 'crop_top_leggings', 'black_leather_jacket', 'white_halter_leather_skirt'] },
+      { cat: '유니폼·코스튬', ids: ['flight_attendant', 'police_costume', 'nurse_costume', 'maid_costume', 'cheerleader', 'racing_model', 'bunny_girl', 'santa_girl', 'catsuit_cat_ears', 'devil_costume', 'angel_costume'] }
+    ],
+    rename: { offshoulder: '오프숄더 니트와 스커트', grey_offshoulder_knit: '그레이 오프숄더 니트 원피스', black_turtleneck_knit: '블랙 터틀넥 니트 원피스' },
+    fallbackCat: '새 옷'
+  };
+  function applyLayout(outs, L) {
+    L = L || KW_LAYOUT;
+    if (!L || !L.on || !Array.isArray(outs)) return outs;
+    var byId = {}, i, g, k, o, n, res = [], used = {}, rest = [];
+    outs.forEach(function (x) { byId[x.id] = x; });
+    function put(x, cat) {
+      n = {}; Object.keys(x).forEach(function (key) { n[key] = x[key]; });      // 원본 객체는 건드리지 않는다
+      n.category = cat; if (L.rename && L.rename[x.id]) n.name = L.rename[x.id];
+      return n;
+    }
+    for (i = 0; i < L.groups.length; i++) {
+      g = L.groups[i];
+      for (k = 0; k < g.ids.length; k++) { o = byId[g.ids[k]]; if (o && !used[o.id]) { used[o.id] = 1; res.push(put(o, g.cat)); } }
+    }
+    outs.forEach(function (x) { if (!used[x.id]) rest.push(x); });
+    // 표에 없는 새 옷: 같은 이름의 표 묶음 끝에 · 없으면 맨 끝
+    var gname = {}; L.groups.forEach(function (gr, gi) { gname[gr.cat] = gi; });
+    var tail = [];
+    rest.forEach(function (x) {
+      var gi = gname[x.category];
+      if (gi === undefined) { tail.push(put(x, L.fallbackCat || '새 옷')); return; }
+      var last = -1; res.forEach(function (r, ri) { if (r.category === x.category) last = ri; });
+      res.splice(last + 1, 0, put(x, x.category));
+    });
+    return res.concat(tail);
+  }
   // 앱 안 옷 + 서버 카탈로그 옷 + 서버 자산을 합쳐 지금의 옷 목록을 만든다
   function compose() {
     var have = {};
@@ -467,6 +511,7 @@
       n.pending = !kaReady(kaNames(e, 'core'));
       outs.push(n);
     });
+    outs = applyLayout(outs);                         // v10.44(O-1045): 옷장 묶음·순서 표
     data = { default: data.default, outfits: outs };
     resolveCur();
   }
@@ -1312,6 +1357,7 @@
     ready: ready,
     exprFor: exprFor, rules: EXPR_RULES, moodFor: moodFor,
     restExpr: REST_EXPR, flashMs: function (e) { return FLASH_MS[e] || FLASH_MS_BASE; },   // (O-0226) 시험·확인용
+    layout: KW_LAYOUT, applyLayout: applyLayout,       // v10.44(O-1045): 스위치(layout.on) · 시험용
     outfit: outfit, outfits: function () { return data.outfits.slice(); }, setOutfit: setOutfit, onChange: onChange, onWear: onWear,
     // (O-0040) 머리 스타일 · 서버 카탈로그
     catalogReady: catalogReady, reloadCatalog: loadCatalog, catalogState: function () { return { source: catState.source, url: catState.url, error: catState.error, at: catState.at }; },
