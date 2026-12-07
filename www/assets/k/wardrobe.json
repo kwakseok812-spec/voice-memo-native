@@ -1,5 +1,5 @@
 {
- "version": 6,
+ "version": 7,
  "default": "burgundy_suit",
  "expressions": [
   "neutral",
@@ -43,8 +43,8 @@
     "sorry": "pose_apology.webp",
     "idle": "pose_idle.webp"
    },
-   "bow_cue": 0.6,
-   "bow_len": 4.17,
+   "bow_cue": 0.42,
+   "bow_len": 4.21,
    "bow_alt": [
     "bow2.mp4"
    ],
@@ -52,10 +52,10 @@
     "bow2_poster.jpg"
    ],
    "bow_alt_cue": [
-    0.5
+    0.42
    ],
    "bow_alt_len": [
-    4.17
+    4.38
    ]
   },
   {
