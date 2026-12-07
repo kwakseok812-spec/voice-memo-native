@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="css/manga.css"><!-- O-0950 v10.27 「만화」 서재·회차·읽기 화면(#mangaView · #mgReader · .mg-* 안에서만 먹는다) -->
   <link rel="stylesheet" href="css/k-intro.css"><!-- O-0116 시작 인사·전신 -->
   <link rel="stylesheet" href="css/k-voice-stage.css"><!-- O-0490 케이 목소리 고르는 화면(케이 무대) -->
-  <link rel="stylesheet" href="css/k-fashion-show.css"><!-- O-0557 케이 패션쇼 -->
+  <link rel="stylesheet" href="css/k-fashion-show.css"><!-- O-0557 · O-1050 케이 옷 전체보기 -->
   <link rel="stylesheet" href="css/k-gallery.css"><!-- O-0987 케이 옷 사진 보기(#kGallery · .kgx-* · 옷장 칸 「사진」 · 「사진 보기」 칩) -->
   <link rel="stylesheet" href="css/pc-layout.css"><!-- O-0929 v10.24 PC 화면 맞춤(폭 1024px 이상·마우스일 때만 — 폰은 그대로). 반드시 마지막에 -->
 </head>
@@ -572,7 +572,7 @@
         <button type="button" class="hseg-btn" id="kwTabSet" role="tab" aria-selected="false" aria-controls="kwSetPane">설정</button>
       </div>
       <div id="kwOutfitPane" role="tabpanel">
-        <div class="kw-sec"><b>옷장 · <span id="kwCount">0</span>벌</b><small>누르면 바로 갈아입습니다</small><!-- O-0557: 패션쇼는 이 단추 하나로만 열린다(스위치 KFS_UI 가 'on' 일 때만 보인다) --><button type="button" class="kfs-open" id="kwShowBtn" hidden aria-label="케이 패션쇼 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>패션쇼</button></div>
+        <div class="kw-sec"><b>옷장 · <span id="kwCount">0</span>벌</b><small>누르면 바로 갈아입습니다</small><!-- O-1050: 인사 영상 전체보기는 이 단추 하나로만 열린다(스위치 KFS_REEL 이 'on' 일 때만 보인다) --><button type="button" class="kfs-open" id="kwShowBtn" hidden aria-label="케이 인사 영상 전체보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>전체보기</button></div>
         <!-- O-0616: 매일 새 옷으로 갈아입기(모든 기기에 함께 적용 · 연동 암호가 있어야 켤 수 있음). 스위치 OUTFIT_AUTO 가 꺼져 있거나 옷 맞추기를 못 쓰면 줄 자체가 안 보인다 -->
         <label class="card toggle kw-motion" id="kwAutoRow" style="display:none;"><span><b>매일 새 옷으로 갈아입기</b><small id="kwAutoSub">새벽 4시마다 어제와 다른 옷을 입습니다</small></span><input type="checkbox" id="kwAutoOutfit" hidden><span class="switch"></span></label>
         <div id="kwGrid" class="kw-grid"></div>
@@ -967,7 +967,7 @@
 <script src="js/docviewer.js"></script>
 <script src="js/smartoffice/so-core.js"></script><!-- S-Office 공통 틀 — 형식 모듈(js/smartoffice/<형식>/so-<형식>.js)은 처음 열 때 불러온다 -->
 <script src="js/k-voice-stage.js"></script><!-- O-0490 케이 목소리 고르는 화면(케이 무대) — 화면 틀만 미리 정의해 둔다(app.js 가 켠다) -->
-<script src="js/k-fashion-show.js"></script><!-- O-0557 케이 패션쇼 — 화면 틀만 미리 정의해 둔다(app.js 가 켠다) -->
+<script src="js/k-fashion-show.js"></script><!-- O-0557 · O-1050 케이 옷 전체보기 — 화면 틀만 미리 정의해 둔다(app.js 가 켠다) -->
 <script src="js/k-gallery.js"></script><!-- O-0987 케이 옷 사진 보기 — 화면 틀만 미리 정의해 둔다(app.js 가 켠다) -->
 <script src="js/k-character.js"></script>
 <script src="js/k-scene.js"></script><!-- v9.4 일하는 케이(장면·한마디) -->

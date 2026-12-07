@@ -977,6 +977,64 @@
       return w2.length ? kaFetchAll(w2).then(function () { return false; }) : false;
     });
   }
+  /* ====================== O-1050 케이 인사 전체보기 ======================
+   * 옷마다 손 하트 인사 영상 한 편을 옷장 순서대로 이어 보는 화면(js/k-fashion-show.js 의 인사 모드)이 쓰는 목록 · 받기.
+   * 어느 편이 무엇인지는 위치 규칙이다: 손 흔들기 = bow · 손 하트 = bow_alt 목록의 「마지막」 편(목록이 아니면 그 하나). 간호사 코스튬처럼 bow_alt 가 둘(목례, 손 하트)이면 목례는 건너뛴다.
+   * 앱 안 옷(버건디 정장의 bow · bow2)은 앱 안 파일, 서버 옷은 서버 목록(ka.m — 가장 새 목록)의 이름. 이 자리는 옷을 바꾸지 않는다(setOutfit 을 부르지 않는다). */
+  function arr1(v) { return Array.isArray(v) ? v.filter(Boolean) : (v ? [v] : []); }
+  function greetRefs(o) {
+    var e = showEntry(o.id), f = (e && e.files) || {}, wave = null, heart = null;
+    if (f.bow) wave = { v: ks(f.bow), p: f.bow_poster ? ks(f.bow_poster) : '', len: (e && typeof e.bow_len === 'number') ? e.bow_len : null };
+    else if (o.bow) wave = { v: o.bow, p: o.bowPoster || '', len: o.bowLen };
+    var av = arr1(f.bow_alt);
+    if (av.length) {
+      var k = av.length - 1, ap = arr1(f.bow_alt_poster), al = (e && Array.isArray(e.bow_alt_len)) ? e.bow_alt_len : [];
+      heart = { v: ks(av[k]), p: ap[k] ? ks(ap[k]) : '', len: typeof al[k] === 'number' ? al[k] : null };
+    } else if ((o.bowAlt || []).length) {
+      var b = o.bowAlt[o.bowAlt.length - 1]; heart = { v: b.video, p: b.poster || '', len: b.len };
+    }
+    return { wave: wave, heart: heart, fullbody: showRefs(o).fullbody };
+  }
+  // { id, still(전신 그림 주소), clips: [{ kind: 'wave' | 'heart', video(없으면 아직 못 받음 ''), under(영상 밑에 깔 첫 장면), len(초 · 모르면 null) }] }
+  /* 영상별로 앞(가만히 서 있는)·뒤(손 내리고 멈춰 서는) 정지 구간을 자르는 값 [시작 초, 끝 초] — 영상에서 프레임 차이를 재서 만든 표(서버 목록은 바꾸지 않는다). 표에 없는 옷(새 옷)은 앞 0.4초 · 뒤 0.5초를 자른다. */
+  var GREET_TRIM_S = 0.4, GREET_TRIM_E = 0.5;
+  var GREET_TRIM = {burgundy_suit:[0.08,4.17], navy_suit:[0.18,3.67], bow_blouse:[0.0,3.7], champagne_satin_blouse:[0.15,4.57], white_shirt_pencil:[0.0,3.3], black_blazer_dress:[0.0,4.17], floral_dress:[0.12,3.8], camel_knit_bodycon:[0.58,4.5], navy_wrap:[0.0,3.77], black_dress:[0.9,4.53], white_bodycon:[0.45,4.6], cobalt_tube:[0.82,4.6], emerald_one_shoulder:[0.02,2.73], sapphire_mandarin:[0.0,3.7], purple_velvet:[0.0,2.7], wine_satin_slip:[0.18,4.0], red_evening:[0.45,4.6], silver_halter:[0.25,4.33], champagne_slit_gown:[0.0,4.5], white_vneck_gown:[0.08,4.1], black_backless_gown:[0.75,4.67], rosegold_sequin:[0.0,2.97], gold_sequin_halter:[0.0,4.0], black_mini:[0.52,5.03], lavender_satin_slip:[0.0,4.33], pink_satin_bustier:[0.0,2.77], red_velvet_mini:[0.0,3.03], red_offshoulder_bodycon:[0.42,4.67], black_cutout_bodycon:[0.32,4.77], grey_offshoulder_knit:[0.35,4.83], black_turtleneck_knit:[0.48,4.4], black_leather_mini_dress:[0.08,4.0], red_silk_qipao:[0.42,4.43], winter_coat:[0.0,3.53], offshoulder:[0.0,2.8], crop_tee_denim:[0.18,3.33], crop_top_leggings:[0.42,4.93], black_leather_jacket:[0.0,3.33], white_halter_leather_skirt:[0.15,3.77], flight_attendant:[0.0,2.53], police_costume:[0.82,4.67], nurse_costume:[0.75,5.03], maid_costume:[0.0,2.47], cheerleader:[0.0,4.27], racing_model:[0.0,3.77], bunny_girl:[0.0,3.83], santa_girl:[0.0,3.83], catsuit_cat_ears:[0.0,3.67], devil_costume:[0.0,4.17], angel_costume:[0.0,3.83]};
+  function greetPlan(id) {
+    var o = findOutfit(id); if (!o) return null;
+    var r = greetRefs(o), still = url(o, r.fullbody) || thumbUrl(o) || exprUrl(DEFAULT_EXPR, o, true), clips = [];
+    if (r.heart && r.heart.v) {                // 전체보기는 손 하트 한 편만(손 흔들기는 쓰지 않는다)
+      var tr = GREET_TRIM[o.id], ln = r.heart.len, s0 = tr ? tr[0] : GREET_TRIM_S, e0 = tr ? tr[1] : (typeof ln === 'number' ? Math.max(s0 + 2, ln - GREET_TRIM_E) : null);
+      clips.push({ kind: 'heart', video: url(o, r.heart.v), under: url(o, r.heart.p) || still, len: ln, s: s0, e: e0 });   // s = 재생을 시작할 초 · e = 이 초에서 다음 옷으로(앞뒤 정지 구간을 자른다)
+    }
+    return { id: o.id, still: still, clips: clips };
+  }
+  function greetFiles(o, still) {          // 받을 차례: 전신 그림 → 첫째 편 첫 장면 · 영상 → 둘째 편 첫 장면 · 영상 (still 이면 전신 그림만)
+    var r = greetRefs(o), out = [r.fullbody];
+    if (!still && r.heart) { out.push(r.heart.p); out.push(r.heart.v); }
+    return out.filter(function (f) { return f && isKs(f); });
+  }
+  function greetEnsure(id, opt) {
+    opt = opt || {};
+    var o = findOutfit(id); if (!o) return Promise.resolve(false);
+    var want = greetFiles(o, !!opt.still).filter(function (f) { return !url(o, f); }).map(function (f) { return f.slice(3); });
+    if (!want.length) return Promise.resolve(true);
+    if (!window.KStore || !ka.m) return Promise.resolve(false);
+    return kaFetchAll(want);
+  }
+  // 아직 기기에 없는 파일: { n: 개수, bytes, manifest: 서버 목록이 있는가 } — 데이터로 받을 양을 미리 알려 줄 때
+  function greetInfo(ids, opt) {
+    opt = opt || {};
+    var S = window.KStore, by = (ka.m && ka.m.bytes) || {}, n = 0, bytes = 0, seen = {};
+    (ids || []).forEach(function (id) {
+      var o = findOutfit(id); if (!o) return;
+      greetFiles(o, !!opt.still).forEach(function (f) {
+        var nm = f.slice(3); if (seen[nm]) return; seen[nm] = 1;
+        if (S && S.has && S.has(nm)) return;
+        n++; bytes += (typeof by[nm] === 'number' ? by[nm] : 0);
+      });
+    });
+    return { n: n, bytes: bytes, manifest: !!ka.m };
+  }
   // (v9.6) 지금 모습의 세로 영상 묶음: 실제로 틀 수 있는 것만 { listen, think, talk:[…], poster }. 다른 머리 조합이 보이는 중이면 없음(기본 머리 영상이라).
   function callSet(o) {
     if (isCur(o) && activeCombo()) return null;
@@ -1370,6 +1428,7 @@
     clipList: clipList, clipShape: clipShape,                              // O-0616 장면 영상(k-clips.js)
     // v9.5 서버 자산
     assetsReady: assetsReady, bowState: bowState, callSet: callSet,
+    greet: { plan: greetPlan, ensure: greetEnsure, info: greetInfo },   // O-1050 케이 인사 전체보기
     show: { plan: showPlan, ensure: ensureShow, has: function (id) { var o = findOutfit(id); return !!(o && showRefs(o).show); } },   // v9.19(O-0557) 케이 패션쇼
     gallery: { items: galItems, url: galUrl, ensure: galEnsure, fetch: galFetch, oneKey: galOneKey, hqUrl: function (it) { var n = it && nameOf(it.hq); return (n && window.KStore) ? KStore.url(n) : ''; }, failText: jobFailText },   // O-0987 옷 사진 보기(k-gallery.js)
     assets: { state: function () { return ka.state; }, refresh: function () { return kaFetchManifest(true); }, ensureOutfit: ensureOutfit, ensureThumbs: ensureThumbs,

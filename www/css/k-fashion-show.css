@@ -95,9 +95,27 @@
 .kfs-intro.go{display:flex;animation:kfsIntro 1.1s ease forwards}
 @keyframes kfsIntro{0%{opacity:0;transform:scale(1.08)}25%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;visibility:hidden}}
 
+/* O-1050 인사 모드(.kfs.reel): 진행 막대 50칸은 얇게 · 이름표 밑에 묶음 건너뛰기 칩 한 줄(가로로 밀기) · 물음 창 */
+.kfs.reel .kfs-slot{bottom:calc(184px + env(safe-area-inset-bottom, 0px))}
+.kfs.reel .kfs-shade-b{height:calc(222px + env(safe-area-inset-bottom, 0px))}
+.kfs.reel .kfs-bars{gap:2px}
+.kfs.reel .kfs-bars i{height:2px}
+.kfs-chips{display:none}
+.kfs.reel .kfs-chips{display:flex;gap:6px;position:relative;overflow-x:auto;overflow-y:hidden;margin:0 -16px 10px;padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.kfs-chips::-webkit-scrollbar{display:none}
+.kfs-chip{flex:none;height:34px;padding:0 13px;border-radius:999px;border:1px solid rgba(255,255,255,.32);background:rgba(20,14,24,.42);font-size:13px;font-weight:700;white-space:nowrap;color:#fff;transition:transform .12s ease}
+.kfs-chip.on{background:rgba(255,255,255,.93);border-color:transparent;color:#2b1a2f}
+.kfs-chip:active{transform:scale(.94)}
+.kfs-ask{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(18,12,20,.62)}
+.kfs-ask[hidden]{display:none}
+.kfs-ask-card{width:100%;max-width:340px;border-radius:20px;padding:20px 18px 16px;background:rgba(34,26,40,.96);box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.kfs-ask-msg{margin:0 0 16px;color:#fff;font-size:16px;font-weight:700;line-height:1.5;word-break:keep-all}
+.kfs-ask-btns{display:flex;gap:10px}
+.kfs-ask-btns .kfs-ghost,.kfs-ask-btns .kfs-wear{flex:1}
+
 /* 움직임 줄이기 */
 .kfs.calm,.kfs.calm *{animation:none !important;transition:none !important}
-.kfs.calm .kfs-ic:active,.kfs.calm .kfs-wear:active,.kfs.calm .kfs-ghost:active{transform:none}
+.kfs.calm .kfs-ic:active,.kfs.calm .kfs-wear:active,.kfs.calm .kfs-ghost:active,.kfs.calm .kfs-chip:active{transform:none}
 @media (prefers-reduced-motion:reduce){
   .kfs,.kfs *{animation:none !important;transition:none !important}
   .kfs-open::after{animation:none}

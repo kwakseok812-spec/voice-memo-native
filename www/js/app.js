@@ -3987,6 +3987,7 @@
   APP_VERSION = 'v10.45';       // v10.45(O-1038·O-1043): 케이 옷 8벌(버건디 정장 · 네이비 정장 · 샴페인 새틴 블라우스 · 오프숄더 니트와 스커트 · 레드 이브닝 · 실버 홀터 · 에메랄드 원숄더 · 사파이어 만다린)을 몸 굴곡이 드러나는 새 그림으로 — 표정 5 · 작은 얼굴 · 큰 미소 · 옷장 사진 · 전신(앱 안 파일 교체, 이름 · 크기 그대로), 버건디 정장은 자세 7도. 자세 7 · 고화질은 서버 묶음으로 따로 바뀐다 · versionCode 189
   APP_VERSION = 'v10.46';       // v10.46(O-1048): 케이 전신 사진 크기·위치 맞추기 — 레드 이브닝 · 실버 홀터 전신을 다른 옷과 같은 높이로 내림(앱 안 파일 교체, 이름 · 크기 그대로), 실버 홀터 전신 좌우 가장자리 검은 세로줄 제거. 화면 · 동작 · 문구 변경 없음 · versionCode 190
   APP_VERSION = 'v10.47';       // v10.47(O-1048): 케이 옷 4벌(네이비 정장·샴페인 새틴 블라우스·사파이어 차이나 칼라 드레스의 앱 안 파일 교체, 네이비 랩 원피스는 서버 묶음)을 새로 그린 그림으로 교체(이름 · 크기 그대로). 화면 · 동작 · 문구 변경 없음 · versionCode 191
+  APP_VERSION = 'v10.48';       // v10.48(O-1050): 케이 꾸미기 옷장 머리줄에 「▶ 전체보기」 — 옷 전부를 옷장 순서대로 옷마다 손 하트 인사 영상 한 편씩 이어서 본다(총 50편 · 앞뒤 정지 구간을 자르고 영상을 겹쳐 끊김 없이 · 묶음 건너뛰기 칩 · 와이파이가 아니면 받을 데이터 양을 먼저 묻는다 · 움직임 줄이기면 전신 그림 3초씩). 스위치 KFS_REEL · versionCode 192
   // (v10.39 이전 설명)        // v10.39(O-0990): 케이 옷 2벌(더스티 핑크 보우 블라우스 · 샴페인 새틴 블라우스) 새 전신 — 옷장 사진 · 전신이 새 그림으로 바뀐다(앱 안 파일 교체, 표정 · 작은 얼굴 · 자세는 그대로). 화면 · 동작 · 문구 변경 없음 · versionCode 183
   // (v10.38 이전 설명)        // v10.38(O-1005): 케이 옷 레드 이브닝(10번) 새 그림 — 옷장 사진 · 표정 5 · 전신 · 작은 얼굴이 새 그림으로 바뀐다(앱 안 파일 교체). 화면 · 동작 · 문구 변경 없음 · versionCode 182
   // (v10.37 이전 설명)        // v10.37(O-0990): 케이 옷 6벌(에메랄드 원숄더 · 실버 홀터 · 로즈골드 시퀸 · 퍼플 벨벳 · 사파이어 만다린 · 오프숄더) 새 그림 — 옷장 사진 · 표정 5 · 전신 · 작은 얼굴이 새 그림으로 바뀐다(앱 안 파일 교체). 화면 · 동작 · 문구 변경 없음 · versionCode 181
@@ -8536,8 +8537,14 @@
       toast: function (m) { toast(m); }
     });
   }
+  /* O-1050 케이 인사 전체보기: 같은 단추(kwShowBtn)로 옷 전부의 손 하트 인사 영상을 옷마다 한 편씩 옷장 순서대로 이어 본다. 옛 패션쇼(옛 몸 영상)는 KFS_UI 'off' 로 계속 숨긴다.
+   *   KFS_REEL 'on' = 단추 「전체보기」가 보인다 · 'off' = v10.47 과 같은 화면(단추 없음) — 새 APK 로 바꿔야 한다
+   *   KFS_REEL_FLASH 'on' = 옷이 바뀔 때 0.4초 번쩍(이때는 겹쳐 넘기기를 쓰지 않는다) · 'off'(기본) = 앞 영상이 끝나기 0.35초 전에 다음 영상을 틀며 겹쳐 서서히 바꾼다
+   *   KFS_REEL_ASK_DATA 'on' = 와이파이가 아니면(또는 연결 종류를 알 수 없으면) 시작 전에 받을 데이터 양을 한 번 묻는다(이미 기기에 있으면 묻지 않는다) */
+  var KFS_REEL = 'on', KFS_REEL_FLASH = 'off', KFS_REEL_ASK_DATA = 'on';
   var KFS_UI = 'off', KFS_SEG = 8;       // v9.48: 패션쇼 단추를 숨김('off') — 되살리려면 'on' 한 줄(쇼 화면 · 영상 · 그림 자산은 그대로 있다)
-  var kfsOn = KFS_UI === 'on' && !!window.KFShow && !!window.KChar && !!KChar.show;
+  var kfsReel = KFS_REEL === 'on' && !!window.KChar && !!KChar.greet;
+  var kfsOn = (KFS_UI === 'on' || kfsReel) && !!window.KFShow && !!window.KChar && !!KChar.show;
   if (kfsOn) {
     KFShow.init({
       seg: KFS_SEG,
@@ -8545,7 +8552,13 @@
       cur: function () { return KChar.outfit().id; },
       plan: function (id) { return KChar.show.plan(id); },
       ensure: function (id, o) { return KChar.show.ensure(id, o); },
-      wear: function (id) { kwWear(id); }
+      wear: function (id) { kwWear(id); },
+      greet: kfsReel ? function (id) { return KChar.greet.plan(id); } : null,                    // O-1050 인사 모드(없으면 옛 모드)
+      ensureGreet: function (id, o) { return KChar.greet.ensure(id, o); },
+      greetInfo: function (ids, o) { return KChar.greet.info(ids, o); },
+      flash: KFS_REEL_FLASH === 'on', askData: KFS_REEL_ASK_DATA !== 'off',
+      toast: function (m) { toast(m); },
+      screen: function (on) { try { var kb = kbPlugin(); if (!kb || !kb.keepScreenOn) return; if (on || (!upWakeOn && !callWakeNative)) { var pr = kb.keepScreenOn({ on: !!on }); if (pr && pr.catch) pr.catch(function () {}); } } catch (e) {} }     // 재생 중에만 화면 꺼짐 방지(옛 APK 는 조용히 지나감)
     });
     if ($('kwShowBtn')) $('kwShowBtn').addEventListener('click', function () {
       try { if (kvPvStop()) renderKVoices(); } catch (e) {}       // 목소리 미리 듣기 · 전신 인사가 돌고 있으면 멈춘다(쇼는 소리가 없다)
