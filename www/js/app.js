@@ -6768,6 +6768,11 @@
     } catch (e) {}
     return null;
   };
+  // O-1087 홈 케이 대문이 자세를 고를 때 읽는 값(읽기 전용): 안 읽은 케이 소식 수 · 한 줄 상태 종류(down 끊김 / work 만드는 중 / rec 녹음)
+  window.SmartDoorState = function () {
+    var s = null; try { s = window.SmartHomeSay ? window.SmartHomeSay() : null; } catch (e) {}
+    return { unseen: chatUnseen > 0 ? chatUnseen : 0, say: s ? (s.kind || '') : '' };
+  };
   var homeDownShown = false;
   function homeSayRepaint() {
     try { if (window.TodayCard && TodayCard.paintSay) TodayCard.paintSay(); } catch (e) {}

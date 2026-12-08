@@ -635,6 +635,19 @@
     setOrders: function (rows) { st.orders = Array.isArray(rows) ? rows : []; render(); },
     paintSay: function () { var was = sayNow.text; paintSay(); if (was !== sayNow.text) { try { var c = $('todayCard'); if (c && c.offsetParent) render(); } catch (e) {} } },   // v9.4 말풍선이 뜨고 질 때(app.js) — 접힌 줄도 다시
     saying: function () { return sayNow.text; },
+    // O-1087 홈 케이 대문: 지금부터 maxMin 분 안에 시작하는 오늘 일정 하나 {title, start, mins} · 없으면 null(요약이 오늘 것이 아니거나 종일 일정은 제외)
+    soon: function (maxMin) {
+      try {
+        var dg = st.digest; if (!dg || dg.date !== todayKey() || dg.cal_ok === false) return null;
+        var now = nowMin(), best = null;
+        (dg.events || []).forEach(function (e) {
+          if (!e || e.all_day) return; var m = hm2min(e.start); if (m == null) return;
+          var d = m - now; if (d < -10 || d > maxMin) return;
+          if (!best || d < best.mins) best = { title: String(e.title || '일정'), start: String(e.start).slice(0, 5), mins: d };
+        });
+        return best;
+      } catch (e) { return null; }
+    },
     setReminders: setRems,                 // (O-0176) 예약한 알림 화면에서 새로 받거나 취소한 뒤 한 줄도 맞춤
     closeWeather: function () { if (!wxSheet) return false; wxSheetClose(); return true; },   // (O-0169) 뒤로가기(app.js goBack)
     _setWxLive: function (d) { st.wxLive = d ? wxFromApi(d) : null; st.wxAt = Date.now(); render(); if (wxSheet) wxSheetFill(); },   // 캡처·시험용(Open-Meteo 응답 그대로)

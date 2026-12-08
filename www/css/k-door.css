@@ -1,0 +1,75 @@
+/* O-1087 홈 「케이 대문」 — 홈의 인사 글 자리를 케이가 서 있는 카드 한 장으로. 이 안에서만 먹는다(.kdoor · .kd-*).
+   스위치는 js/k-door.js 맨 위(HOME_DOOR 'big'|'low'|'off' · DOOR_LIGHT · DOOR_BREATH · DOOR_POSE). 'off' 면 이 파일의 규칙이 하나도 걸리지 않는다(html[data-door] 가 없다). */
+.kdoor{display:none}
+html[data-door] .kdoor{display:block;position:relative;order:1;grid-column:1 / -1;align-self:stretch;flex:none;min-width:0;width:100%;height:var(--kd-h,300px);max-width:720px;word-break:keep-all;overflow-wrap:normal;border-radius:26px;overflow:hidden;isolation:isolate;
+  border:1px solid rgba(255,255,255,.18);box-shadow:0 14px 34px rgba(0,0,0,.28);color:#fff;font-family:inherit;margin:6px 0 4px;-webkit-tap-highlight-color:transparent}
+.kdoor *{box-sizing:border-box}
+html[data-door="low"] .kdoor{--kd-h:230px}
+html[data-door="low"] .kd-text h1{font-size:20px}
+/* 인사 글 자리는 비운다 — 단, 「PC 연결 끊김·녹음 남음·지금 만드는 중」 같은 실제 상태 한 줄(#homeSay.ksay-on)은 숨기지 않고 대문 아래에 둔다 */
+html[data-door] .kh-side .greet{display:none}
+html[data-door][data-doorsay] .kh-side .greet{display:block;margin-top:4px}
+html[data-door][data-doorsay] .kh-side .greet h1{display:none}
+/* 시간대 배경(CSS만 · 추가 그림 없음) */
+.kd-sky{position:absolute;inset:0;z-index:0;transition:background 1.2s}
+.kdoor[data-phase=dawn] .kd-sky{background:linear-gradient(165deg,#ffd7bd 0%,#f4aebb 38%,#8f8bd0 100%)}
+.kdoor[data-phase=day]  .kd-sky{background:linear-gradient(165deg,#d8eeff 0%,#9cc8f2 55%,#7fb0e6 100%)}
+.kdoor[data-phase=dusk] .kd-sky{background:linear-gradient(165deg,#ffb36b 0%,#dc6a8c 48%,#3f2f78 100%)}
+.kdoor[data-phase=night] .kd-sky{background:linear-gradient(165deg,#0b1030 0%,#1a2252 55%,#2b2c66 100%)}
+.kdoor[data-wx=rain] .kd-sky{filter:saturate(.55) brightness(.92)}
+.kd-stars{position:absolute;inset:0;z-index:0;opacity:0;transition:opacity 1.2s;
+  background-image:radial-gradient(1.4px 1.4px at 12% 18%,#fff,transparent),radial-gradient(1.2px 1.2px at 30% 40%,#cfd8ff,transparent),radial-gradient(1.6px 1.6px at 52% 14%,#fff,transparent),radial-gradient(1.2px 1.2px at 76% 30%,#fff,transparent),radial-gradient(1.4px 1.4px at 90% 12%,#dfe6ff,transparent),radial-gradient(1.2px 1.2px at 66% 52%,#fff,transparent)}
+.kdoor[data-phase=night] .kd-stars{opacity:.85}
+/* 창으로 들어오는 빛줄기 + 케이 뒤 역광 */
+.kd-shaft{position:absolute;z-index:1;top:-20%;right:6%;width:46%;height:150%;transform:skewX(-14deg);pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0) 85%);opacity:.55;animation:kdShaft 9s ease-in-out infinite alternate}
+.kdoor[data-phase=dawn] .kd-shaft{background:linear-gradient(180deg,rgba(255,226,190,.6),rgba(255,226,190,0) 85%)}
+.kdoor[data-phase=dusk] .kd-shaft{background:linear-gradient(180deg,rgba(255,170,110,.55),rgba(255,170,110,0) 85%)}
+.kdoor[data-phase=night] .kd-shaft{opacity:.16}
+.kd-glow{position:absolute;z-index:1;right:-4%;bottom:-8%;width:78%;height:92%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(255,255,255,.55),rgba(255,255,255,0))}
+.kdoor[data-phase=dawn] .kd-glow{background:radial-gradient(closest-side,rgba(255,214,170,.6),rgba(255,214,170,0))}
+.kdoor[data-phase=dusk] .kd-glow{background:radial-gradient(closest-side,rgba(255,160,100,.55),rgba(255,160,100,0))}
+.kdoor[data-phase=night] .kd-glow{background:radial-gradient(closest-side,rgba(255,200,130,.32),rgba(255,200,130,0))}
+/* 케이(배경 없는 자세 그림) */
+.kd-stage{position:absolute;z-index:2;right:2%;bottom:0;height:97%;width:64%;transform-origin:50% 100%;animation:kdBreath 5.2s ease-in-out infinite}
+.kd-fig{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:60% 100%;transition:opacity .22s;user-select:none;-webkit-user-drag:none}
+.kd-fig.sw{opacity:0}
+/* 그 옷의 자세 그림을 아직 못 받았으면 표정 사진을 액자로(배경이 있는 사진이라 모서리를 둥글게) */
+.kd-fig.ph{inset:14px 12px 0 auto;width:46%;height:auto;bottom:0;object-fit:cover;object-position:50% 14%;border-radius:22px 22px 0 0;border:1px solid rgba(255,255,255,.4);border-bottom:0}
+.kdoor[data-phase=dawn] .kd-fig{filter:sepia(.08) brightness(1.02) drop-shadow(0 0 14px rgba(255,205,160,.45))}
+.kdoor[data-phase=day] .kd-fig{filter:drop-shadow(0 0 12px rgba(255,255,255,.4))}
+.kdoor[data-phase=dusk] .kd-fig{filter:sepia(.2) saturate(1.1) brightness(.95) drop-shadow(0 0 14px rgba(255,150,90,.45))}
+.kdoor[data-phase=night] .kd-fig{filter:brightness(.8) saturate(.9) drop-shadow(0 0 12px rgba(150,170,255,.35))}
+.kdoor[data-phase] .kd-fig.ph{filter:none}
+/* 조명을 끄면(DOOR_LIGHT 'off') 그림자·빛줄기·역광을 걷어 가볍게 */
+.kdoor.flat .kd-fig,.kdoor.flat[data-phase] .kd-fig{filter:none}
+.kdoor.flat .kd-shaft,.kdoor.flat .kd-glow{display:none}
+/* 글자 — 어느 시간대·밝은/어두운 화면에서도 읽히게 왼쪽에 어두운 막 */
+.kd-scrim{position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(90deg,rgba(8,12,34,.66) 0%,rgba(8,12,34,.38) 42%,rgba(8,12,34,0) 68%),linear-gradient(0deg,rgba(8,12,34,.38),rgba(8,12,34,0) 38%)}
+.kd-text{position:absolute;z-index:4;left:18px;top:16px;right:30%;display:flex;flex-direction:column;gap:6px}
+.kd-text h1{margin:0;white-space:normal;font-size:21px;line-height:1.24;font-weight:800;letter-spacing:-.4px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.4)}
+.kd-text h1 em{font-style:normal;color:#9fd2ff;-webkit-text-fill-color:#9fd2ff;background:none}
+.kd-bub{align-self:flex-start;max-width:100%;margin-top:2px;padding:7px 11px;border-radius:14px 14px 14px 4px;background:rgba(255,255,255,.93);color:#10183a;font-weight:700;font-size:12.5px;line-height:1.35;font-family:inherit;box-shadow:0 6px 16px rgba(0,0,0,.28);word-break:keep-all}
+.kd-bub[hidden]{display:none}
+.kd-foot{position:absolute;z-index:4;left:14px;bottom:13px;right:14px;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;pointer-events:none}
+.kd-chip{display:inline-flex;align-items:center;gap:6px;max-width:62%;padding:7px 13px 7px 10px;border-radius:18px;font-size:12px;font-weight:600;line-height:1.25;
+  background:rgba(10,14,36,.52);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.kd-chip svg{width:18px;height:18px;flex:none;display:block}
+.kd-chip b{font-weight:800;display:block;font-size:13px}
+.kd-chip small{display:block;font-size:11.5px;font-weight:600;opacity:.88}
+.kd-chip[hidden]{display:none}
+@keyframes kdBreath{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-1.5px) scale(1.012)}}
+@keyframes kdShaft{from{transform:skewX(-14deg) translateX(0)}to{transform:skewX(-14deg) translateX(14px)}}
+@keyframes kdIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.kdoor.in .kd-stage{animation:kdIn .32s ease-out both,kdBreath 5.2s ease-in-out .32s infinite}
+/* 움직임 끔 · 저전력 · 배터리 15% 이하 · 움직임 줄이기 · 숨쉬기 스위치 'off' → 전부 정지 */
+.kdoor.calm .kd-stage,.kdoor.calm .kd-shaft,.kdoor.calm.in .kd-stage{animation:none}
+.kdoor.calm .kd-fig,.kdoor.calm .kd-sky,.kdoor.calm .kd-stars{transition:none}
+@media (prefers-reduced-motion:reduce){.kdoor .kd-stage,.kdoor .kd-shaft{animation:none}.kdoor .kd-fig{transition:none}}
+/* 펼친 화면(왼쪽 칸이 넓을 때) */
+@media (min-width:700px){html[data-door] .kdoor{--kd-h:340px}html[data-door="low"] .kdoor{--kd-h:250px}.kd-text h1{font-size:25px}}
+/* 글자 크기 4단계(맨 위 「가가」)를 따른다 — 대문 글자는 고정 칸 안이라 너무 키우지 않는다 */
+html[data-fs] .kd-text h1{font-size:calc(21px * min(var(--fsx,1),1.15))}
+html[data-fs] .kd-chip b{font-size:calc(13px * min(var(--fsx,1),1.15))}
+@media (min-width:700px){html[data-fs] .kd-text h1{font-size:calc(25px * min(var(--fsx,1),1.15))}}
