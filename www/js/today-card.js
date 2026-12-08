@@ -648,6 +648,19 @@
         return best;
       } catch (e) { return null; }
     },
+    // O-1096 겉모습 홈의 일정 판이 읽는 목록(읽기 전용 — render 는 건드리지 않는다). 오늘 요약이 없거나 일정을 못 불러왔으면 null.
+    //   {items:[{i:원래 번호,title,place,start,end,allDay,state}] (지난 일정 빼고 앞으로·지금), total:오늘 전체 건수, past:지난 건수, at:'HH:MM'(PC가 만든 때)}
+    list: function () {
+      try {
+        var dg = st.digest; if (!dg || dg.date !== todayKey() || dg.cal_ok === false || st.digestReady === false) return null;
+        var evs = markEvents(dg.events || []), items = [], past = 0;
+        evs.forEach(function (o, i) {
+          if (o.state === 'past') { past++; return; }
+          var e = o.e; items.push({ i: i, title: String(e.title || '(제목 없음)'), place: String(e.place || ''), start: e.all_day ? '' : String(e.start || '').slice(0, 5), end: e.all_day ? '' : String(e.end || '').slice(0, 5), allDay: !!e.all_day, state: o.state });
+        });
+        return { items: items, total: evs.length, past: past, at: dg.generated_at ? hmOf(dg.generated_at) : '' };
+      } catch (e) { return null; }
+    },
     setReminders: setRems,                 // (O-0176) 예약한 알림 화면에서 새로 받거나 취소한 뒤 한 줄도 맞춤
     closeWeather: function () { if (!wxSheet) return false; wxSheetClose(); return true; },   // (O-0169) 뒤로가기(app.js goBack)
     _setWxLive: function (d) { st.wxLive = d ? wxFromApi(d) : null; st.wxAt = Date.now(); render(); if (wxSheet) wxSheetFill(); },   // 캡처·시험용(Open-Meteo 응답 그대로)

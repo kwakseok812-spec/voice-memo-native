@@ -83,6 +83,17 @@
     return '곧 ' + ev.start + ' ' + t + (ga ? ga + ' 있어요' : ' 일정이 있어요');   // 설계안 문구: 「곧 09:30 학과 회의가 있어요」
   }
 
+  // O-1096 겉모습(오늘의 옷 등)이 같은 판단을 쓰도록 계산만 내준다(읽기 전용 · 아무것도 바꾸지 않는다). refresh() 는 그대로다.
+  //   {st:{unseen,say,busy,chatOpen}, ev:90분 안 일정|null, pose:지금 맞는 자세, bubble:note 자세일 때 말풍선 글, greet:두 줄로 나눈 인사(HTML), outfit:{id,name}|null, why:옷 이유, phase:'dawn|day|dusk|night'}
+  function facts() {
+    var st = { unseen: 0, say: '', busy: false, chatOpen: false };
+    try { if (w.SmartDoorState) st = w.SmartDoorState(); } catch (e) {}
+    var ev = nearEvent(), pose = pickPose(st, !!ev), o = curOutfit(), tg = todayTarget(), why = '';
+    if (o && o.name) {
+      if (tg && tg.id === o.id) { try { why = KOutfitAuto.reasonText(tg.why); } catch (e) {} } else why = unsettled() ? '' : '직접 고르신 옷';
+    }
+    return { st: st, ev: ev, pose: pose, bubble: (ev && pose === 'note') ? bubbleText(ev) : '', greet: greetHtml(), outfit: (o && o.name) ? { id: o.id, name: o.name } : null, why: why, phase: phaseNow(), poseGap: POSE_GAP };
+  }
   function refresh() {
     if (!el || busy) return; busy = true;
     try {
@@ -139,6 +150,6 @@
     setInterval(function () { if (!doc.hidden && el.offsetParent) refresh(); }, 20000);
     doc.addEventListener('visibilitychange', function () { if (!doc.hidden) refresh(); });
   }
-  w.KDoor = { refresh: refresh, el: function () { return el; }, sw: function () { return { HOME_DOOR: HOME_DOOR, DOOR_LIGHT: DOOR_LIGHT, DOOR_BREATH: DOOR_BREATH, DOOR_POSE: DOOR_POSE }; } };
+  w.KDoor = { refresh: refresh, facts: facts, el: function () { return el; }, sw: function () { return { HOME_DOOR: HOME_DOOR, DOOR_LIGHT: DOOR_LIGHT, DOOR_BREATH: DOOR_BREATH, DOOR_POSE: DOOR_POSE }; } };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', function () { setTimeout(init, 0); }); else setTimeout(init, 0);
 })(window);

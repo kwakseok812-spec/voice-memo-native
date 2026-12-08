@@ -2666,3 +2666,28 @@ html.rec-v2.rec-chip .rec-indicator.paused{background-color:#F59E0B !important}
 .rec-mat-list .draft-hint{display:none}
 @media (prefers-reduced-motion:reduce){.orbbtn.pause .core{transition:none}}
 #recPauseWrap[hidden],#recStateRow[hidden],#recMatRow[hidden]{display:none !important}
+
+/* ===== O-1096 겉모습 고르기(배포 1) — 꾸미기 「겉모습」 탭 · 되돌리기 줄 · 처음 보였다는 점. 겉모습을 안 고르면 이 규칙은 탭 안에서만 쓰인다(기존 규칙은 바꾸지 않았다) ===== */
+.kw-seg.sk-seg3{grid-template-columns:1fr 1fr 1fr}
+.kw-seg.sk-seg3 .hseg-btn{font-size:15px;padding:0 4px}
+.hseg-btn{position:relative}
+.sk-dot{position:absolute;top:7px;right:calc(50% - 26px);width:8px;height:8px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 2px var(--bg0)}
+#kSetBtn .sk-dot{top:5px;right:5px}
+.sk-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 14px}
+.sk-card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:16px;background:var(--glass);border:2px solid var(--glass-b);cursor:pointer;min-height:44px;color:var(--text)}
+.sk-card.on{border-color:var(--p1);box-shadow:var(--glow-s)}
+.sk-card:active{transform:scale(.98)}
+.sk-card:focus-visible{outline:3px solid var(--p1);outline-offset:2px}
+.sk-card.bad{opacity:.55;cursor:default}
+.sk-card .sk-pv{display:block;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:var(--glass2)}
+.sk-card .sk-pv img{display:block;width:100%;height:100%;object-fit:cover}
+.sk-card .sk-nm{display:flex;flex-direction:column;gap:1px;padding:0 4px 4px}
+.sk-card .sk-nm b{font-size:15px;font-weight:800}
+.sk-card .sk-nm small{font-size:12px;color:var(--muted);min-height:15px}
+.sk-gohome{margin-top:4px}
+.sk-bar{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10000;display:flex;align-items:center;gap:12px;max-width:92%;padding:6px 8px 6px 16px;border-radius:16px;background:rgba(10,14,30,.94);color:#fff;font-size:14.5px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:skBarIn .22s ease both}
+.sk-bar-btn{border:0;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-weight:800;min-height:44px;padding:0 16px;border-radius:12px;cursor:pointer}
+.sk-bar-btn:focus-visible{outline:2px solid #fff}
+@keyframes skBarIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.sk-bar{animation:none}}
+@media (min-width:700px){.sk-cards{grid-template-columns:repeat(4,1fr)}}

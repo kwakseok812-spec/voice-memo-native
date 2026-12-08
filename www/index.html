@@ -19,6 +19,26 @@
     try { var _fs = localStorage.getItem('smart_font_size'); if (_fs === 'sm' || _fs === 'lg' || _fs === 'xl') document.documentElement.setAttribute('data-fs', _fs); } catch (e) {}
   </script>
 
+  <script>
+    /* O-1096 겉모습 고르기: 그리기 전에 고른 겉모습 이름·CSS 를 먼저 붙인다(깜빡임 방지). 고른 값이 없으면(= 지금 디자인) 한 줄도 하지 않는다.
+       먹통 감시표 smart_skin_try: 시작할 때 적고, js/skin-core.js 가 겉모습 홈이 제대로 그려진 것을 보고 나서 지운다. 지워지지 않은 채 다시 시작되면(그리다 멈춤) 지금 디자인으로 돌아온다.
+       __skinB 는 앱 번호가 바뀌면 같이 바뀌어 감시 횟수를 새로 센다. */
+    try {
+      var _skB = '10.54-skin1', _sk = localStorage.getItem('smart_skin'); window.__skinB = _skB;
+      if (_sk === 'outfit') {
+        var _skT = null; try { _skT = JSON.parse(localStorage.getItem('smart_skin_try') || 'null'); } catch (e) {}
+        var _skN = (_skT && _skT.id === _sk && _skT.b === _skB) ? (_skT.n || 1) + 1 : 1;
+        if (_skN >= 2) { localStorage.removeItem('smart_skin'); localStorage.removeItem('smart_skin_try'); localStorage.setItem('smart_skin_fell', _sk); }
+        else {
+          localStorage.setItem('smart_skin_try', JSON.stringify({ id: _sk, n: _skN, b: _skB }));
+          document.documentElement.setAttribute('data-skin', _sk);
+          var _skL = document.createElement('link'); _skL.rel = 'stylesheet'; _skL.href = 'css/skins/' + _sk + '.css'; _skL.setAttribute('data-skin-css', _sk);
+          document.head.appendChild(_skL);
+        }
+      }
+    } catch (e) {}
+  </script>
+
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -594,6 +614,8 @@
       <div class="hseg kw-seg" role="tablist" aria-label="케이 꾸미기">
         <button type="button" class="hseg-btn on" id="kwTabOutfit" role="tab" aria-selected="true" aria-controls="kwOutfitPane">옷</button>
         <button type="button" class="hseg-btn" id="kwTabSet" role="tab" aria-selected="false" aria-controls="kwSetPane">설정</button>
+        <!-- O-1096 「겉모습」 탭 — 스위치 SKIN_UI(js/skin-core.js)가 'on' 일 때만 skin-core.js 가 보이게 한다(꺼져 있으면 이 탭은 숨은 채 v10.53 과 같다) -->
+        <button type="button" class="hseg-btn" id="kwTabSkin" role="tab" aria-selected="false" aria-controls="kwSkinPane" hidden>겉모습</button>
       </div>
       <div id="kwOutfitPane" role="tabpanel">
         <div class="kw-sec"><b>옷장 · <span id="kwCount">0</span>벌</b><small>누르면 바로 갈아입습니다</small><!-- O-1050: 인사 영상 전체보기는 이 단추 하나로만 열린다(스위치 KFS_REEL 이 'on' 일 때만 보인다) --><button type="button" class="kfs-open" id="kwShowBtn" hidden aria-label="케이 인사 영상 전체보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>전체보기</button></div>
@@ -604,6 +626,8 @@
         <div id="kwAssetNote" class="kw-note" style="display:none"></div>
         <div class="kw-note" id="kwSyncNote">바꾸면 채팅·홈·프로필의 케이 사진도 함께 바뀝니다.</div>
       </div>
+      <!-- O-1096 겉모습 탭: 카드 두 장(지금 디자인 · 오늘의 옷) — 카드는 js/skin-core.js 가 그린다 -->
+      <div id="kwSkinPane" role="tabpanel" style="display:none"></div>
       <!-- 설정 탭: 목소리 → 움직임 → 음성 대화 효과음 → (폰만) 바탕화면 위젯 → 글자 크기 → 시작 인사 -->
       <div id="kwSetPane" role="tabpanel" style="display:none">
       <!-- v9.7(O-0401): PC 가 목소리 목록을 내려 주면 「케이 목소리」 세 줄(고르기·미리 듣기) + 아래 「이 폰이 직접 읽기」(기기 음성이 있을 때만).
@@ -1010,6 +1034,7 @@
 <script src="js/today-card.js"></script><!-- O-0129 홈 「오늘 한눈에」 -->
 <script src="js/k-door.js"></script><!-- O-1087 홈 케이 대문 — today-card.js 뒤 -->
 <script src="js/k-moment.js"></script><!-- O-1087 순간 연출(작업 완료·건강 9칸) -->
+<script src="js/skin-core.js"></script><!-- O-1096 겉모습 고르기 공통 틀(스위치 SKIN_UI) — app.js·today-card.js·k-door.js 뒤 -->
 <!-- 네이티브 채팅 입력(안드로이드 한글 IME 씹힘 근본 회피) — app.js 뒤에 실려 입력창을 네이티브 입력으로 전환.
      네이티브가 아니면(PC/브라우저) 아무것도 하지 않아 웹 입력창이 그대로 유지된다. -->
 <script src="js/native-input.js"></script>

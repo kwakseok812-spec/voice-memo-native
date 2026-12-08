@@ -36,6 +36,7 @@
     return { video: '', under: ph, t0: 0, t1: 0 };
   }
   function home() {                                              // 홈에서 대문이 화면에 보이면 대문 안에 넣는다
+    try { var sk = w.Skin && Skin.momentHost && Skin.momentHost(); if (sk) return sk; } catch (e) {}   // O-1096 겉모습 홈이 있으면 거기 케이 위에(겉모습을 안 쓰면 늘 null)
     var d = w.KDoor && KDoor.el && KDoor.el();
     if (!d || !d.offsetParent) return null;
     var r = d.getBoundingClientRect();

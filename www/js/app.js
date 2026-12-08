@@ -8168,10 +8168,13 @@
   //   고른 탭은 저장하지 않는다 — 꾸미기를 열 때마다 「옷」에서 시작한다(예전 「옷 / 머리」 탭도 저장하지 않았다 → 남아 있는 옛 선택값이 없다).
   //   모르는 값(옛 'hair' 등)이 와도 「옷」으로 본다.
   function setKwTab(which, user) {
+    var skin = which === 'skin' && !!$('kwSkinPane') && !!window.Skin && !!Skin.paneOpen;   // O-1096 「겉모습」 탭(스위치 SKIN_UI 가 꺼져 있으면 탭 자체가 안 보인다)
     var set = which === 'set';
-    [['kwTabOutfit', !set], ['kwTabSet', set]].forEach(function (x) { var b = $(x[0]); if (b) { b.classList.toggle('on', x[1]); b.setAttribute('aria-selected', x[1] ? 'true' : 'false'); } });
-    if ($('kwOutfitPane')) $('kwOutfitPane').style.display = set ? 'none' : '';
+    [['kwTabOutfit', !set && !skin], ['kwTabSet', set], ['kwTabSkin', skin]].forEach(function (x) { var b = $(x[0]); if (b) { b.classList.toggle('on', x[1]); b.setAttribute('aria-selected', x[1] ? 'true' : 'false'); } });
+    if ($('kwOutfitPane')) $('kwOutfitPane').style.display = (set || skin) ? 'none' : '';
     if ($('kwSetPane')) $('kwSetPane').style.display = set ? '' : 'none';
+    if ($('kwSkinPane')) $('kwSkinPane').style.display = skin ? '' : 'none';
+    if (skin) { try { Skin.paneOpen(); } catch (e) {} }
     if (set) { try { refreshKStat(true); } catch (e) {} }            // v9.7(O-0401): 케이 목소리 줄 — 설정 탭을 열 때 PC 상태를 한 번 읽는다(받으면 다시 그린다)
     else { try { if (kvPvStop()) renderKVoices(); } catch (e) {} }    //   「옷」 탭으로 가면 미리 듣기를 멈춘다
     // 직접 「설정」을 눌렀을 때: 탭 줄이 화면 위쪽에 오게 올려, 목소리 → 움직임 → 음성 대화 효과음이 한 화면에 들어오게 한다(큰 사진은 위로 넘어간다)
@@ -8179,6 +8182,7 @@
   }
   if ($('kwTabOutfit')) $('kwTabOutfit').addEventListener('click', function () { setKwTab('outfit', true); });
   if ($('kwTabSet')) $('kwTabSet').addEventListener('click', function () { setKwTab('set', true); });
+  if ($('kwTabSkin')) $('kwTabSkin').addEventListener('click', function () { setKwTab('skin', true); });   // O-1096
   var kwOutfitAtOpen = '';                            // v9.9: 꾸미기를 열 때 입고 있던 옷(홈으로 돌아왔을 때 「바뀌었나」를 본다)
   function openKWardrobe() {
     kwFrom = isOpen(chatView) ? 'chat' : 'home';
@@ -10108,6 +10112,7 @@
     toast('녹음은 계속됩니다. 위\u2060쪽 띠로 돌아옵니다.', 3500);
   }
   function goBack() {
+    if (window.Skin && Skin.back && Skin.back()) return true;                  // O-1096: 겉모습 홈의 「모두」가 열려 있으면 그것만 닫는다(겉모습을 안 쓰면 늘 false)
     if (window.DocScan && DocScan.isOpen()) { DocScan.back(); return true; }   // O-0576: 문서 스캔 화면이 열려 있으면 그 화면만 닫는다(가장 위 덮개)
     if (fsSheet) { closeFontSheet(); return true; }                        // v8.4: 글자 크기 창
     if (window.TodayCard && TodayCard.closeWeather && TodayCard.closeWeather()) return true;   // v8.5(O-0169): 오늘 날씨 창
@@ -11524,6 +11529,7 @@
   /* (O-0129) 홈 「오늘 한눈에」 카드(today-card.js)가 쓰는 창구 — 화면 이동·시트·초안만 넘긴다(데이터 쓰기 없음). */
   window.SmartHome = {
     getSyncPass: getSyncPass,
+    showHome: function () { try { showHome(); setStatus('대기 중', 'idle'); } catch (e) {} },   // O-1096 겉모습 탭 「홈에서 보기」
     needPass: function (msg) { showSyncGate(true, msg || ''); },   // v7.5(O-0130) 건강 탭 RPC 가 암호 없음/틀림일 때
     refreshOrders: function () { try { refreshOrders(true); } catch (e) {} },
     toast: function (msg, ms) { toast(msg, ms); },   // (O-0133) 일정 [길찾기] 안내
