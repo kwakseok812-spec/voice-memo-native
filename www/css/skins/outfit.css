@@ -1,0 +1,241 @@
+/* O-1096 겉모습 「오늘의 옷」(E) — 색은 js/skins/outfit.js 가 html 에 --sk-l-*(밝은 화면)·--sk-d-*(어두운 화면)로 적어 두고, 여기서 앱이 이미 쓰는 색 변수에 연결한다.
+ * 이 파일은 html[data-skin="outfit"] 아래에서만 먹는다(겉모습을 끄면 이 파일을 통째로 떼어 낸다). styles.css 의 옛 규칙은 한 줄도 바꾸지 않았다.
+ * 값이 아직 없을 때(첫 그림 전)를 위해 var() 뒤에 버건디 정장 색을 기본값으로 둔다. */
+
+/* ============ 1. 색: 앱의 기존 색 변수를 옷 색으로 ============ */
+html[data-skin="outfit"][data-style="light"] {
+  --page-bg:var(--sk-l-bg,#f3e9e2); --bg0:var(--sk-l-bg,#f3e9e2); --bg1:var(--sk-l-surf2,#efe1dc);
+  --orb-o:0; --grid-o:0; --frame-b:var(--sk-l-line,rgba(122,42,70,.22));
+  --text:var(--sk-l-ink,#2a1019); --muted:var(--sk-l-sub,#6a4452); --dim:var(--sk-l-sub,#6a4452);
+  --p1:var(--sk-l-acc,#7a2a46); --p2:var(--sk-l-acc,#7a2a46); --cyan:var(--sk-l-acc,#7a2a46);
+  --glass:var(--sk-l-surf,#fbf5f0); --glass2:var(--sk-l-surf2,#efe1dc);
+  --glass-b:var(--sk-l-line,rgba(122,42,70,.22)); --glass-b2:var(--sk-l-line,rgba(122,42,70,.22));
+  --card-sh:0 6px 20px rgba(40,20,20,.08); --ic-bg:var(--sk-l-soft,#ead0d8);
+  --in-bg:var(--sk-l-surf,#fbf5f0); --sw-off:var(--sk-l-line,rgba(122,42,70,.22));
+  --ring-c:var(--sk-l-line,rgba(122,42,70,.22)); --focus:var(--sk-l-line,rgba(122,42,70,.22));
+  --glow:0 8px 20px rgba(40,10,20,.22); --glow-s:0 4px 12px rgba(40,10,20,.18);
+  --blur:0px; --blur-s:0px; --blur-orb:0px;
+  --sk-bg:var(--sk-l-bg,#f3e9e2); --sk-surf:var(--sk-l-surf,#fbf5f0); --sk-surf2:var(--sk-l-surf2,#efe1dc); --sk-ink:var(--sk-l-ink,#2a1019); --sk-sub:var(--sk-l-sub,#6a4452);
+  --sk-acc:var(--sk-l-acc,#7a2a46); --sk-on:var(--sk-l-on,#fff6f8); --sk-soft:var(--sk-l-soft,#ead0d8); --sk-line:var(--sk-l-line,rgba(122,42,70,.22)); --sk-glow:var(--sk-l-glow,rgba(255,255,255,.65));
+  --sk-acc-rgb:var(--sk-l-acc-rgb,122,42,70); --sk-surf-rgb:var(--sk-l-surf-rgb,251,245,240);
+}
+html[data-skin="outfit"][data-style="dark"] {
+  --page-bg:var(--sk-d-bg,#2b1118); --bg0:var(--sk-d-bg,#2b1118); --bg1:var(--sk-d-surf2,#482436);
+  --orb-o:0; --grid-o:0; --frame-b:var(--sk-d-line,rgba(235,163,187,.28));
+  --text:var(--sk-d-ink,#f7eaee); --muted:var(--sk-d-sub,#c9a7b3); --dim:var(--sk-d-sub,#c9a7b3);
+  --p1:var(--sk-d-acc,#eba3bb); --p2:var(--sk-d-acc,#eba3bb); --cyan:var(--sk-d-acc,#eba3bb);
+  --glass:var(--sk-d-surf,#3a1c28); --glass2:var(--sk-d-surf2,#482436);
+  --glass-b:var(--sk-d-line,rgba(235,163,187,.28)); --glass-b2:var(--sk-d-line,rgba(235,163,187,.28));
+  --card-sh:0 8px 24px rgba(0,0,0,.35); --ic-bg:var(--sk-d-soft,#4a2434);
+  --in-bg:var(--sk-d-surf,#3a1c28); --sw-off:var(--sk-d-line,rgba(235,163,187,.28));
+  --ring-c:var(--sk-d-line,rgba(235,163,187,.28)); --focus:var(--sk-d-line,rgba(235,163,187,.28));
+  --glow:0 8px 20px rgba(0,0,0,.4); --glow-s:0 4px 12px rgba(0,0,0,.35);
+  --blur:0px; --blur-s:0px; --blur-orb:0px;
+  --sk-bg:var(--sk-d-bg,#2b1118); --sk-surf:var(--sk-d-surf,#3a1c28); --sk-surf2:var(--sk-d-surf2,#482436); --sk-ink:var(--sk-d-ink,#f7eaee); --sk-sub:var(--sk-d-sub,#c9a7b3);
+  --sk-acc:var(--sk-d-acc,#eba3bb); --sk-on:var(--sk-d-on,#2b0e19); --sk-soft:var(--sk-d-soft,#4a2434); --sk-line:var(--sk-d-line,rgba(235,163,187,.28)); --sk-glow:var(--sk-d-glow,rgba(255,190,160,.52));
+  --sk-acc-rgb:var(--sk-d-acc-rgb,235,163,187); --sk-surf-rgb:var(--sk-d-surf-rgb,58,28,40);
+}
+/* 글꼴: 시안은 명조 + 고딕. 명조가 폰에 없으면 고딕으로 저절로 내려간다(번들 글꼴 없음). 글자 크기 설정(data-fs)은 그대로 따라온다 */
+html[data-skin="outfit"] { --sk-serif:"Noto Serif KR","Noto Serif CJK KR","Nanum Myeongjo","Batang","Source Han Serif K",serif; }
+html[data-skin="outfit"] .btn:not(.ghost){ background:var(--sk-acc); color:var(--sk-on); box-shadow:none }
+html[data-skin="outfit"] body { background:var(--sk-bg); }
+html[data-skin="outfit"] .bg-layer { background:var(--sk-bg); }
+html[data-skin="outfit"] .bg-layer .orb, html[data-skin="outfit"] .bg-layer .grid { display:none }
+html[data-skin="outfit"] .brand .mark { background:var(--sk-acc); color:var(--sk-on); box-shadow:none }
+html[data-skin="outfit"] .toast { background:var(--sk-ink); color:var(--sk-bg) }
+
+/* ============ 2. 홈 — 진짜 홈의 안쪽을 숨기고 겉모습 홈을 올린다(옮긴 노드는 #skinHome 안으로 가 있다) ============ */
+html[data-skinhome="on"] #homeView:not([style*="display: none"]):not([style*="display:none"]) { display:block !important; grid-template-columns:none !important; }   /* 다른 화면을 열 때 앱이 홈에 붙이는 display:none 은 이기지 않는다 */
+html[data-skinhome="on"] #homeView > *:not(#skinHome):not(#banner) { display:none !important; }
+
+.sk-home { position:relative; margin:0 -22px; display:flex; flex-direction:column; overflow:hidden; background:var(--sk-bg); color:var(--sk-ink); isolation:isolate; min-height:420px; font-family:inherit; transition:background-color .6s; }
+.sk-home .sk-glow { position:absolute; left:34%; right:-10%; top:18%; bottom:6%; z-index:0; pointer-events:none; background:radial-gradient(60% 55% at 60% 55%, var(--sk-glow), transparent 70%); opacity:.85; }
+.sk-home.in .sk-stage, .sk-home.in .sk-panel { animation:skIn .45s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes skIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+
+/* ---- 무대: 왼쪽 글 · 오른쪽 케이 ---- */
+.sk-home .sk-stage { position:relative; flex:1 1 auto; min-height:0; z-index:1; }
+.sk-home .sk-left { position:relative; z-index:3; width:50%; padding:4px 0 0 22px; display:flex; flex-direction:column; gap:9px; pointer-events:none; }
+.sk-home .sk-left > * { pointer-events:auto; }
+.sk-home .sk-greet { width:128%; max-width:calc(100vw - 44px); pointer-events:none; }
+.sk-home .sk-date { font-size:calc(13.5px * var(--fsx,1)); color:var(--sk-sub); letter-spacing:.04em; margin-bottom:3px; font-weight:500; }
+.sk-home .sk-h1 { font-family:var(--sk-serif); font-weight:600; font-size:calc(26px * var(--fsx,1)); line-height:1.16; letter-spacing:-.02em; color:var(--sk-ink); word-break:keep-all; }
+.sk-home .sk-h1 em { font-style:normal; color:var(--sk-acc); }
+.sk-home .sk-say { display:none; }
+.sk-home.has-say .sk-say { display:block; }
+.sk-home .sk-say #homeSay { margin:0; font-size:calc(13px * var(--fsx,1)); line-height:1.4; color:var(--sk-sub); }
+.sk-home .sk-say #homeSay.ksay-down { color:var(--sk-ink); font-weight:600; background:var(--sk-soft); border-radius:var(--sk-rb,10px); padding:7px 10px; box-shadow:inset 3px 0 0 var(--sk-acc); }
+.sk-home .sk-say #homeSay:not(.ksay-on) { display:none; }
+
+/* 오늘의 옷(천 조각 + 이름 + 이유) */
+.sk-home .sk-oc { all:unset; box-sizing:border-box; display:grid; grid-template-columns:minmax(0,1fr); gap:2px; cursor:pointer; margin-top:6px; min-height:44px; max-width:100%; }
+.sk-home .sk-oc[hidden] { display:none; }
+.sk-home .sk-oc:focus-visible { outline:2px solid var(--sk-acc); outline-offset:3px; border-radius:6px; }
+.sk-home .sk-lab { font-size:calc(11.5px * var(--fsx,1)); color:var(--sk-sub); letter-spacing:.1em; font-weight:600; }
+.sk-home .sk-sw { position:relative; display:block; width:56px; height:56px; margin:6px 0 4px; background-color:var(--sk-acc); background-image:var(--sk-tex,none); background-size:var(--sk-texs,auto); -webkit-clip-path:polygon(4% 8%,22% 0,40% 6%,58% 0,76% 6%,94% 2%,100% 22%,94% 40%,100% 58%,94% 76%,100% 94%,78% 100%,58% 94%,40% 100%,22% 94%,2% 100%,6% 78%,0 58%,6% 40%,0 22%); clip-path:polygon(4% 8%,22% 0,40% 6%,58% 0,76% 6%,94% 2%,100% 22%,94% 40%,100% 58%,94% 76%,100% 94%,78% 100%,58% 94%,40% 100%,22% 94%,2% 100%,6% 78%,0 58%,6% 40%,0 22%); }
+.sk-home .sk-sw::after { content:""; position:absolute; inset:8px; border:1.5px dashed rgba(255,255,255,.5); }
+.sk-home .sk-oc { filter:none; }
+html[data-skinfab] .sk-home .sk-oc .sk-sw { filter:drop-shadow(0 3px 3px rgba(0,0,0,.25)); }
+html[data-skinfab="wool"] .sk-home { --sk-tex:repeating-linear-gradient(45deg,rgba(0,0,0,.14) 0 1px,transparent 1px 5px),repeating-linear-gradient(-45deg,rgba(255,255,255,.16) 0 1px,transparent 1px 5px); }
+html[data-skinfab="floral"] .sk-home { --sk-tex:radial-gradient(circle at 30% 30%,rgba(255,255,255,.5) 0 3px,transparent 4px),radial-gradient(circle at 70% 65%,rgba(255,220,225,.55) 0 4px,transparent 5px),radial-gradient(circle at 20% 80%,rgba(0,0,0,.12) 0 3px,transparent 4px); --sk-texs:22px 22px; }
+html[data-skinfab="satin"] .sk-home { --sk-tex:linear-gradient(112deg,transparent 0 14%,rgba(255,255,255,.5) 28%,transparent 40% 58%,rgba(255,255,255,.4) 70%,transparent 84%); }
+html[data-skinfab="velvet"] .sk-home { --sk-tex:radial-gradient(rgba(255,255,255,.35) .8px,transparent 1.1px),linear-gradient(100deg,transparent 0 30%,rgba(255,255,255,.3) 44%,transparent 58%); --sk-texs:5px 5px,100% 100%; }
+html[data-skinfab="basic"] .sk-home { --sk-tex:linear-gradient(135deg,rgba(255,255,255,.28),transparent 55%); }
+.sk-home .sk-on { font-size:calc(17px * var(--fsx,1)); font-weight:700; line-height:1.25; color:var(--sk-ink); word-break:keep-all; }
+.sk-home .sk-why { font-size:calc(12.5px * var(--fsx,1)); color:var(--sk-sub); line-height:1.4; word-break:keep-all; }
+.sk-home .sk-why[hidden] { display:none; }
+
+/* 말풍선(보고 · 곧 일정) */
+.sk-home .sk-bub { all:unset; box-sizing:border-box; position:relative; display:block; max-width:min(78%,210px); text-align:left; cursor:pointer; background:var(--sk-surf); border:1px solid var(--sk-line); border-radius:var(--sk-rb,10px); padding:9px 11px; font-size:calc(13px * var(--fsx,1)); line-height:1.38; font-weight:500; color:var(--sk-ink); box-shadow:0 6px 18px rgba(0,0,0,.08); word-break:keep-all; }
+.sk-home .sk-bub[hidden] { display:none; }
+.sk-home .sk-bub::after { content:""; position:absolute; right:-7px; top:18px; width:12px; height:12px; background:var(--sk-surf); border-right:1px solid var(--sk-line); border-top:1px solid var(--sk-line); transform:rotate(45deg); }
+.sk-home .sk-bub b { color:var(--sk-acc); font-weight:700; }
+.sk-home .sk-bub small { display:block; font-size:calc(11.5px * var(--fsx,1)); color:var(--sk-sub); margin-top:2px; }
+.sk-home .sk-bub:focus-visible { outline:2px solid var(--sk-acc); outline-offset:2px; }
+
+/* 날씨 */
+.sk-home .sk-wx { all:unset; box-sizing:border-box; display:grid; grid-template-columns:minmax(0,1fr); gap:1px; cursor:pointer; min-height:44px; max-width:100%; }
+.sk-home .sk-wx[hidden] { display:none; }
+.sk-home .sk-wx .sk-t { font-family:var(--sk-serif); font-size:calc(34px * var(--fsx,1)); line-height:1; font-weight:500; color:var(--sk-ink); }
+.sk-home .sk-wx .sk-c { font-size:calc(14px * var(--fsx,1)); font-weight:700; color:var(--sk-ink); }
+.sk-home .sk-wx .sk-s { font-size:calc(12px * var(--fsx,1)); color:var(--sk-sub); line-height:1.4; word-break:keep-all; }
+.sk-home .sk-wx:focus-visible { outline:2px solid var(--sk-acc); outline-offset:3px; border-radius:6px; }
+
+/* 케이 */
+.sk-home .sk-kay { all:unset; position:absolute; right:-2%; bottom:0; width:68%; max-width:400px; height:96%; max-height:680px; z-index:2; cursor:pointer; display:block; }
+.sk-home .sk-kay:focus-visible { outline:2px solid var(--sk-acc); outline-offset:-4px; border-radius:12px; }
+.sk-home .sk-fig { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:right bottom; -webkit-user-drag:none; user-select:none; filter:drop-shadow(0 8px 14px rgba(0,0,0,.14)); }
+.sk-home .sk-fig.ph { inset:auto 0 0 auto; width:74%; height:70%; max-width:300px; max-height:440px; object-fit:cover; object-position:50% 22%; border-radius:999px 999px 0 0; filter:none; box-shadow:0 0 0 1px var(--sk-line), 0 10px 26px rgba(0,0,0,.14); }
+
+/* ---- 진행 중 메모(진짜 노드를 옮겨 온 것 — 안 보이면 자리도 없다) ---- */
+.sk-home .sk-prog { position:relative; z-index:4; flex:0 0 auto; }
+.sk-home .sk-prog:empty { display:none; }
+.sk-home .sk-prog #homeProgress { margin:0 22px 8px; }
+
+/* ---- 아래 판(오늘 일정) ---- */
+.sk-home .sk-panel { position:relative; z-index:5; flex:0 0 auto; background:var(--sk-surf); padding:15px 22px 8px; margin-top:10px; transition:background-color .6s; }
+.sk-home .sk-panel::before { content:""; position:absolute; left:0; right:0; top:-9px; height:9px; background:var(--sk-surf); }
+.sk-home .sk-ph { display:flex; align-items:center; gap:8px; min-height:34px; }
+.sk-home .sk-ph h2 { margin:0; font-size:calc(19px * var(--fsx,1)); font-weight:700; letter-spacing:-.02em; color:var(--sk-ink); flex:1 1 auto; min-width:0; }
+.sk-home .sk-ph h2 small { font-size:calc(12px * var(--fsx,1)); color:var(--sk-sub); font-weight:500; margin-left:4px; }
+.sk-home .sk-rf { all:unset; box-sizing:border-box; width:44px; height:44px; display:grid; place-items:center; color:var(--sk-sub); cursor:pointer; border-radius:50%; flex:0 0 auto; margin-right:-10px; }
+.sk-home .sk-rf:active { background:var(--sk-soft); }
+.sk-home .sk-rf:focus-visible { outline:2px solid var(--sk-acc); }
+.sk-home .sk-ic { width:22px; height:22px; flex:none; }
+.sk-home .sk-list { display:flex; flex-direction:column; margin-top:2px; }
+.sk-home .sk-ev { all:unset; box-sizing:border-box; display:grid; grid-template-columns:58px 1fr auto; align-items:center; gap:10px; min-height:44px; padding:5px 0; cursor:pointer; color:var(--sk-ink); }
+.sk-home .sk-ev:focus-visible { outline:2px solid var(--sk-acc); outline-offset:-2px; border-radius:6px; }
+.sk-home .sk-ev .sk-et { font-family:var(--sk-serif); font-size:calc(19px * var(--fsx,1)); color:var(--sk-sub); font-weight:500; }
+.sk-home .sk-ev .sk-en b { display:block; font-size:calc(15.5px * var(--fsx,1)); font-weight:600; line-height:1.3; color:var(--sk-ink); word-break:keep-all; }
+.sk-home .sk-ev .sk-en small { display:block; font-size:calc(12px * var(--fsx,1)); color:var(--sk-sub); font-weight:500; }
+.sk-home .sk-ev .sk-tag { font-size:calc(11.5px * var(--fsx,1)); font-weight:700; color:var(--sk-acc); background:var(--sk-soft); padding:3px 9px; border-radius:99px; }
+.sk-home .sk-ev.next, .sk-home .sk-ev.now { background:var(--sk-soft); margin:0 -12px; padding:5px 12px; border-radius:var(--sk-r,8px); }
+.sk-home .sk-ev.next .sk-et, .sk-home .sk-ev.now .sk-et { color:var(--sk-acc); }
+.sk-home .sk-evm { all:unset; box-sizing:border-box; display:block; min-height:44px; line-height:44px; font-size:calc(12.5px * var(--fsx,1)); color:var(--sk-sub); cursor:pointer; }
+.sk-home .sk-evm:focus-visible { outline:2px solid var(--sk-acc); }
+.sk-home .sk-none { padding:12px 0; font-size:calc(13.5px * var(--fsx,1)); color:var(--sk-sub); }
+.sk-home .sk-quick { display:flex; gap:8px; margin-top:6px; }
+.sk-home .sk-quick[hidden] { display:none; }
+.sk-home .sk-qc { all:unset; box-sizing:border-box; flex:1 1 0; min-width:0; min-height:44px; display:flex; align-items:center; justify-content:center; gap:6px; border-radius:99px; background:var(--sk-soft); color:var(--sk-ink); font-size:calc(12.5px * var(--fsx,1)); font-weight:600; cursor:pointer; padding:0 10px; white-space:nowrap; overflow:hidden; }
+.sk-home .sk-qc span { overflow:hidden; text-overflow:ellipsis; }
+.sk-home .sk-qc .sk-ic { width:18px; height:18px; color:var(--sk-acc); }
+.sk-home .sk-qc:active { transform:scale(.97); }
+.sk-home .sk-qc:focus-visible { outline:2px solid var(--sk-acc); }
+.sk-home .sk-foot { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px; padding-top:2px; border-top:1px solid var(--sk-line); min-height:46px; }
+.sk-home .sk-sum { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:4px; min-height:44px; font-size:calc(12.5px * var(--fsx,1)); color:var(--sk-sub); cursor:pointer; min-width:0; }
+.sk-home .sk-sum .sk-sumtx { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sk-home .sk-sum .sk-chev { width:16px; height:16px; transition:transform .25s; }
+.sk-home.more .sk-sum .sk-chev { transform:rotate(180deg); }
+.sk-home .sk-sum:focus-visible, .sk-home .sk-voice:focus-visible { outline:2px solid var(--sk-acc); }
+.sk-home .sk-voice { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:3px; min-height:44px; font-size:calc(13px * var(--fsx,1)); font-weight:700; color:var(--sk-acc); cursor:pointer; white-space:nowrap; }
+.sk-home .sk-voice[hidden] { display:none; }
+/* 더 보기(오늘 한눈에 카드의 남은 줄: 답할 메일 · 챙길 일 · 예약 알림) — display:none 이 아니라 높이 0 (카드가 1분마다 다시 그려지는 조건에 offsetParent 를 쓴다) */
+.sk-home .sk-more { max-height:0; overflow:hidden; visibility:hidden; transition:max-height .3s ease; }
+.sk-home.more .sk-more { max-height:34vh; overflow:auto; visibility:visible; }
+.sk-home .sk-more #todayCard { margin:6px 0 0; padding:0; background:none; border:0; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+.sk-home .sk-more #todayCard .sk-dup, .sk-home .sk-more #todayCard .td-voice, .sk-home .sk-more #todayCard .td-head { display:none !important; }
+.sk-home .sk-more #todayCard .td-foldline { display:flex; }
+
+/* ---- 아래 줄(홈 전용) ---- */
+.sk-home .sk-dock { position:relative; z-index:9; flex:0 0 auto; display:grid; grid-template-columns:1fr 1fr 1.25fr 1fr 1fr; align-items:stretch; height:calc(76px + env(safe-area-inset-bottom)); padding:0 8px env(safe-area-inset-bottom); background:var(--sk-surf2); border-top:1px solid var(--sk-line); transition:background-color .6s; }
+.sk-home .sk-dk { all:unset; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:0 0 4px; cursor:pointer; color:var(--sk-sub); font-weight:600; line-height:1.2; font-family:inherit; min-height:44px; transition:transform .15s, color .3s; }
+.sk-home .sk-dk span { font-size:calc(11px * var(--fsx,1)); font-weight:600; }
+.sk-home .sk-dk.on { color:var(--sk-acc); }
+.sk-home .sk-dk:active { transform:scale(.94); }
+.sk-home .sk-dk:focus-visible { outline:2px solid var(--sk-acc); outline-offset:-4px; border-radius:10px; }
+.sk-home .sk-recw { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; padding-bottom:9px; }
+.sk-home .sk-recw #btnRecord { position:absolute; left:50%; top:-24px; margin:0 0 0 -31px; width:62px; height:62px; min-height:0; padding:0; border-radius:50%; background:none; display:block; }
+.sk-home .sk-recw #btnRecord .core { width:62px; height:62px; border-radius:50%; background:var(--sk-acc); box-shadow:0 8px 20px rgba(0,0,0,.22), 0 0 0 5px var(--sk-surf2); transition:transform .15s; }
+.sk-home .sk-recw #btnRecord .core svg { width:28px; height:28px; color:var(--sk-on); filter:none; }
+.sk-home .sk-recw #btnRecord .kh-reclab { position:absolute; left:50%; top:calc(100% + 4px); transform:translateX(-50%); white-space:nowrap; font-size:calc(11px * var(--fsx,1)); font-weight:600; color:var(--sk-sub); }
+.sk-home .sk-recw #btnRecord:focus-visible .core { outline:3px solid var(--sk-ink); outline-offset:3px; }
+
+/* ---- 「모두」 ---- */
+.sk-home .sk-all { position:absolute; left:0; right:0; top:0; bottom:calc(76px + env(safe-area-inset-bottom)); z-index:8; background:var(--sk-bg); display:none; flex-direction:column; }
+.sk-home.all .sk-all { display:flex; animation:skIn .28s ease both; }
+.sk-home .sk-ah { display:flex; justify-content:space-between; align-items:flex-end; padding:6px 22px 0; flex:0 0 auto; }
+.sk-home .sk-ah h1 { font-family:var(--sk-serif); font-size:calc(28px * var(--fsx,1)); font-weight:600; letter-spacing:-.02em; color:var(--sk-ink); }
+.sk-home .sk-ah p { font-size:calc(13px * var(--fsx,1)); color:var(--sk-sub); margin-top:2px; }
+.sk-home .sk-fig2 { width:92px; height:92px; object-fit:contain; object-position:right bottom; margin-bottom:-2px; }
+.sk-home .sk-ascroll { flex:1 1 auto; overflow:auto; padding:2px 22px 16px; -webkit-overflow-scrolling:touch; }
+.sk-home .sk-asec { font-size:calc(11.5px * var(--fsx,1)); font-weight:700; color:var(--sk-sub); letter-spacing:.12em; margin:12px 2px 6px; }
+.sk-home .sk-agrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.sk-home .sk-tile { all:unset; box-sizing:border-box; min-height:64px; padding:8px 4px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; background:var(--sk-surf); border-radius:var(--sk-rb,10px); box-shadow:inset 0 0 0 1px var(--sk-line); color:var(--sk-ink); font-size:calc(11.5px * var(--fsx,1)); font-weight:600; line-height:1.2; text-align:center; cursor:pointer; word-break:keep-all; }
+.sk-home .sk-tile .sk-ic { width:22px; height:22px; color:var(--sk-acc); }
+.sk-home .sk-tile:active { transform:scale(.96); }
+.sk-home .sk-tile:focus-visible { outline:2px solid var(--sk-acc); }
+
+/* ---- 높이가 모자랄 때 줄이는 순서: 옷 이유 → 날씨 체감·우산 → 말풍선 (실패한 메모·PC 문제 줄·녹음 단추는 절대 안 가린다) ---- */
+.sk-home[data-tight="1"] .sk-why { display:none; }
+.sk-home[data-tight="2"] .sk-why, .sk-home[data-tight="2"] .sk-wx .sk-s { display:none; }
+.sk-home[data-tight="3"] .sk-why, .sk-home[data-tight="3"] .sk-wx .sk-s, .sk-home[data-tight="3"] .sk-bub { display:none; }
+.sk-home[data-tight="3"] .sk-sw { width:40px; height:40px; margin:2px 0; }
+.sk-home[data-tight="3"] .sk-ev:nth-child(n+3) { display:none; }
+.sk-home[data-tight="2"] .sk-ev:nth-child(n+4) { display:none; }
+
+/* ---- 옷감(원단)마다 판 가장자리와 모서리 ---- */
+html[data-skinfab="wool"] .sk-home { --sk-r:4px; --sk-rb:6px; }
+html[data-skinfab="wool"] .sk-home .sk-panel::before { height:9px; background:var(--sk-surf); -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%; mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%; }
+html[data-skinfab="wool"] .sk-home .sk-panel::after { content:""; position:absolute; left:12px; right:12px; top:7px; border-top:1.5px dashed var(--sk-line); }
+html[data-skinfab="floral"] .sk-home { --sk-r:14px; --sk-rb:18px; }
+html[data-skinfab="floral"] .sk-home .sk-panel::before { height:11px; top:-11px; background:radial-gradient(circle at 50% 100%,var(--sk-surf) 69%,transparent 71%) 0 0/26px 11px repeat-x; }
+html[data-skinfab="satin"] .sk-home { --sk-r:16px; --sk-rb:20px; }
+html[data-skinfab="satin"] .sk-home .sk-panel { border-radius:30px 30px 0 0; margin-top:6px; box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 -10px 28px rgba(20,40,100,.10); }
+html[data-skinfab="satin"] .sk-home .sk-panel::before { display:none; }
+html[data-skinfab="velvet"] .sk-home { --sk-r:12px; --sk-rb:16px; }
+html[data-skinfab="velvet"] .sk-home .sk-panel { border-radius:24px 24px 0 0; margin-top:6px; box-shadow:inset 0 2px 0 rgba(176,138,99,.9), inset 0 5px 0 var(--sk-surf), inset 0 6px 0 var(--sk-line), 0 -12px 26px rgba(40,10,40,.16); }
+html[data-skinfab="velvet"] .sk-home .sk-panel::before { display:none; }
+
+/* ---- 넓은 화면(폴드 펼침 700 이상): 무대 왼쪽 글 · 가운데 케이 · 오른쪽 일정 판 ---- */
+@media (min-width:700px) {
+  .sk-home { margin:0 -22px; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto; }
+  .sk-home .sk-stage { grid-column:1; grid-row:1 / 3; }
+  .sk-home .sk-prog { grid-column:2; grid-row:1; align-self:start; }
+  .sk-home .sk-panel { grid-column:2; grid-row:1 / 3; align-self:end; margin-top:0; border-radius:20px 0 0 0; }
+  .sk-home .sk-panel::before { display:none; }
+  .sk-home .sk-dock { grid-column:1 / -1; grid-row:3; }
+  .sk-home .sk-all { grid-column:1 / -1; }
+  .sk-home .sk-kay { width:78%; right:2%; }
+  .sk-home .sk-left { width:44%; }
+  .sk-home .sk-greet { width:200%; max-width:none; }
+  .sk-home .sk-agrid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+}
+
+/* 움직임 줄이기 */
+@media (prefers-reduced-motion: reduce) {
+  .sk-home.in .sk-stage, .sk-home.in .sk-panel, .sk-home.all .sk-all { animation:none; }
+  .sk-home .sk-more, .sk-home .sk-sum .sk-chev { transition:none; }
+}
+
+/* ============ 3. 겉모습 고르기 탭(꾸미기) — 이 파일이 없을 때(지금 디자인)도 보이는 틀은 styles.css 끝에 있다 ============ */
+
+/* ============ 4. 기능 화면 — 색과 글꼴만 따라온다(구조는 그대로) ============ */
+html[data-skin="outfit"] .app section > .subbar .iconbtn, html[data-skin="outfit"] .iconbtn { box-shadow:none; }
+html[data-skin="outfit"] #recPrep, html[data-skin="outfit"] #recView { color:var(--sk-ink); }
+
+/* ============ 5. PC 화면(폭 1024 이상 + 마우스) — 홈 배치는 바꾸지 않는다(색·글꼴만) ============ */
+
+/* ============ 6. 겉모습 알림줄(되돌리기) ============ */
+html[data-skin="outfit"] .hseg-btn.on { background:var(--sk-acc); color:var(--sk-on); box-shadow:none; }
+html[data-skin="outfit"] .sk-bar { background:var(--sk-ink); color:var(--sk-bg); }
+html[data-skin="outfit"] .sk-bar-btn { background:rgba(128,128,128,.28); color:var(--sk-bg); }

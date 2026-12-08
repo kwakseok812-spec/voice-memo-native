@@ -1,0 +1,365 @@
+{
+ "version": 1,
+ "outfits": {
+  "burgundy_suit": {
+   "fab": "wool",
+   "light": {
+    "bg": "#f3e9e2",
+    "surf": "#fbf5f0",
+    "surf2": "#efe1dc",
+    "ink": "#2a1019",
+    "sub": "#6a4452",
+    "acc": "#7a2a46",
+    "on": "#fff6f8",
+    "soft": "#ead0d8",
+    "line": "rgba(122,42,70,.22)",
+    "glow": "rgba(255,255,255,.65)"
+   },
+   "dark": {
+    "bg": "#2b1118",
+    "surf": "#3a1c28",
+    "surf2": "#482436",
+    "ink": "#f7eaee",
+    "sub": "#c9a7b3",
+    "acc": "#eba3bb",
+    "on": "#2b0e19",
+    "soft": "#4a2434",
+    "line": "rgba(235,163,187,.28)",
+    "glow": "rgba(255,190,160,.52)"
+   }
+  },
+  "floral_dress": {
+   "fab": "floral",
+   "light": {
+    "bg": "#fbf0e6",
+    "surf": "#fffaf4",
+    "surf2": "#f6e3da",
+    "ink": "#43262b",
+    "sub": "#6b4448",
+    "acc": "#a63a56",
+    "on": "#ffffff",
+    "soft": "#f6d6d9",
+    "line": "rgba(166,58,86,.24)",
+    "glow": "rgba(255,255,255,.7)"
+   },
+   "dark": {
+    "bg": "#33211f",
+    "surf": "#42292c",
+    "surf2": "#4e3235",
+    "ink": "#fbeee8",
+    "sub": "#e2c6c3",
+    "acc": "#f2a9b4",
+    "on": "#3a1620",
+    "soft": "#4d2c33",
+    "line": "rgba(242,169,180,.28)",
+    "glow": "rgba(255,205,185,.38)"
+   }
+  },
+  "sapphire_mandarin": {
+   "fab": "satin",
+   "light": {
+    "bg": "#edf0f5",
+    "surf": "#f9fafd",
+    "surf2": "#e1e7f2",
+    "ink": "#14213f",
+    "sub": "#4d5b7c",
+    "acc": "#2b4a8f",
+    "on": "#ffffff",
+    "soft": "#d5def2",
+    "line": "rgba(43,74,143,.24)",
+    "glow": "rgba(255,255,255,.75)"
+   },
+   "dark": {
+    "bg": "#2a3050",
+    "surf": "#363d63",
+    "surf2": "#414970",
+    "ink": "#f1f3ff",
+    "sub": "#d3d9f0",
+    "acc": "#c3d3ff",
+    "on": "#0d1a3a",
+    "soft": "#3f4772",
+    "line": "rgba(173,196,250,.32)",
+    "glow": "rgba(255,214,172,.40)"
+   }
+  },
+  "purple_velvet": {
+   "fab": "velvet",
+   "light": {
+    "bg": "#f1e8ee",
+    "surf": "#faf5f8",
+    "surf2": "#e8dbe4",
+    "ink": "#2a1226",
+    "sub": "#65485f",
+    "acc": "#6b2358",
+    "on": "#fff6fb",
+    "soft": "#e7d0e0",
+    "line": "rgba(107,35,88,.22)",
+    "glow": "rgba(255,255,255,.7)"
+   },
+   "dark": {
+    "bg": "#2e1832",
+    "surf": "#3d2142",
+    "surf2": "#4a2a52",
+    "ink": "#f8ecf4",
+    "sub": "#d3b3cb",
+    "acc": "#eaa8d2",
+    "on": "#3a0f2e",
+    "soft": "#5a3466",
+    "line": "rgba(234,168,210,.30)",
+    "glow": "rgba(255,208,172,.52)"
+   }
+  },
+  "navy_suit": {
+   "fab": "wool",
+   "base": "#262747",
+   "light": {
+    "bg": "#ececf1",
+    "surf": "#f8f8f9",
+    "surf2": "#e3e3eb",
+    "ink": "#151623",
+    "sub": "#444569",
+    "acc": "#32335d",
+    "on": "#ffffff",
+    "soft": "#d5d5e2",
+    "line": "rgba(50,51,93,.24)",
+    "glow": "rgba(255,255,255,.65)"
+   },
+   "dark": {
+    "bg": "#1b1b27",
+    "surf": "#262736",
+    "surf2": "#303043",
+    "ink": "#ededf7",
+    "sub": "#afb1d4",
+    "acc": "#a3a4dc",
+    "on": "#0f1033",
+    "soft": "#393a50",
+    "line": "rgba(163,164,220,.28)",
+    "glow": "rgba(255,200,170,.45)"
+   }
+  },
+  "bow_blouse": {
+   "fab": "satin",
+   "base": "#b07a86",
+   "light": {
+    "bg": "#f1eced",
+    "surf": "#f9f8f8",
+    "surf2": "#eae3e5",
+    "ink": "#221619",
+    "sub": "#66474e",
+    "acc": "#884957",
+    "on": "#ffffff",
+    "soft": "#e1d6d8",
+    "line": "rgba(136,73,87,.24)",
+    "glow": "rgba(255,255,255,.65)"
+   },
+   "dark": {
+    "bg": "#261c1e",
+    "surf": "#34272a",
+    "surf2": "#413135",
+    "ink": "#f7edef",
+    "sub": "#d4afb8",
+    "acc": "#db9fac",
+    "on": "#330f17",
+    "soft": "#4e3b3f",
+    "line": "rgba(219,159,172,.28)",
+    "glow": "rgba(255,200,170,.45)"
+   }
+  },
+  "champagne_satin_blouse": {
+   "fab": "satin",
+   "base": "#9a7a4a",
+   "light": {
+    "bg": "#f1efec",
+    "surf": "#faf9f8",
+    "surf2": "#ebe8e2",
+    "ink": "#241e14",
+    "sub": "#6c5b41",
+    "acc": "#755d38",
+    "on": "#ffffff",
+    "soft": "#e3ddd4",
+    "line": "rgba(117,93,56,.24)",
+    "glow": "rgba(255,255,255,.65)"
+   },
+   "dark": {
+    "bg": "#28231a",
+    "surf": "#373025",
+    "surf2": "#443c2e",
+    "ink": "#f7f3ed",
+    "sub": "#d4c5af",
+    "acc": "#d8be97",
+    "on": "#33250f",
+    "soft": "#524838",
+    "line": "rgba(216,190,151,.28)",
+    "glow": "rgba(255,200,170,.45)"
+   }
+  },
+  "black_dress": {
+   "fab": "satin",
+   "base": "#3d3a4a",
+   "light": {
+    "bg": "#eeedef",
+    "surf": "#f8f8f9",
+    "surf2": "#e6e5e8",
+    "ink": "#191821",
+    "sub": "#514e60",
+    "acc": "#3a325d",
+    "on": "#ffffff",
+    "soft": "#dad9de",
+    "line": "rgba(58,50,93,.24)",
+    "glow": "rgba(255,255,255,.65)"
+   },
+   "dark": {
+    "bg": "#1f1d25",
+    "surf": "#2b2933",
+    "surf2": "#353340",
+    "ink": "#efedf7",
+    "sub": "#b6afd4",
+    "acc": "#b1a6dd",
+    "on": "#160f33",
+    "soft": "#403d4c",
+    "line": "rgba(177,166,221,.28)",
+    "glow": "rgba(255,200,170,.45)"
+   }
+  },
+  "offshoulder": {
+   "fab": "wool",
+   "base": "#a8705e",
+   "light": {
+    "bg": "#f1edec",
+    "surf": "#f9f8f8",
+    "surf2": "#ebe5e3",
+    "ink": "#231915",
+    "sub": "#694d45",
+    "acc": "#7e5244",
+    "on": "#ffffff",
+    "soft": "#e2d8d5",
+    "line": "rgba(126,82,68,.24)",
+    "glow": "rgba(255,255,255,.65)"
+   },
+   "dark": {
+    "bg": "#271e1b",
+    "surf": "#352a26",
+    "surf2": "#433530",
+    "ink": "#f7f0ed",
+    "sub": "#d4b8af",
+    "acc": "#d8a797",
+    "on": "#33180f",
+    "soft": "#503f3a",
+    "line": "rgba(216,167,151,.28)",
+    "glow": "rgba(255,200,170,.45)"
+   }
+  },
+  "red_evening": {
+   "fab": "satin",
+   "base": "#ac1727",
+   "light": {
+    "bg": "#f3e9eb",
+    "surf": "#faf7f7",
+    "surf2": "#efdfe0",
+    "ink": "#271113",
+    "sub": "#6f3e44",
+    "acc": "#ab1828",
+    "on": "#ffffff",
+    "soft": "#e8ced1",
+    "line": "rgba(171,24,40,.24)",
+    "glow": "rgba(255,255,255,.65)"
+   },
+   "dark": {
+    "bg": "#2c1619",
+    "surf": "#3c2023",
+    "surf2": "#4b282c",
+    "ink": "#f7edee",
+    "sub": "#d4afb3",
+    "acc": "#f08f99",
+    "on": "#330f13",
+    "soft": "#5a3034",
+    "line": "rgba(240,143,153,.28)",
+    "glow": "rgba(255,200,170,.45)"
+   }
+  },
+  "silver_halter": {
+   "fab": "satin",
+   "base": "#6f7f93",
+   "light": {
+    "bg": "#edeef0",
+    "surf": "#f8f9f9",
+    "surf2": "#e5e7e9",
+    "ink": "#181c21",
+    "sub": "#4e5660",
+    "acc": "#466081",
+    "on": "#ffffff",
+    "soft": "#d8dbde",
+    "line": "rgba(70,96,129,.24)",
+    "glow": "rgba(255,255,255,.65)"
+   },
+   "dark": {
+    "bg": "#1d2125",
+    "surf": "#292d33",
+    "surf2": "#333940",
+    "ink": "#edf2f7",
+    "sub": "#afc0d4",
+    "acc": "#97b4d8",
+    "on": "#0f1f33",
+    "soft": "#3d444c",
+    "line": "rgba(151,180,216,.28)",
+    "glow": "rgba(255,200,170,.45)"
+   }
+  },
+  "emerald_one_shoulder": {
+   "fab": "satin",
+   "base": "#085646",
+   "light": {
+    "bg": "#e9f3f1",
+    "surf": "#f7fafa",
+    "surf2": "#dfefeb",
+    "ink": "#112723",
+    "sub": "#3d6c62",
+    "acc": "#10705c",
+    "on": "#ffffff",
+    "soft": "#cee8e3",
+    "line": "rgba(16,112,92,.24)",
+    "glow": "rgba(255,255,255,.65)"
+   },
+   "dark": {
+    "bg": "#162c28",
+    "surf": "#203c36",
+    "surf2": "#284b44",
+    "ink": "#edf7f5",
+    "sub": "#afd4cd",
+    "acc": "#7cf3db",
+    "on": "#0f332c",
+    "soft": "#305a51",
+    "line": "rgba(124,243,219,.28)",
+    "glow": "rgba(255,200,170,.45)"
+   }
+  },
+  "rosegold_sequin": {
+   "fab": "velvet",
+   "base": "#b5705f",
+   "light": {
+    "bg": "#f1edeb",
+    "surf": "#faf8f8",
+    "surf2": "#ece4e2",
+    "ink": "#241714",
+    "sub": "#6d4940",
+    "acc": "#884d3f",
+    "on": "#ffffff",
+    "soft": "#e3d7d3",
+    "line": "rgba(136,77,63,.24)",
+    "glow": "rgba(255,255,255,.65)"
+   },
+   "dark": {
+    "bg": "#281d1a",
+    "surf": "#372825",
+    "surf2": "#45322e",
+    "ink": "#f7efed",
+    "sub": "#d4b7af",
+    "acc": "#d8a497",
+    "on": "#33160f",
+    "soft": "#533c37",
+    "line": "rgba(216,164,151,.28)",
+    "glow": "rgba(255,200,170,.45)"
+   }
+  }
+ }
+}
