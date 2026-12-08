@@ -141,7 +141,7 @@ html[data-skinhome="on"] #homeView > *:not(#skinHome):not(#banner) { display:non
 .sk-home .sk-alerts { position:relative; z-index:4; flex:0 0 auto; }
 .sk-home .sk-say { display:none; margin:0 22px 8px; }
 .sk-home.has-say .sk-say { display:block; }
-.sk-home .sk-say #homeSay { margin:0; word-break:keep-all; overflow-wrap:break-word; font-size:calc(13px * var(--fsx,1)); line-height:1.4; color:var(--sk-sub); }
+.sk-home .sk-say #homeSay { margin:0; background:rgba(var(--sk-surf-rgb),.92); border-radius:var(--sk-rb,10px); padding:6px 10px; word-break:keep-all; overflow-wrap:break-word; font-size:calc(13px * var(--fsx,1)); line-height:1.4; color:var(--sk-sub); }
 .sk-home .sk-say #homeSay.ksay-down { color:var(--sk-ink); font-weight:600; background:var(--sk-soft); border-radius:var(--sk-rb,10px); padding:7px 10px; box-shadow:inset 3px 0 0 var(--sk-acc); }
 .sk-home .sk-say #homeSay:not(.ksay-on) { display:none; }
 
@@ -180,15 +180,12 @@ html[data-skinfab="basic"] .sk-home { --sk-tex:linear-gradient(135deg,rgba(255,2
 .sk-home .sk-wx:focus-visible { outline:2px solid var(--sk-acc); outline-offset:3px; border-radius:6px; }
 
 /* 케이 */
-.sk-home .sk-kay { all:unset; position:absolute; right:-2%; bottom:0; width:68%; max-width:400px; height:96%; max-height:680px; z-index:2; cursor:pointer; display:block; }
+.sk-home .sk-kay { all:unset; position:absolute; right:-2%; bottom:calc(-1 * var(--sk-ah,0px)); width:68%; max-width:400px; height:calc(96% + var(--sk-ah,0px)); max-height:calc(680px + var(--sk-ah,0px)); z-index:2; cursor:pointer; display:block; }
 .sk-home .sk-kay:focus-visible { outline:2px solid var(--sk-acc); outline-offset:-4px; border-radius:12px; }
 .sk-home .sk-fig { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:right bottom; -webkit-user-drag:none; user-select:none; filter:drop-shadow(0 8px 14px rgba(0,0,0,.14)); }
-.sk-home .sk-fig.ph { inset:auto 0 0 auto; width:74%; height:70%; max-width:300px; max-height:440px; object-fit:cover; object-position:50% 22%; border-radius:999px 999px 0 0; filter:none; box-shadow:0 0 0 1px var(--sk-line), 0 10px 26px rgba(0,0,0,.14); }
+.sk-home .sk-fig.ph { inset:auto 12px 0 auto; width:74%; height:70%; max-width:300px; max-height:440px; object-fit:cover; object-position:50% 22%; border-radius:999px 999px 0 0; filter:none; box-shadow:0 0 0 1px var(--sk-line), 0 10px 26px rgba(0,0,0,.14); }
 
-/* 알림 줄·메모 줄이 올라와 케이 아래쪽이 판 뒤로 못 들어갈 때(좁은 폭): 아래 가장자리를 배경으로 녹임 — 그림 원본은 그대로 */
-@media (max-width:699px) {
-  html[data-skin="outfit"] .sk-home.has-prog .sk-kay, html[data-skin="outfit"] .sk-home.has-say .sk-kay { -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 72px),transparent 100%); mask-image:linear-gradient(to bottom,#000 calc(100% - 72px),transparent 100%); }
-}
+/* 알림 줄·메모 줄이 올라와도 케이는 줄어들지 않고 아래가 판 뒤로 들어간다(outfit.js fitHome 이 --sk-ah 에 그 줄의 높이 + 판 위 틈을 적는다) — 그림 아래 잘린 가장자리가 보이지 않는다 */
 
 /* ---- 진행 중 메모(진짜 노드를 옮겨 온 것 — 안 보이면 자리도 없다) ---- */
 .sk-home .sk-prog { position:relative; flex:0 0 auto; }
@@ -312,7 +309,8 @@ html[data-skinfab="velvet"] .sk-home .sk-panel::before { display:none; }
   .sk-home .sk-panel::before { display:none; }
   .sk-home .sk-dock { grid-column:1 / -1; grid-row:4; }
   .sk-home .sk-all { grid-column:1 / -1; }
-  .sk-home .sk-kay { width:54%; max-width:520px; right:1%; }
+  .sk-home { --sk-ah:0px !important; }
+  .sk-home .sk-kay { left:50%; width:auto; max-width:none; right:0; height:96%; bottom:0; }   /* 케이 칸이 왼쪽 일정 판 뒤로 들어가지 않게 판 오른쪽 모서리에서 시작 */
   .sk-home .sk-glow { left:48%; right:-4%; top:6%; bottom:4%; }
   .sk-home .sk-left { width:46%; }
   .sk-home .sk-greet { width:auto; max-width:none; }

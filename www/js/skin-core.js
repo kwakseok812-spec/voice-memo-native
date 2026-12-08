@@ -17,7 +17,7 @@
   var LS = 'smart_skin', LS_TRY = 'smart_skin_try', LS_FELL = 'smart_skin_fell', LS_BAD = 'smart_skin_bad', LS_SEEN = 'smart_skin_seen';
   var doc = document, root = doc.documentElement;
   var DEFS = [
-    { id: 'outfit', name: '오늘의 옷', on: function () { return SKIN_E !== 'off'; } },
+    { id: 'outfit', name: '오늘의 옷', deps: ['_kit'], on: function () { return SKIN_E !== 'off'; } },
     // light = 「밝은 쪽 고정」: 어두운 화면 설정이어도 밝게 보이고(저장된 smart_theme 는 건드리지 않음) 상태바 색(theme-color)도 bar 로 바꿨다가 돌아올 때 되돌린다. deps = 같이 읽는 공용 파일(js/skins/<이름>.js)
     { id: 'room', name: '케이의 방', light: true, bar: '#e6d9c8', deps: ['_kit'], on: function () { return SKIN_A !== 'off'; } },
     { id: 'cover', name: '화보', light: true, bar: '#f0e8e9', deps: ['_kit'], on: function () { return SKIN_C !== 'off'; } }

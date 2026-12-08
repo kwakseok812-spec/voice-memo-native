@@ -7,105 +7,23 @@
   'use strict';
   var E_DARK = 'on';
   var doc = document, root = doc.documentElement;
-  var PAL = null, palP = null, FALLBACK = '#7a2a46', AUTO = {};     // AUTO: 표에 없는 옷의 뽑은 색(이 실행 동안만 — 기기에 아무것도 적지 않는다)
+  var AUTO = w.SkinKit.AUTO;     // AUTO: 표에 없는 옷의 뽑은 색(이 실행 동안만 — 기기에 아무것도 적지 않는다, 공용 도구와 같은 곳)
   var FABS = ['wool', 'floral', 'satin', 'velvet', 'basic'];
 
   function $(id) { return doc.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function U() { return w.Skin.util; }
 
-  /* ---------- 색 계산(표에 없는 옷의 자동 보정 · 표를 만들 때도 같은 함수) ---------- */
-  function h2r(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
-  function r2h(c) { return '#' + c.map(function (v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
-  function lin(v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }
-  function lum(c) { return .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]); }
-  function ratio(a, b) { var x = lum(a), y = lum(b), hi = Math.max(x, y), lo = Math.min(x, y); return (hi + .05) / (lo + .05); }
-  function toHsl(c) {
-    var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
-    if (d) { s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? ((b - r) / d + 2) : ((r - g) / d + 4); h *= 60; }
-    return [h, s, l];
-  }
-  function hsl(h, s, l) {
-    h = ((h % 360) + 360) % 360 / 360; s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
-    function f(p, q, t) { if (t < 0) t += 1; if (t > 1) t -= 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }
-    if (!s) return [l * 255, l * 255, l * 255];
-    var q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
-    return [f(p, q, h + 1 / 3) * 255, f(p, q, h) * 255, f(p, q, h - 1 / 3) * 255];
-  }
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  // 글자색 fg 가 바탕들 bgs 모두에서 target 대비가 되게 명도를 조금씩 옮긴다(밝은 쪽은 어둡게, 어두운 쪽은 밝게)
-  function fit(h, s, l, bgs, target, dir) {
-    for (var i = 0; i < 60; i++) {
-      var c = hsl(h, s, l), ok = bgs.every(function (b) { return ratio(c, b) >= target; });
-      if (ok) return c; l += dir * .01; if (l < 0 || l > 1) break;
-    }
-    return hsl(h, s, clamp(l, 0, 1));
-  }
-  function derive(base) {
-    var hh = toHsl(h2r(base)), h = hh[0], s = hh[1], l = hh[2], out = {};
-    var sl = clamp(s, .12, .6);
-    // 밝은 화면
-    var bg = hsl(h, sl * .5, .935), surf = hsl(h, sl * .45, .975), surf2 = hsl(h, sl * .55, .905), soft = hsl(h, sl * .6, .86);
-    var ink = hsl(h, clamp(s, .2, .5) * .8, .11);
-    var sub = fit(h, clamp(s, .15, .4) * .7, .34, [surf2, soft, bg], 4.6, -1);
-    var acc = fit(h, clamp(s, .3, .75), clamp(l, .28, .42), [surf, bg, soft, surf2], 4.6, -1);
-    var on = ratio([255, 255, 255], acc) >= 4.5 ? [255, 255, 255] : ink;
-    out.light = { bg: r2h(bg), surf: r2h(surf), surf2: r2h(surf2), ink: r2h(ink), sub: r2h(sub), acc: r2h(acc), on: r2h(on), soft: r2h(soft), line: 'rgba(' + acc.map(Math.round).join(',') + ',.24)', glow: 'rgba(255,255,255,.65)' };
-    // 어두운 화면
-    var dbg = hsl(h, clamp(s, .2, .55) * .6, .13), dsurf = hsl(h, clamp(s, .2, .55) * .55, .18), dsurf2 = hsl(h, clamp(s, .2, .55) * .55, .225), dsoft = hsl(h, clamp(s, .2, .55) * .55, .27);
-    var dink = hsl(h, .4, .95), dsub = fit(h, .3, .76, [dsurf2, dsoft, dbg], 4.6, 1);
-    var dacc = fit(h, clamp(s, .45, .85), .72, [dsurf, dbg, dsoft, dsurf2], 4.6, 1);
-    var don = fit(h, .55, .13, [dacc], 4.6, -1);
-    out.dark = { bg: r2h(dbg), surf: r2h(dsurf), surf2: r2h(dsurf2), ink: r2h(dink), sub: r2h(dsub), acc: r2h(dacc), on: r2h(don), soft: r2h(dsoft), line: 'rgba(' + dacc.map(Math.round).join(',') + ',.28)', glow: 'rgba(255,200,170,.45)' };
-    return out;
-  }
-  function pairs(p) {         // 글자 대비 점검 쌍(시험 도구가 쓴다)
-    var R = function (a, b) { return ratio(h2r(a), h2r(b)); };
-    return { 'ink/bg': R(p.ink, p.bg), 'ink/surf': R(p.ink, p.surf), 'ink/soft': R(p.ink, p.soft), 'sub/bg': R(p.sub, p.bg), 'sub/surf': R(p.sub, p.surf), 'sub/surf2': R(p.sub, p.surf2), 'sub/soft': R(p.sub, p.soft), 'acc/bg': R(p.acc, p.bg), 'acc/surf': R(p.acc, p.surf), 'acc/soft': R(p.acc, p.soft), 'acc/surf2': R(p.acc, p.surf2), 'on/acc': R(p.on, p.acc) };
-  }
-
-  /* ---------- 표 읽기 · 자동 보정 ---------- */
-  function loadPal() {
-    if (palP) return palP;
-    palP = fetch('assets/skin/outfit-palette.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { PAL = (j && j.outfits) || {}; return PAL; }).catch(function () { PAL = {}; return PAL; });
-    return palP;
-  }
-  // 전신 사진에서 옷 색을 뽑는다(가슴~허리 가운데 조각에서 살색·배경색을 빼고 중앙값). 실패하면 null → 기본색
-  function pickBase(url) {
-    return new Promise(function (ok) {
-      if (!url) return ok(null);
-      var im = new Image(); im.crossOrigin = 'anonymous';
-      im.onload = function () {
-        try {
-          var W = 72, H = 128, c = doc.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d'); g.drawImage(im, 0, 0, W, H);
-          var bgc = g.getImageData(2, 2, 1, 1).data, px = g.getImageData(Math.round(W * .36), Math.round(H * .30), Math.round(W * .28), Math.round(H * .26)).data, A = [];
-          for (var i = 0; i < px.length; i += 4) {
-            var r = px[i], gg = px[i + 1], b = px[i + 2];
-            var skin = r > 150 && r > gg && gg > b && (r - b) > 38 && (r - b) < 120 && gg > 95;
-            var bgd = Math.abs(r - bgc[0]) + Math.abs(gg - bgc[1]) + Math.abs(b - bgc[2]) < 54;
-            if (!skin && !bgd) A.push([r, gg, b]);
-          }
-          if (A.length < px.length / 4 * .12) return ok(null);
-          var m = [0, 1, 2].map(function (k) { var v = A.map(function (a) { return a[k]; }).sort(function (x, y) { return x - y; }); return v[v.length >> 1]; });
-          ok(r2h(m));
-        } catch (e) { ok(null); }
-      };
-      im.onerror = function () { ok(null); };
-      im.src = url;
-    });
-  }
+  /* ---------- 색 계산 · 표 읽기 · 자동 보정: 공용 도구(js/skins/_kit.js)에 한 벌만 둔다(케이의 방·화보도 같은 표·같은 계산) ---------- */
+  var K = w.SkinKit, h2r = K.h2r, r2h = K.r2h, toHsl = K.toHsl, hsl = K.hsl, fit = K.fit, derive = K.derive, pairs = K.pairs, pickBase = K.pickBase, loadPal = K.loadPal;
+  var FALLBACK = K.FALLBACK;
 
   /* ---------- 마운트 ---------- */
   var M = null;
   var chgOn = false;      // KChar.onChange 는 걷어낼 길이 없어 한 번만 걸어 두고, 겉모습이 꺼져 있으면(M 없음) 아무것도 안 한다
 
   function curOutfit() { try { return (w.KChar && KChar.outfit) ? KChar.outfit() : null; } catch (e) { return null; } }
-  function paletteFor(o) {
-    var id = o && o.id || '', e = PAL && PAL[id];
-    if (e) return { fab: e.fab || 'basic', light: e.light, dark: e.dark, known: true };
-    var a = AUTO[id], d = derive(a || FALLBACK);
-    return { fab: 'basic', light: d.light, dark: d.dark, known: false, auto: !!a };
-  }
+  function paletteFor(o) { return K.palette(o); }
   function rgbOf(c) { var m = /#?([0-9a-f]{6})/i.exec(c || ''); return m ? h2r(m[1]).join(',') : '0,0,0'; }
   function paint() {                         // 지금 입은 옷의 색을 html 변수로(밝음·어두움 둘 다 적어 두면 낮밤 단추는 CSS 가 알아서 고른다)
     if (!M) return;
@@ -394,6 +312,7 @@
     var h = Math.max(420, Math.round(vh - top));
     if (el.style.height !== h + 'px') el.style.height = h + 'px';
     var st = H.q('.sk-stage'), lf = H.q('.sk-left'), wide = (w.innerWidth || 390) >= 700, t = 0;
+    var alE = H.q('.sk-alerts'), ah = (!wide && alE) ? Math.round(alE.offsetHeight) + 12 : (wide ? 0 : 12); if (el.style.getPropertyValue('--sk-ah') !== ah + 'px') el.style.setProperty('--sk-ah', ah + 'px');   // 케이 아래가 알림 줄·판 뒤로 들어가게(그림 아래 잘린 가장자리를 숨김)
     var on = {}; var apply = function () { TIGHT.forEach(function (c) { el.classList.toggle(c, !!on[c]); }); };
     if (!wide) {
       apply();
