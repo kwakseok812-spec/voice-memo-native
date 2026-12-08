@@ -247,6 +247,8 @@
     h.on(w, 'resize', fitHome); h.on(w, 'orientationchange', fitHome);
     try { if (w.ResizeObserver) { var ro = new ResizeObserver(function () { fitHome(); }); [doc.querySelector('.topbar'), $('banner'), $('syncGate'), doc.body].forEach(function (n) { if (n) ro.observe(n); }); h.done(function () { ro.disconnect(); }); } } catch (e) {}
     h.after(fitHome, 300); h.after(fitHome, 1200);
+    // 열린 뒤에 진행 중 메모·PC 끊김 줄이 생기거나 사라져도(녹음을 끝낸 직후 등) 다시 맞춘다
+    try { var al = M.home && M.home.q('.sk-alerts'); if (al && w.ResizeObserver) { var ro2 = new ResizeObserver(function () { fitHome(); }); ro2.observe(al); h.done(function () { ro2.disconnect(); }); } } catch (e) {}
     h.every(function () { if (el.offsetParent) paintHome(); }, 20000);
     h.on(doc, 'visibilitychange', function () { if (!doc.hidden) paintHome(); });
     tagCard(); paintHome(); paintTools(); fitHome();
@@ -320,7 +322,7 @@
     M.bubKind = kind; bub.hidden = !btxt; if (L.bub !== btxt) { L.bub = btxt; bub.innerHTML = btxt; }
     // 날씨(진짜 카드의 날씨 줄을 읽어 그대로 보여 준다)
     var wx = readWx(), wb = q('.sk-wx'); wb.hidden = !wx;
-    if (wx) { set('wxt', q('.sk-t'), wx.t + '°'); set('wxc', q('.sk-c'), wx.c); set('wxs', q('.sk-s'), [wx.f, wx.tip].filter(Boolean).join(' · ')); }
+    if (wx) { set('wxt', q('.sk-t'), wx.t + '°'); set('wxc', q('.sk-c'), wx.c); set('wxs', q('.sk-s'), (wx.f ? '<span class="sk-sf">' + esc(wx.f) + '</span>' : '') + (wx.f && wx.tip ? '<span class="sk-sd"> · </span>' : '') + (wx.tip ? '<span class="sk-stp">' + esc(wx.tip) + '</span>' : ''), true); }
     // 일정 판
     var lst = (w.TodayCard && TodayCard.list) ? TodayCard.list() : null, lh = '', hd = '';
     if (!lst) { hd = '일정을 아직 못 불러왔어요'; lh = '<div class="sk-none">PC가 일정을 올리면 여기에 보여 드려요</div>'; }
@@ -347,7 +349,7 @@
     el.classList.toggle('has-prog', pon);
     var sy = $('homeSay'), son = !!(sy && sy.classList.contains('ksay-on'));
     el.classList.toggle('has-say', son); el.classList.toggle('say-down', !!(sy && sy.classList.contains('ksay-down')));
-    var sig = [L.greet, L.oname, L.why, L.bub, L.wxt, L.wxs, L.fig, want].join('|'); if (L.sig !== sig) { L.sig = sig; fitHome(); }
+    var sig = [L.greet, L.oname, L.why, L.bub, L.wxt, L.wxs, L.fig, want, pon ? 'P' : '', son ? 'S' : ''].join('|'); if (L.sig !== sig) { L.sig = sig; fitHome(); }
     paintTools();
     if (M.all) paintAll();
   }
@@ -385,7 +387,7 @@
   // 화면 높이에 맞춰 겉모습 홈의 높이를 정하고, 모자라면 아래 순서대로 한 가지씩 줄인다.
   //   날씨 체감·우산 → 바로가기 칩 → 천 조각 작게 → 옷 이유 → 일정 2건만 → 말풍선 → 날씨 → 일정 1건만 → 날짜 줄
   //   녹음 단추 · 문제 알림 줄(#homeSay) · 못 올린 녹음/진행 중 메모(#homeProgress)는 어떤 단계에서도 줄이지 않는다(가리지 않는다)
-  var TIGHT = ['tt-quick', 'tt-ev2', 'tt-ev1', 'tt-sub', 'tt-sw', 'tt-why', 'tt-bub', 'tt-wx', 'tt-date'];   // 앞 셋은 아래 일정 판을 줄여 무대를 넓히고, 뒤 여섯은 왼쪽 글을 줄인다
+  var TIGHT = ['tt-quick', 'tt-ev2', 'tt-ev1', 'tt-sub', 'tt-sw', 'tt-tip', 'tt-why', 'tt-bub', 'tt-wx', 'tt-date'];   // 앞 셋은 아래 일정 판을 줄여 무대를 넓히고, 뒤 여섯은 왼쪽 글을 줄인다(체감 줄 → 견본 → 우산 한 줄 → 옷 이유 → 말풍선 → 날씨 → 날짜 순)
   function fitHome() {
     var H = M && M.home; if (!H) return; var el = H.el;
     var top = el.getBoundingClientRect().top + (w.pageYOffset || 0), vh = w.innerHeight || doc.documentElement.clientHeight || 800;
@@ -398,7 +400,12 @@
       var i = 0;
       while (i < 3 && st.clientHeight < MIN_STAGE) { on[TIGHT[i]] = 1; i++; apply(); t++; }        // 무대가 낮으면 일정 판부터 줄인다(칩 → 일정 2건 → 일정 1건)
       for (var j = 3; j < TIGHT.length && lf.scrollHeight > st.clientHeight - 4; j++) { on[TIGHT[j]] = 1; apply(); t++; }   // 왼쪽 글이 넘치면 한 가지씩 줄인다
-    } else apply();
+    } else {                                   // 펼친 폭: 왼쪽 글이 그 아래 알림 줄·일정 판과 겹치면 한 가지씩 줄인다(일정 판 → 글 순서, 기본 폭과 같은 순서)
+      apply();
+      var pn = H.q('.sk-panel'), al = H.q('.sk-alerts');
+      var avail = function () { var lim = (al && al.offsetHeight > 0 ? al : pn).getBoundingClientRect().top; return lim - st.getBoundingClientRect().top; };
+      for (var k = 0; k < TIGHT.length && lf.scrollHeight > avail() - 4; k++) { on[TIGHT[k]] = 1; apply(); t++; }
+    }
     if (el.getAttribute('data-tight') !== String(t)) el.setAttribute('data-tight', String(t));
   }
   var MIN_STAGE = 300;                        // 케이가 이보다 작아지지 않게 — 무대가 이보다 낮으면 줄일 수 있는 것을 먼저 줄인다

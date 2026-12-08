@@ -267,7 +267,9 @@ html[data-skinfab="basic"] .sk-home { --sk-tex:linear-gradient(135deg,rgba(255,2
 
 /* ---- 높이가 모자랄 때 줄이는 순서(outfit.js fitHome): 날씨 체감·우산 → 바로가기 칩 → 천 조각 작게 → 옷 이유 → 일정 2건 → 말풍선 → 날씨 → 일정 1건 → 날짜 줄.
         PC 문제 줄·진행 중/못 올린 녹음·녹음 단추는 줄이지 않는다 ---- */
-.sk-home.tt-sub .sk-wx .sk-s { display:none; }
+.sk-home.tt-sub .sk-wx .sk-s { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.3; }   /* 높이가 모자라면 체감은 빼고 「우산」 한 줄만 남긴다 */
+.sk-home.tt-sub .sk-wx .sk-sf, .sk-home.tt-sub .sk-wx .sk-sd { display:none; }
+.sk-home.tt-tip .sk-wx .sk-s { display:none; }
 .sk-home.tt-quick .sk-quick { display:none; }
 .sk-home.tt-sw .sk-sw { width:40px; height:40px; margin:2px 0; }
 .sk-home.tt-why .sk-why { display:none; }
@@ -293,16 +295,18 @@ html[data-skinfab="velvet"] .sk-home .sk-panel::before { display:none; }
 
 /* ---- 넓은 화면(폴드 펼침 700 이상): 무대 왼쪽 글 · 가운데 케이 · 오른쪽 일정 판 ---- */
 @media (min-width:700px) {
-  .sk-home { margin:0 -22px; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto; }
-  .sk-home .sk-stage { grid-column:1; grid-row:1 / 3; }
-  .sk-home .sk-alerts { grid-column:2; grid-row:1; align-self:start; }
-  .sk-home .sk-panel { grid-column:2; grid-row:1 / 3; align-self:end; margin-top:0; border-radius:20px 0 0 0; }
+  /* 펼친 폭: 기본 폭과 같은 구도 — 왼쪽 열에 글(인사·옷·말풍선·날씨)과 그 아래 알림 줄·일정 판, 오른쪽 열에 케이를 크게(빛 번짐은 케이 뒤) */
+  .sk-home { margin:0 -22px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto auto; }
+  .sk-home .sk-stage { grid-column:1 / -1; grid-row:1 / 4; }
+  .sk-home .sk-alerts { grid-column:1; grid-row:2; align-self:end; position:relative; z-index:6; }
+  .sk-home .sk-panel { grid-column:1; grid-row:3; align-self:end; margin-top:0; border-radius:0 22px 0 0; }
   .sk-home .sk-panel::before { display:none; }
-  .sk-home .sk-dock { grid-column:1 / -1; grid-row:3; }
+  .sk-home .sk-dock { grid-column:1 / -1; grid-row:4; }
   .sk-home .sk-all { grid-column:1 / -1; }
-  .sk-home .sk-kay { width:78%; right:2%; }
-  .sk-home .sk-left { width:44%; }
-  .sk-home .sk-greet { width:200%; max-width:none; }
+  .sk-home .sk-kay { width:54%; max-width:520px; right:1%; }
+  .sk-home .sk-glow { left:48%; right:-4%; top:6%; bottom:4%; }
+  .sk-home .sk-left { width:46%; }
+  .sk-home .sk-greet { width:auto; max-width:none; }
   .sk-home .sk-agrid { grid-template-columns:repeat(5,minmax(0,1fr)); }
 }
 
@@ -333,3 +337,13 @@ html[data-skin="outfit"][data-style="dark"] .sk-home .sk-sw { background-color:v
 @media (max-height:780px) { .sk-home .sk-prog #homeProgress { max-height:24vh; } }
 html[data-skin="outfit"][data-style="dark"] #chatView.convo-full:not(.convo-log) .replybar .rbtx b { color:var(--sk-acc); }   /* 음성 대화 무대의 답장 줄: 앱이 연파랑을 직접 적어 둔 곳 */
 @media (min-width:700px) { .sk-home .sk-fig.ph { max-width:240px; max-height:360px; } }   /* 그림 자세가 없는 옷의 얼굴 사진: 넓은 화면에서도 이만큼만 */
+
+/* 어두운 화면에 앱 기본 남색이 남던 곳을 옷 색으로(뒤로 알약·채팅 머리줄 단추·케이 말풍선·입력창·＋·카메라·건강 탭 막대 등). 밝은 화면은 이미 옷 색이다 */
+html[data-skin="outfit"][data-style="dark"] { --float-bg:rgba(var(--sk-surf-rgb),.96); --kbub-bg:var(--sk-surf); --kbub-b:var(--sk-line); --kbub-sh:0 10px 26px rgba(0,0,0,.34); }
+html[data-skin="outfit"][data-style="dark"] .chatinput { background:var(--sk-surf); }
+html[data-skin="outfit"][data-style="dark"] .bubble.k, html[data-skin="outfit"][data-style="dark"] .chatattach, html[data-skin="outfit"][data-style="dark"] .chatcam { background:var(--sk-surf) !important; }
+html[data-skin="outfit"][data-style="dark"] .ordcard { background:rgba(var(--sk-surf-rgb),.72); }
+html[data-skin="outfit"] .hsrc-th { background:var(--sk-acc); box-shadow:none; }
+html[data-skin="outfit"] .kfs-open { background:var(--sk-acc); color:var(--sk-on); box-shadow:none; }   /* 패션쇼 단추: 분홍·보라·파랑 그라데이션 대신 옷 색 */
+html[data-skin="outfit"][data-style="dark"] .orbbtn:not(.stop) .core svg { color:var(--sk-on); filter:none; }   /* 녹음 준비의 큰 녹음 단추: 연한 옷 색 위 흰 마이크 → 짙은 글자색 */
+html[data-skin="outfit"][data-style="dark"] .chatintro-ic svg { color:var(--sk-on); }
