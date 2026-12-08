@@ -18,3 +18,7 @@
 @keyframes kmOut{to{opacity:0;transform:translateY(8px) scale(.9)}}
 @keyframes kmRing{from{box-shadow:inset 0 0 0 8px rgba(255,150,190,.5)}to{box-shadow:inset 0 0 0 0 rgba(255,150,190,0)}}
 @media (prefers-reduced-motion:reduce){.kmom,.kmom .km-vid::after{animation:none}}
+/* O-1087 배포 뒤 수정(v10.54): 설정의 「케이 순간 연출」 스위치 켜짐 모양. 앱의 다른 스위치는 켜짐 모양 규칙이 styles.css 에 「아이디별로」 적혀 있어
+   새 스위치(#kwMoment)는 규칙을 못 받아 켜져 있어도 꺼진 모양이었다. 다른 스위치(#kwMotion · #kwClips · #kwAutoOutfit)와 같은 값 */
+#kwMoment:checked ~ .switch{background:linear-gradient(135deg,var(--p1),var(--p2));border-color:transparent}
+#kwMoment:checked ~ .switch::after{left:25px}
