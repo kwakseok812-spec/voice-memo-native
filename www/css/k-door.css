@@ -48,11 +48,14 @@ html[data-door][data-doorsay] .kh-side .greet h1{display:none}
 /* 글자 — 어느 시간대·밝은/어두운 화면에서도 읽히게 왼쪽에 어두운 막 */
 .kd-scrim{position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(90deg,rgba(8,12,34,.66) 0%,rgba(8,12,34,.38) 42%,rgba(8,12,34,0) 68%),linear-gradient(0deg,rgba(8,12,34,.38),rgba(8,12,34,0) 38%)}
 .kd-text{position:absolute;z-index:4;left:18px;top:16px;right:30%;display:flex;flex-direction:column;gap:6px}
+/* 「note」(수첩) 자세는 머리가 더 왼쪽에 서므로 인사 글 폭을 절반으로 줄여 머리 위에 얹히지 않게(케이 크기는 그대로) */
+.kdoor[data-pose=note] .kd-text{right:50%}
+@media (max-width:699px){.kdoor[data-pose=note] .kd-text h1{font-size:calc(19px * min(var(--fsx,1),1.15))}}   /* 폭이 좁아진 만큼 한 단계 작게 — 인사 3줄이 4줄로 늘지 않게 */
 .kd-text h1{margin:0;white-space:normal;font-size:21px;line-height:1.24;font-weight:800;letter-spacing:-.4px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.4)}
 .kd-text h1 em{font-style:normal;color:#9fd2ff;-webkit-text-fill-color:#9fd2ff;background:none}
-.kd-bub{position:absolute;z-index:4;left:18px;bottom:68px;max-width:46%;padding:6px 11px;border-radius:14px 14px 14px 4px;background:rgba(255,255,255,.93);color:#10183a;font-weight:700;font-size:12.5px;line-height:1.35;font-family:inherit;box-shadow:0 6px 16px rgba(0,0,0,.28);word-break:keep-all}
+.kd-bub{align-self:flex-start;max-width:50%;padding:6px 11px;border-radius:14px 14px 14px 4px;background:rgba(255,255,255,.93);color:#10183a;font-weight:700;font-size:12.5px;line-height:1.35;font-family:inherit;box-shadow:0 6px 16px rgba(0,0,0,.28);word-break:keep-all}   /* 알약 바로 위에 쌓인다 — 알약이 2줄이든 3줄이든 높이를 따라가 겹치지 않음 */
 .kd-bub[hidden]{display:none}
-.kd-foot{position:absolute;z-index:4;left:14px;bottom:13px;right:14px;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;pointer-events:none}
+.kd-foot{position:absolute;z-index:4;left:14px;bottom:13px;right:14px;display:flex;flex-direction:column;align-items:flex-start;gap:9px;pointer-events:none}
 .kd-chip{display:inline-flex;align-items:center;gap:6px;max-width:62%;padding:7px 13px 7px 10px;border-radius:18px;font-size:12px;font-weight:600;line-height:1.25;
   background:rgba(10,14,36,.52);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .kd-chip svg{width:18px;height:18px;flex:none;display:block}

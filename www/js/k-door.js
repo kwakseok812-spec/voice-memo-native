@@ -40,8 +40,8 @@
       '<div class="kd-sky"></div><div class="kd-stars"></div><div class="kd-shaft"></div><div class="kd-glow"></div>' +
       '<div class="kd-stage"><img class="kd-fig" alt="" draggable="false"></div>' +
       '<div class="kd-scrim"></div>' +
-      '<div class="kd-text"><h1></h1></div><div class="kd-bub" hidden></div>' +
-      '<div class="kd-foot"><span class="kd-chip" hidden><svg aria-hidden="true"><use href="#i-hanger"/></svg><span><small>오늘의 옷</small><b></b><small class="kd-why"></small></span></span></div>';
+      '<div class="kd-text"><h1></h1></div>' +
+      '<div class="kd-foot"><div class="kd-bub" hidden></div><span class="kd-chip" hidden><svg aria-hidden="true"><use href="#i-hanger"/></svg><span><small>오늘의 옷</small><b></b><small class="kd-why"></small></span></span></div>';
     left.insertBefore(el, hero);
     figEl = el.querySelector('.kd-fig'); hEl = el.querySelector('h1'); bubEl = el.querySelector('.kd-bub');
     chipEl = el.querySelector('.kd-chip'); chipB = chipEl.querySelector('b'); chipS = chipEl.querySelector('.kd-why');
@@ -109,6 +109,7 @@
       var ev = nearEvent(), want = pickPose(st, !!ev), now = Date.now();
       if (want !== lastPose && (!lastPose || now - lastPoseAt >= POSE_GAP || now - bornAt < 8000)) { lastPose = want; lastPoseAt = now; setFig(want); }
       else if (lastPose) setFig(lastPose);                        // 옷이 바뀌었을 때 같은 자세로 다시 그린다
+      if (el.getAttribute('data-pose') !== (lastPose || '')) el.setAttribute('data-pose', lastPose || '');   // 자세마다 머리 위치가 달라 인사 글 폭을 자세별로 정한다(CSS)
       var showBub = ev && lastPose === 'note';
       if (showBub) { var bt = bubbleText(ev); if (bubEl.textContent !== bt) bubEl.textContent = bt; }
       bubEl.hidden = !showBub;
