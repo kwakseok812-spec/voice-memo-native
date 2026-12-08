@@ -24,6 +24,7 @@
     this.onLevel = options.onLevel || noop;
     this.onAudio = options.onAudio || noop;
     this.onError = options.onError || noop;
+    this.onJoinFail = options.onJoinFail || noop;   // v10.52
     this._active = false;
     this.lastDurationMs = 0;   // 정지 시 "실제 녹음된 길이"(진단용)
     this.kind = options.kind || '';   // v9.8: 녹음의 종류(meeting·chat·idea) — 서비스가 하나라, 다른 종류가 도는 중이면 네이티브가 시작을 거절한다
@@ -39,10 +40,33 @@
     return NR.isRecording().then(function (r) {
       r = r || {};
       return { known: true, on: !!r.value, elapsedMs: Number(r.elapsedMs) || 0, startedAt: Number(r.startedAt) || 0,
-               kind: String(r.kind || ''), failed: !!r.failed, bytes: Number(r.bytes) || 0, rich: typeof r.startedAt !== 'undefined' };
+               kind: String(r.kind || ''), failed: !!r.failed, bytes: Number(r.bytes) || 0, rich: typeof r.startedAt !== 'undefined',
+               // v10.52(O-1078) 일시정지 중이면 on 은 false(마이크가 꺼져 있다) · paused=true · accMs=지금까지 저장된 길이 · gid=이어 붙일 묶음
+               paused: !!r.paused, accMs: Number(r.accMs) || 0, pausedAt: Number(r.pausedAt) || 0, gid: String(r.gid || ''), totalMs: Number(r.totalMs) || 0 };
     }).catch(function () { return { known: false, on: false }; });
   };
   NativeRecorder.prototype.alive = function () { return NativeRecorder.status(); };
+  // v10.52(O-1078) 일시정지·이어서 녹음 — 네이티브가 새 부름(pause)과 일지(find)를 둘 다 가졌을 때만 쓴다. 아니면 화면이 버튼을 숨긴다(v10.51 모양).
+  NativeRecorder.pauseSupported = function () { return has('pause') && has('recLost') && has('recOpen') && has('recMark'); };
+  // 지금까지 녹음을 파일로 마무리하고 마이크를 끈다 → { ok, code(state|nojournal|short|error), saved, durMs, accMs, gid }
+  NativeRecorder.prototype.pause = function () {
+    var self = this;
+    return call('pause').then(function (r) {
+      r = r || { ok: false, code: 'error' };
+      if (r.ok) { self._active = true; self.onLevel(0); }
+      return r;
+    });
+  };
+  // 같은 묶음으로 다음 부분을 녹음한다. 실패해도 onStatus('error') 를 부르지 않는다(화면은 일시정지 그대로 · 이유만 보여 준다).
+  NativeRecorder.prototype.resume = function (gid) {
+    var self = this;
+    if (!NR) return Promise.resolve({ ok: false, message: '녹음 플러그인을 찾지 못했습니다.' });
+    return NR.start({ kind: self.kind || 'meeting', find: true, group: gid || self.group || '' }).then(function () {
+      self._active = true; self.onStatus('recording'); return { ok: true };
+    }).catch(function (e) {
+      return { ok: false, code: (e && e.code) || '', message: (e && e.message) ? e.message : '다시 녹음을 시작하지 못했습니다.' };
+    });
+  };
   // 화면이 닫히며 주인을 잃은 녹음을 끝낸다(파일은 폰에 남는다). 돌고 있는 것이 없으면 아무 일도 없다.
   NativeRecorder.stopOrphan = function () { try { return NR.stop().catch(function () {}); } catch (e) { return Promise.resolve(); } };
   // 화면이 다시 만들어진 뒤, 네이티브에서 계속 돌고 있던 녹음을 이 녹음기의 것으로 삼는다(정지는 평소와 같은 길).
@@ -72,6 +96,8 @@
     mark: function (gid, state, how) { return call('recMark', { gid: gid, state: state, how: how || '' }); },
     space: function () { return call('recSpace').then(function (r) { return (r && typeof r.freeMb === 'number') ? r.freeMb : -1; }); },
     diag: function (sid) { return call('recDiag', { sid: sid || '' }); },
+    // v10.52 잇지 못한 묶음을 부분별 녹음으로 갈라 각각 따로 찾게 한다 → { ok, n }
+    split: function (gid) { return call('recSplit', { gid: gid }); },
     notice: function (startedAt) { return call('recNotice', { startedAt: Number(startedAt) || 0 }).then(function (r) { return !!(r && r.posted); }); }
   };
 
@@ -115,6 +141,8 @@
         // v9.10: 방금 정지한 녹음의 일지 번호 등(없으면 null — 옛 네이티브 · 찾기 꺼짐)
         self.last = (res && res.sid) ? { sid: res.sid, gid: res.gid || res.sid, startedAt: Number(res.startedAt) || 0, joined: !!res.joined,
                                          parts: Number(res.parts) || 1, gaps: res.gaps || [], skipped: Number(res.skipped) || 0, code: res.code || '' } : null;
+        // v10.52(O-1078) 일시정지로 나눠 둔 부분을 하나로 잇지 못함 — 마지막 부분만 조용히 보내지 않는다. 부분 파일은 폰에 그대로 있다.
+        if (res && res.joinFailed) { self.joinFailed = { gid: res.gid || '', parts: Number(res.parts) || 0 }; self.onJoinFail(self.joinFailed); return; }
         if (!res || !res.uri) { self.onError('녹음 파일을 만들지 못했습니다.'); return; }
         var url = Cap.convertFileSrc(res.uri);
         var blob = await fetch(url).then(function (r) { return r.blob(); });
@@ -123,7 +151,7 @@
         self.onAudio(blob);
       } catch (e) {
         self.onStatus('stopped');
-        self.onError((e && e.message) ? e.message : '녹음 정지 실패');
+        self.onError((e && e.message) ? e.message : '녹음 끝내기 실패');
       }
     })();
   };

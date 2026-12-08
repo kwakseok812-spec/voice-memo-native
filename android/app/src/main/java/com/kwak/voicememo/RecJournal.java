@@ -51,6 +51,7 @@ final class RecJournal {
     static final String ST_JOINED = "joined";
 
     private static final Object LOCK = new Object();
+    private static final java.util.Set<String> JOINING_NOW = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());   // O-1078: 지금 이어 담는 중인 묶음(목록에서 뺀다)
     static volatile int writeFails = 0;          // 일지를 쓰지 못한 횟수(진단 값으로 나간다)
 
     private RecJournal() {}
@@ -164,6 +165,11 @@ final class RecJournal {
 
     /** 녹음기가 정지한 뒤에 부른다. drop=true 면 「녹음 취소」로 버린 것. */
     static void stopped(Context c, long startedAt, String fileName, String kind, String group, long durMs, long bytes, boolean drop) {
+        stopped(c, startedAt, fileName, kind, group, durMs, bytes, drop, false);
+    }
+
+    /** O-1078: pause=true 면 「일시정지로 끝난 부분」(뒤에 이어서 녹음이 올 수 있다)이라고 함께 적는다. 반환: 적었는가. */
+    static boolean stopped(Context c, long startedAt, String fileName, String kind, String group, long durMs, long bytes, boolean drop, boolean pause) {
         try {
             synchronized (LOCK) {
                 String sid = sidOf(startedAt);
@@ -181,11 +187,78 @@ final class RecJournal {
                 o.put("durMs", durMs);
                 o.put("bytes", bytes);
                 o.put("s1", snap(c));
+                if (pause) o.put("pause", true);
+                return write(c, o);
+            }
+        } catch (Throwable e) {
+            writeFails++;
+            return false;
+        }
+    }
+
+    /** O-1078: 이번 녹음 세션의 부분들을 「버림」으로 표시한다(파일은 지우지 않는다). 아직 처리되지 않은 부분(rec · stopped)만. */
+    static void dropSids(Context c, List<String> sids) {
+        try {
+            if (sids == null) return;
+            synchronized (LOCK) {
+                for (String sid : sids) {
+                    JSONObject o = read(fileOf(c, sid));
+                    if (o == null) continue;
+                    String st = o.optString("state", "");
+                    if (!(ST_REC.equals(st) || ST_STOPPED.equals(st))) continue;
+                    o.put("state", ST_DROPPED);
+                    o.put("markedAt", System.currentTimeMillis());
+                    o.put("how", "discard");
+                    write(c, o);
+                }
+            }
+        } catch (Throwable e) {
+            writeFails++;
+        }
+    }
+
+    /** O-1078: 일시정지 전에 이 녹음이 일지에 적혀 있는지(적혀 있어야 나중에 이어 담을 수 있다). */
+    static boolean has(Context c, String sid) {
+        try {
+            synchronized (LOCK) { return read(fileOf(c, sid)) != null; }
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** O-1078: 한 부분에 표시 한 칸을 적는다(joining · joinFail 등). val 이 null 이면 그 칸을 지운다. */
+    static void setFlag(Context c, String sid, String key, Object val) {
+        try {
+            synchronized (LOCK) {
+                JSONObject o = read(fileOf(c, sid));
+                if (o == null) return;
+                if (val == null) o.remove(key); else o.put(key, val);
                 write(c, o);
             }
         } catch (Throwable e) {
             writeFails++;
         }
+    }
+
+    /** O-1078: 하나로 잇지 못한 묶음을 부분별로 나눈다 — 부분마다 제 이름의 묶음이 되어 「보내지 않은 녹음」으로 따로 남는다(파일은 그대로). */
+    static int splitGroup(Context c, String gid) {
+        int n = 0;
+        try {
+            synchronized (LOCK) {
+                for (JSONObject o : all(c)) {
+                    if (!gid.equals(gidOf(o))) continue;
+                    String st = o.optString("state", "");
+                    if (!(ST_REC.equals(st) || ST_STOPPED.equals(st))) continue;
+                    o.put("group", "");
+                    o.remove("pause"); o.remove("joining"); o.remove("joinFail");
+                    o.put("state", ST_STOPPED);
+                    if (write(c, o)) n++;
+                }
+            }
+        } catch (Throwable e) {
+            writeFails++;
+        }
+        return n;
     }
 
     /** 묶음(이어 녹음한 부분들) 전체에 상태를 적는다. 아직 처리되지 않은 부분(rec · stopped)만 바꾼다. */
@@ -261,6 +334,11 @@ final class RecJournal {
     }
 
     private static Map<String, List<JSONObject>> openGroups(Context c, String liveFile) {
+        return openGroups(c, liveFile, false);
+    }
+
+    /** excludeActive=true 면 지금 「일시정지 중」인 녹음 세션의 묶음도 뺀다(O-1078 — 그 녹음은 끊긴 것이 아니다. 목록 계산에만 쓴다). */
+    private static Map<String, List<JSONObject>> openGroups(Context c, String liveFile, boolean excludeActive) {
         Map<String, List<JSONObject>> g = new LinkedHashMap<String, List<JSONObject>>();
         Set<String> liveGroups = new HashSet<String>();
         for (JSONObject o : all(c)) {
@@ -274,6 +352,14 @@ final class RecJournal {
             l.add(o);
         }
         for (String gid : liveGroups) g.remove(gid);      // 지금 이어 녹음하고 있는 묶음은 「끊긴 녹음」이 아니다
+        if (excludeActive) {
+            try {
+                RecordingService rs = RecordingService.instance;
+                String ag = (rs != null && rs.isPaused()) ? rs.getSessGid() : "";
+                if (ag != null && ag.length() > 0) g.remove(ag);   // O-1078: 일시정지 중인 녹음
+                synchronized (JOINING_NOW) { for (String jg : JOINING_NOW) g.remove(jg); }
+            } catch (Throwable ignored) {}
+        }
         // 이어 담은 파일을 가진 부분이 「이 앞부분들을 담았다」(absorbed)고 적어 둔 것은 뺀다.
         // (이어 담은 직후, 앞부분의 표시를 다 적기 전에 앱이 꺼진 경우 — 같은 소리가 두 번 잡히지 않게. 이어 담은 파일이 없으면 빼지 않는다.)
         for (List<JSONObject> l : g.values()) {
@@ -307,14 +393,18 @@ final class RecJournal {
         JSONArray out = new JSONArray();
         try {
             Map<String, List<JSONObject>> groups;
-            synchronized (LOCK) { groups = openGroups(c, liveFile); }
+            synchronized (LOCK) { groups = openGroups(c, liveFile, true); }
             for (Map.Entry<String, List<JSONObject>> en : groups.entrySet()) {
                 List<JSONObject> parts = en.getValue();
                 if (parts.isEmpty()) continue;
                 long dur = 0, bytes = 0, first = 0, end = 0;
                 int ok = 0, bad = 0;
-                boolean cut = false, asked = false, legacy = false;
+                boolean cut = false, asked = false, legacy = false, joinFlag = false, joinFailed = false, pausedEnd = false;
+                JSONObject newest = null;
                 for (JSONObject o : parts) {
+                    if (newest == null || o.optLong("startedAt", 0) >= newest.optLong("startedAt", 0)) newest = o;
+                    if (o.optBoolean("joining", false)) joinFlag = true;
+                    if (o.optBoolean("joinFail", false)) { joinFlag = true; joinFailed = true; }
                     File f = audioOf(c, o);
                     long d = o.optLong("durMs", 0);
                     // 「녹음 중」으로 남은 것 · 길이를 모르는 것 · 앞부분과 이어 담은 것은 파일에서 길이를 읽는다
@@ -329,9 +419,12 @@ final class RecJournal {
                     if (o.optString("asked", "").length() > 0) asked = true;
                     if (o.optBoolean("legacy", false)) legacy = true;
                 }
+                if (newest != null && newest.optBoolean("pause", false) && !cut && newest.optString("joined", "").length() == 0) pausedEnd = true;
                 JSONObject it = new JSONObject();
                 it.put("gid", en.getKey());
-                it.put("type", cut ? "cut" : "unsent");
+                // O-1078: join = 잇다가 멈췄거나 하나로 잇지 못한 녹음 · paused = 일시정지 중에 앱이 닫힌 녹음 (그 밖은 v9.10 그대로)
+                it.put("type", joinFlag ? "join" : (pausedEnd ? "paused" : (cut ? "cut" : "unsent")));
+                if (joinFlag) it.put("joinFailed", joinFailed);
                 it.put("startedAt", first);
                 it.put("endedAt", end);
                 it.put("durMs", dur);
@@ -429,6 +522,12 @@ final class RecJournal {
             }
             res.put("skipped", skipped);
             if (good.isEmpty()) { res.put("code", "unreadable"); return res; }
+            // O-1078: 일시정지로 나뉜 녹음(또는 잇다가 멈춘 녹음)은 「엄격」 — 하나로 잇지 못하면 마지막 부분만 조용히 내놓지 않는다.
+            boolean strict = false;
+            for (JSONObject o : parts) {
+                if (o.optBoolean("pause", false) || o.optBoolean("joining", false) || o.optBoolean("joinFail", false)) strict = true;
+            }
+            res.put("strict", strict);
 
             File outFile = files.get(0);
             long total = durs.get(0);
@@ -440,8 +539,21 @@ final class RecJournal {
                 for (Long d : durs) sum += d;
                 File jf = new File(dir(c), "joined_" + gid + "_" + good.get(lastIdx).optString("sid", "x") + ".m4a");
                 long t0 = System.currentTimeMillis();
-                boolean okJoin = RecJoin.join(files, jf, sum);
+                final String lastSid = good.get(lastIdx).optString("sid", "");
+                if (strict) setFlag(c, lastSid, "joining", Boolean.TRUE);   // 잇는 도중 앱이 닫히면 이 표시가 남아 다음에 「잇다가 멈춘 녹음」으로 찾는다
+                boolean okJoin;
+                JOINING_NOW.add(gid);
+                try { okJoin = RecJoin.join(files, jf, sum); } finally { JOINING_NOW.remove(gid); }
                 res.put("joinMs", System.currentTimeMillis() - t0);
+                if (!okJoin && strict) {
+                    setFlag(c, lastSid, "joining", null);
+                    setFlag(c, lastSid, "joinFail", Boolean.TRUE);
+                    res.put("code", "join_failed");
+                    res.put("parts", good.size());
+                    res.put("gid", gid);
+                    res.put("startedAt", good.get(0).optLong("firstAt", good.get(0).optLong("startedAt", 0)));
+                    return res;                       // ok=false — 부분 파일은 그대로 두고, 화면이 [다시 잇기] · [부분별로 보내기]를 준다
+                }
                 if (okJoin) {
                     joined = true; used = good.size(); outFile = jf; total = probeMs(jf);
                 } else {
@@ -460,15 +572,22 @@ final class RecJournal {
                     //  ① 전에 꺼지면: 모든 부분이 그대로 남아 다음에 다시 이어 담는다. ①과 ② 사이에 꺼지면: openGroups 가 absorbed 를 보고 앞부분을 뺀다.
                     JSONArray absorbed = new JSONArray();
                     for (int i = 0; i < lastIdx; i++) {
+                        JSONArray prev = good.get(i).optJSONArray("gaps");           // O-1078: 앞서 이어 담아 둔 부분의 빠진 구간도 잃지 않는다
+                        if (prev != null) for (int k = 0; k < prev.length(); k++) gaps.put(prev.get(k));
                         long endI = endOf(good.get(i), files.get(i));
                         long nextStart = good.get(i + 1).optLong("startedAt", 0);
-                        if (nextStart > endI) { JSONObject g = new JSONObject(); g.put("a", endI); g.put("b", nextStart); gaps.put(g); }
+                        if (nextStart > endI) {
+                            JSONObject g = new JSONObject(); g.put("a", endI); g.put("b", nextStart);
+                            if (good.get(i).optBoolean("pause", false)) g.put("r", 1);   // 일시정지로 멈춘 시간(빠진 것이 아니다)
+                            gaps.put(g);
+                        }
                         absorbed.put(good.get(i).optString("sid", ""));
                     }
                     JSONObject o = good.get(lastIdx);
                     long end = endOf(o, files.get(lastIdx));
                     if (ST_REC.equals(o.optString("state", ""))) { o.put("stoppedAt", end); o.put("durMs", durs.get(lastIdx)); }
                     o.put("state", ST_STOPPED);
+                    o.remove("pause"); o.remove("joining"); o.remove("joinFail");   // O-1078: 이제 끝난 녹음 — 「일시정지 중」이 아니다
                     if (joined) {
                         o.put("joined", outFile.getName());
                         o.put("firstAt", good.get(0).optLong("firstAt", good.get(0).optLong("startedAt", 0)));

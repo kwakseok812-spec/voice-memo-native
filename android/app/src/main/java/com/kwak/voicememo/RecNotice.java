@@ -67,6 +67,58 @@ final class RecNotice {
         }
     }
 
+    // ───────────────────────── O-1078 일시정지 알림 ─────────────────────────
+    private static final String PAUSED_CH = "voice_memo_rec_paused";
+    private static final int PAUSED_ID = 4323;
+
+    /**
+     * 일시정지 뒤 10분 · 30분 · 2시간째, 「이어서 녹음」을 깜빡하지 않게 한 번씩 알린다.
+     * 짧은 진동, 소리 없음(알림 통로의 진동 — 진동 권한은 이미 있다). 알림을 띄울 수 없으면 false.
+     */
+    static boolean paused(Context c) {
+        try {
+            if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return false;
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return false;
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(PAUSED_CH) == null) {
+                NotificationChannel ch = new NotificationChannel(PAUSED_CH, "녹음 일시정지 알림", NotificationManager.IMPORTANCE_DEFAULT);
+                ch.setDescription("회의 녹음이 일시정지 중일 때 이어서 녹음하라고 알립니다(소리 없이 짧은 진동)");
+                ch.setSound(null, null);
+                ch.enableVibration(true);
+                ch.setVibrationPattern(new long[]{ 0, 200 });
+                nm.createNotificationChannel(ch);
+            }
+            Intent open = new Intent(c, MainActivity.class);
+            open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            open.setAction("com.kwak.voicememo.action.OPEN_REC");
+            open.putExtra("k_rec", "1");
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pi = PendingIntent.getActivity(c, PAUSED_ID, open, flags);
+            NotificationCompat.Builder b = new NotificationCompat.Builder(c, PAUSED_CH)
+                    .setSmallIcon(R.drawable.ic_stat_mic)
+                    .setContentTitle("녹음이 일시정지 중입니다")
+                    .setContentText("회의가 다시 시작되면 눌러서 이어서 녹음해 주세요.")
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setOnlyAlertOnce(false)
+                    .setAutoCancel(true)
+                    .setContentIntent(pi);
+            if (Build.VERSION.SDK_INT < 26) { b.setSound(null); b.setVibrate(new long[]{ 0, 200 }); }
+            nm.notify(PAUSED_ID, b.build());
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** 이어서 녹음했거나 녹음을 끝냈다 — 떠 있는 일시정지 알림을 거둔다. */
+    static void clearPaused(Context c) {
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(PAUSED_ID);
+        } catch (Throwable ignored) {}
+    }
+
     /** 녹음을 정지했거나 새로 시작했다 — 떠 있는 끊김 알림을 거둔다. */
     static void clear(Context c) {
         try {

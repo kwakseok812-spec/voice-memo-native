@@ -64,6 +64,7 @@
   <symbol id="i-spark" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z"/><path fill="currentColor" opacity=".7" d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 17v4M9 21h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.6" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6" fill="currentColor"/></symbol>
   <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
   <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 10l5-3v10l-5-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
@@ -302,22 +303,43 @@
     <!-- ===================== 녹음 중 ===================== -->
     <section id="recView" style="display:none;">
       <!-- v9.8(O-0442) 다른 화면과 같은 [뒤로] — 누르면 묻지 않고 나가고 녹음은 계속된다(스위치 REC_ROAM_V2 가 꺼져 있으면 CSS 가 숨긴다) -->
-      <div class="subbar rec-sub"><button class="back" data-back><svg><use href="#i-chev-l"/></svg>뒤로</button><span class="title">녹음 중</span><span class="spacer"></span></div>
+      <div class="subbar rec-sub"><button class="back" data-back><svg><use href="#i-chev-l"/></svg>뒤로</button><span class="title" id="recViewTitle">녹음 중</span><span class="spacer"></span></div>
       <!-- v9.4 일하는 케이: 타이머 옆에서 받아 적는 케이. 한마디는 app.js 의 녹음 타이머가 맞춘다(「받아 적고 있습니다. N분째입니다.」) -->
       <div class="ksc rec" id="kscRec" data-pose="note" role="status">
         <div class="ksc-l"><div class="timer" id="recTimer">00:00</div><div class="ksp"><b>케이</b><p>받아 적고 있습니다. 편하게 말씀하십시오.</p></div></div>
         <span class="kfigw"><img class="kfig" alt="케이" draggable="false"></span>
       </div>
+      <!-- v10.52(O-1078) 일시정지 중일 때만 보이는 한 줄: 「일시정지 중」 + 「멈춘 시간 03:13」(app.js recPaintPause). 숨겨져 있으면 이 화면은 v10.51 그대로 -->
+      <div class="rec-staterow" id="recStateRow" hidden><span class="rec-chip" id="recChip">일시정지 중</span><span class="rec-pausedtime" id="recPausedTime"></span></div>
       <div class="wave" id="recWave">
         <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
       </div>
-      <div class="orbwrap" style="margin-top:14px">
-        <button class="orbbtn stop" id="btnStop" aria-label="녹음 정지">
+      <div id="recOrbs"><!-- v10.52(O-1078) 일시정지 버튼이 켜지면 .two(구슬 둘). 일시정지를 쓸 수 없으면(옛 네이티브 등) 아래 첫 구슬은 숨겨져 v10.51 과 같은 모양 -->
+      <div class="orbwrap" id="recPauseWrap" hidden>
+        <button class="orbbtn pause" id="btnPause" aria-label="일시정지">
+          <span class="ring r3"></span><span class="ring r2"></span><span class="ring"></span>
+          <span class="core"><svg id="btnPauseIc"><use href="#i-pause"/></svg></span>
+        </button>
+        <div class="orblabel" id="btnPauseLabel">일시정지</div>
+        <div class="orbhint" id="btnPauseHint">잠깐 쉴 때 눌러 주십시오</div>
+      </div>
+      <div class="orbwrap" id="recStopWrap" style="margin-top:14px">
+        <button class="orbbtn stop" id="btnStop" aria-label="녹음 끝">
           <span class="ring r3"></span><span class="ring r2"></span><span class="ring"></span>
           <span class="core"><svg><use href="#i-stop"/></svg></span>
         </button>
-        <div class="orblabel">정지</div>
-        <div class="orbhint">말씀이 끝나면 눌러 주십시오</div>
+        <div class="orblabel">녹음 끝</div>
+        <div class="orbhint" id="recStopHint">말씀이 끝나면 눌러 주십시오</div>
+      </div>
+      </div>
+      <!-- v10.52(O-1078) 녹음 중·일시정지 중에도 회의자료를 붙인다(REC_ATTACH_LIVE). 줄 전체는 app.js 가 스위치에 따라 보이거나 숨긴다 -->
+      <div class="rec-mat" id="recMatRow" hidden>
+        <div class="rec-mat-btns">
+          <button id="matAttachRec" class="btn ghost sm rec-mat-btn" type="button">+ 회의자료 붙이기</button>
+          <button id="matScanRec" class="btn ghost sm rec-mat-btn" type="button" style="display:none">📷 스캔</button>
+        </div>
+        <div class="rec-mat-hint" id="recMatHint"></div>
+        <div id="matListRec" class="rec-mat-list"></div>
       </div>
       <div class="btnrow"><button class="btn text" id="btnCancelRec">녹음 취소</button></div>
       <p class="rec-lp-hint" id="recLpHint" hidden>자료를 먼저 붙이려면 홈의 회의 녹음을 길게 누르십시오.</p><!-- v9.98(O-0854 4번): 처음 한 번만(app.js recLpHintShow) -->

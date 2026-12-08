@@ -2622,3 +2622,47 @@ html[data-homerow="off"] #btnCodek,html[data-homebar="off"] #btnCodek{display:no
 .codek-row.press .ckdots i:nth-child(3){animation-delay:.12s}
 @keyframes ckdot{0%{transform:translateY(0);opacity:.55}45%{transform:translateY(-6px);opacity:1}100%{transform:translateY(0);opacity:.55}}
 @media (prefers-reduced-motion:reduce){.codek-row{transition:none}.codek-row:active{transform:none}.codek-row.press .ckdots i{animation:none}}
+
+/* ===== v10.52(O-1078) 녹음 일시정지·이어서 녹음 =====
+ * 구슬 둘(#recOrbs.two)은 일시정지를 쓸 수 있을 때만 붙는다. .two 가 없으면 이 화면은 v10.51 과 같은 모양이다.
+ * 움직임은 짧게(눌림 반응·상태 전환) — 「움직임 줄이기」를 지킨다. */
+#recView #recOrbs.two{display:flex;gap:16px;justify-content:center;align-items:flex-start;margin-top:6px}
+#recView #recOrbs.two .orbwrap{margin-top:0 !important;flex:0 1 auto;max-width:48%}
+#recView #recOrbs.two .orbbtn,#recView #recOrbs.two .orbbtn.stop{width:130px;height:130px}
+#recView #recOrbs.two .orbbtn .core,#recView #recOrbs.two .orbbtn.stop .core{width:102px;height:102px}
+#recView #recOrbs.two .orbbtn .core svg{width:46px;height:46px}
+#recView #recOrbs.two .orbbtn .ring.r2{inset:-9px;opacity:.5}
+#recView #recOrbs.two .orbbtn .ring.r3{display:none}
+#recView #recOrbs.two .orblabel{margin-top:14px;font-size:18px}
+#recView #recOrbs.two .orbhint{font-size:12.5px;text-align:center}
+@media (max-width:360px){
+  #recView #recOrbs.two{gap:10px}
+  #recView #recOrbs.two .orbbtn,#recView #recOrbs.two .orbbtn.stop{width:110px;height:110px}
+  #recView #recOrbs.two .orbbtn .core,#recView #recOrbs.two .orbbtn.stop .core{width:86px;height:86px}
+  #recView #recOrbs.two .orbbtn .core svg{width:40px;height:40px}
+  #recView #recOrbs.two .orblabel{font-size:16px}
+}
+.orbbtn.pause .core{background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),transparent 45%),linear-gradient(135deg,#F59E0B 0%,#F97316 100%);box-shadow:0 12px 40px rgba(245,158,11,.42)}
+.orbbtn.pause.resume .core{background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),transparent 45%),linear-gradient(135deg,var(--cyan) 0%,var(--p1) 70%,var(--p2) 135%);box-shadow:var(--glow)}
+.orbbtn.pause:active .core{transform:scale(.95)}
+.orbbtn.pause .core{transition:transform .12s ease}
+/* 일시정지 중: 파형은 멈춘 납작한 줄 */
+.wave.rec-paused i{animation:none !important;height:7px !important;opacity:.45}
+.rec-staterow{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0 0;flex-wrap:wrap}
+.rec-chip{display:inline-flex;align-items:center;padding:5px 13px;border-radius:999px;background:#F59E0B;color:#1F2937;font-size:14px;font-weight:800;letter-spacing:-.2px}
+.rec-pausedtime{font-variant-numeric:tabular-nums;font-size:15px;font-weight:700;color:var(--dim)}
+#recView.rec-is-paused .ksc.rec .timer{opacity:.82}
+/* 위쪽 띠·아래 알약: 일시정지 중은 주황(녹음 중 빨강과 구별) — 점은 깜빡이지 않는다 */
+.rec-indicator.paused{background:#F59E0B !important;color:#1F2937 !important}
+.rec-indicator.paused .rec-dot{background:#1F2937 !important;animation:none !important}
+html.rec-v2.rec-chip .rec-indicator.paused{background-color:#F59E0B !important}
+/* 녹음 중·일시정지 중 회의자료 붙이기 */
+.rec-mat{margin:10px 2px 0}
+.rec-mat-btns{display:flex;gap:8px;justify-content:center}
+.rec-mat-btn.btn{width:auto;flex:1 1 auto;max-width:260px;height:46px;font-size:15.5px;border-radius:14px;padding:0 14px}
+.rec-mat-hint{margin-top:6px;text-align:center;font-size:12.5px;color:var(--dim);line-height:1.4;word-break:keep-all}
+.rec-mat-list{margin-top:6px;max-height:84px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.rec-mat-list .empty{display:none}
+.rec-mat-list .draft-hint{display:none}
+@media (prefers-reduced-motion:reduce){.orbbtn.pause .core{transition:none}}
+#recPauseWrap[hidden],#recStateRow[hidden],#recMatRow[hidden]{display:none !important}

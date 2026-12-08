@@ -11,11 +11,17 @@ import android.content.pm.ServiceInfo;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaRecorder;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 
 import androidx.core.app.NotificationCompat;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.json.JSONObject;
 
 /**
  * 녹음을 "소유"하는 포그라운드 서비스(type=microphone).
@@ -39,6 +45,11 @@ import java.io.File;
  *  - 묶음(group): 끊긴 녹음에 이어 녹음하는 경우 — 앞 녹음과 같은 회의라는 표시만 일지에 남긴다. 녹음 방식은 평소와 같다.
  *  - 녹음기가 오류를 알리면 「녹음이 끊겼습니다」 알림을 한 번 띄운다(RecNotice — 진동은 알림 통로의 것, 새 권한 없음).
  *  - 스스로 다시 시작하지 않는다 · 시스템이 되살려도 녹음하지 않는다(v9.8 그대로).
+ *
+ * v10.52(O-1078) — 일시정지 · 이어서 녹음. 일시정지를 누르지 않는 녹음의 시작 · 정지 코드는 한 줄도 바꾸지 않았다.
+ *  - 일시정지 = 그 부분 녹음을 정식으로 정지해 읽히는 파일로 완성하고(일지에 pause 표시), 서비스는 계속 살려 둔다(마이크는 끈다).
+ *  - 이어서 녹음 = 서비스가 일시정지 중일 때 시작 요청이 오면 같은 묶음(sessGid)의 새 부분을 시작한다. 시작에 실패해도 서비스 · 완성된 부분은 그대로.
+ *  - 끝 = 플러그인이 묶음의 부분들을 이어 담는다(RecJournal.assemble). 일시정지 중 10분 · 30분 · 2시간째 알림(RecNotice.paused).
  */
 public class RecordingService extends Service {
 
@@ -63,27 +74,52 @@ public class RecordingService extends Service {
     private volatile int failWhat = 0;
     private volatile boolean find = false;     // v9.10: 일지를 적는 녹음인가
     private volatile String group = "";        // v9.10: 이어 녹음이면 앞 녹음의 묶음 번호
+    // v10.52(O-1078) 일시정지
+    private volatile boolean paused = false;   // 일시정지 중(녹음기는 꺼져 있고 서비스만 살아 있다)
+    private volatile String sessGid = "";      // 이 녹음 세션의 묶음 번호(첫 일시정지 때 정해진다)
+    private volatile long accMs = 0;           // 이번 세션에서 완성된 부분들의 길이 합
+    private volatile long pausedAtMs = 0;
+    private volatile String lastPartPath = null;
+    private final List<String> sessSids = new ArrayList<String>();   // 이번 세션이 만든 부분들의 일지 번호(취소할 때 함께 「버림」)
+    private Handler handler;
+    private int remindStep = 0;
+    private static final long[] REMIND_MS = { 10 * 60000L, 30 * 60000L, 120 * 60000L };
+    private final Runnable remindRun = new Runnable() {
+        @Override
+        public void run() {
+            if (!paused) return;
+            try { RecNotice.paused(getApplicationContext()); } catch (Throwable ignored) {}
+            remindStep++;
+            scheduleRemind();
+        }
+    };
 
     @Override
     public void onCreate() {
         super.onCreate();
         instance = this;
+        handler = new Handler(Looper.getMainLooper());
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         // 시스템이 되살린 경우(intent 없음)나 모르는 요청에는 녹음을 시작하지 않는다.
         if (intent == null || !ACTION_START.equals(intent.getAction())) {
-            if (!recording) stopSelf();
+            if (!recording && !paused) stopSelf();
             return START_NOT_STICKY;
         }
+        final boolean resuming = paused && !recording;   // O-1078: 일시정지 중에 온 시작 요청 = 이어서 녹음
         if (!recording) {
             String k = intent.getStringExtra(EXTRA_KIND);
-            kind = (k == null) ? "" : k;
+            kind = resuming ? KIND_MEETING : ((k == null) ? "" : k);
             failed = false; failWhat = 0;
-            find = intent.getBooleanExtra(EXTRA_FIND, false);
+            find = resuming ? true : intent.getBooleanExtra(EXTRA_FIND, false);
             String g = intent.getStringExtra(EXTRA_GROUP);
-            group = (g == null) ? "" : g;
+            group = resuming ? sessGid : ((g == null) ? "" : g);
+            if (!resuming) {                              // 새 녹음 세션
+                accMs = 0; sessGid = (g == null) ? "" : g; lastPartPath = null;
+                synchronized (sessSids) { sessSids.clear(); }
+            }
         }
         createChannel();
         Notification n = buildNotification();
@@ -100,6 +136,10 @@ public class RecordingService extends Service {
         }
         boolean was = recording;
         startRecordingInternal();
+        if (resuming && recording) {                       // 이어서 녹음이 시작됐다 — 일시정지 끝(실패하면 paused 는 그대로)
+            paused = false; cancelRemind();
+            try { RecNotice.clearPaused(getApplicationContext()); } catch (Throwable ignored) {}
+        }
         if (!was && recording) refreshNotification();   // 시작 시각이 정해진 뒤 지난 시간이 보이게 한 번 더 그린다
         if (!was && recording) journalStart();          // v9.10: 녹음기가 시작된 뒤에 일지 한 건(다른 스레드 — 녹음을 기다리게 하지 않는다)
         return START_NOT_STICKY;
@@ -113,6 +153,7 @@ public class RecordingService extends Service {
             final long at = startedAtMs;
             final String fn = new File(outputPath).getName();
             final String k = kind, g = group;
+            synchronized (sessSids) { sessSids.add(RecJournal.sidOf(at)); }
             RecNotice.clear(app);                        // 지난 녹음의 끊김 알림이 떠 있으면 거둔다
             new Thread(new Runnable() {
                 @Override
@@ -123,6 +164,7 @@ public class RecordingService extends Service {
 
     private void startRecordingInternal() {
         if (recording) return;
+        final String prevPath = outputPath;
         try {
             File out = new File(getFilesDir(), "memo_" + System.currentTimeMillis() + ".m4a");
             outputPath = out.getAbsolutePath();
@@ -143,10 +185,110 @@ public class RecordingService extends Service {
             startedAtMs = System.currentTimeMillis();
             recording = true;
         } catch (Exception e) {
-            outputPath = null;
+            if (paused) {   // O-1078: 이어서 녹음 시작 실패 — 일시정지 중 그대로 둔다(완성된 부분 · 마지막 부분 경로를 건드리지 않는다)
+                try { if (recorder != null) recorder.release(); } catch (Exception ignored) {}
+                recorder = null;
+                try { if (outputPath != null) { File f = new File(outputPath); if (f.exists() && f.length() == 0) f.delete(); } } catch (Exception ignored) {}
+                outputPath = prevPath;
+            } else {
+                outputPath = null;
+            }
             recording = false;
         }
     }
+
+    // ───────────────────────── O-1078 일시정지 ─────────────────────────
+
+    private void scheduleRemind() {
+        try {
+            if (handler == null) return;
+            handler.removeCallbacks(remindRun);
+            if (!paused || remindStep >= REMIND_MS.length) return;
+            long due = pausedAtMs + REMIND_MS[remindStep];
+            handler.postDelayed(remindRun, Math.max(1000L, due - System.currentTimeMillis()));
+        } catch (Throwable ignored) {}
+    }
+
+    private void cancelRemind() {
+        try { if (handler != null) handler.removeCallbacks(remindRun); } catch (Throwable ignored) {}
+        remindStep = 0;
+    }
+
+    /**
+     * 일시정지: 지금 부분을 정식으로 정지해 파일을 완성하고 서비스는 살려 둔다.
+     * 돌려주는 값: { ok, code, saved(파일이 읽혀 길이가 확인됐는가), durMs, accMs, gid }
+     *  - 일지가 없거나(찾기 꺼짐 · 옛 판) 시작한 지 1.5초도 안 됐거나 이미 일시정지 중이면 ok=false — 녹음은 그대로 계속된다.
+     *  - 정지 호출이 예외를 내면 그 부분은 열리지 않을 수 있다(saved=false). 그래도 일시정지 상태로 두고 사람이 이어서 녹음하게 한다.
+     */
+    public synchronized JSONObject pauseRecording() {
+        JSONObject res = new JSONObject();
+        try {
+            res.put("ok", false);
+            if (!recording || paused) { res.put("code", "state"); return res; }
+            if (!find || !KIND_MEETING.equals(kind) || outputPath == null) { res.put("code", "nojournal"); return res; }
+            if (System.currentTimeMillis() - startedAtMs < 1500) { res.put("code", "short"); return res; }
+            final Context app = getApplicationContext();
+            final long at = startedAtMs;
+            final String sid = RecJournal.sidOf(at);
+            boolean has = false;
+            for (int i = 0; i < 8 && !has; i++) {
+                has = RecJournal.has(app, sid);
+                if (!has) { try { Thread.sleep(100); } catch (InterruptedException ignored) {} }
+            }
+            if (!has) { res.put("code", "nojournal"); return res; }   // 일지에 없는 부분은 나중에 이어 담을 길이 없다 — 녹음을 계속한다
+            final String path = outputPath;
+            final String fn = new File(path).getName();
+            final String g = group;
+            try { if (recorder != null) recorder.stop(); } catch (Exception ignored) {}
+            try { if (recorder != null) recorder.release(); } catch (Exception ignored) {}
+            recorder = null;
+            recording = false;
+            failed = false;
+            long dur = getRecordedDurationMs(path);
+            long bytes = 0;
+            try { bytes = new File(path).length(); } catch (Exception ignored) {}
+            boolean wrote = RecJournal.stopped(app, at, fn, kind, g, dur, bytes, false, true);
+            if (dur > 0) accMs += dur;
+            sessGid = (g != null && g.length() > 0) ? g : sid;
+            lastPartPath = path;
+            paused = true;
+            pausedAtMs = System.currentTimeMillis();
+            RecNotice.clear(app);
+            remindStep = 0;
+            scheduleRemind();
+            refreshNotification();
+            res.put("ok", true);
+            res.put("saved", dur > 0 && wrote);
+            res.put("durMs", dur);
+            res.put("accMs", accMs);
+            res.put("gid", sessGid);
+        } catch (Throwable e) {
+            try { res.put("ok", false); res.put("code", "error"); } catch (Throwable ignored) {}
+        }
+        return res;
+    }
+
+    /** 일시정지 중에 녹음을 끝낸다(이어 담기는 플러그인이 한 뒤) — 알림 · 서비스를 정리한다. */
+    public void finishPaused() {
+        cancelRemind();
+        try { RecNotice.clearPaused(getApplicationContext()); } catch (Throwable ignored) {}
+        paused = false;
+        recording = false;
+        try {
+            if (Build.VERSION.SDK_INT >= 24) stopForeground(Service.STOP_FOREGROUND_REMOVE);
+            else stopForeground(true);
+        } catch (Exception e) {}
+        stopSelf();
+    }
+
+    public boolean isPaused() { return paused; }
+    /** 녹음 중이거나 일시정지 중 — 다른 종류의 녹음이 끼어들지 못하게 하는 판단에 쓴다. */
+    public boolean isActive() { return recording || paused; }
+    public String getSessGid() { return sessGid == null ? "" : sessGid; }
+    public long getAccMs() { return accMs; }
+    public long getPausedAtMs() { return pausedAtMs; }
+    public String getLastPath() { return lastPartPath; }
+    public List<String> getSessSids() { synchronized (sessSids) { return new ArrayList<String>(sessSids); } }
 
     /** 녹음기가 오류를 알렸다. 표시만 바꾼다 — 녹음기·파일은 그대로 두고, 정지(마무리)는 사람이 누를 때 한다. */
     private void onRecorderTrouble(int what) {
@@ -171,6 +313,9 @@ public class RecordingService extends Service {
         recorder = null;
         recording = false;
         failed = false;
+        paused = false;
+        cancelRemind();
+        try { RecNotice.clearPaused(getApplicationContext()); } catch (Throwable ignored) {}
         String path = outputPath;
         try {
             if (Build.VERSION.SDK_INT >= 24) stopForeground(Service.STOP_FOREGROUND_REMOVE);
@@ -258,7 +403,10 @@ public class RecordingService extends Service {
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setContentIntent(pi);
-        if (failed) {
+        if (paused && !recording) {
+            b.setContentTitle("녹음이 일시정지 중입니다")
+             .setContentText("회의가 다시 시작되면 눌러서 이어서 녹음해 주세요. 마이크는 꺼져 있습니다.");
+        } else if (failed) {
             b.setContentTitle("녹음에 문제가 생긴 것 같습니다")
              .setContentText("눌러서 앱을 열고 확인해 주십시오.");
         } else if (meeting) {
@@ -285,6 +433,7 @@ public class RecordingService extends Service {
 
     @Override
     public void onDestroy() {
+        try { if (handler != null) handler.removeCallbacks(remindRun); } catch (Exception e) {}
         try { if (recorder != null) { recorder.release(); } } catch (Exception e) {}
         recorder = null;
         recording = false;

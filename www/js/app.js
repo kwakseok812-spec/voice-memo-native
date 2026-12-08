@@ -50,7 +50,7 @@
   var orbLabel = $('orbLabel'), orbHint = $('orbHint');
   var homeView = $('homeView'), recView = $('recView'), recPrep = $('recPrep');
   var btnStartRec = $('btnStartRec'), matAttach = $('matAttach'), matInput = $('matInput'), matList = $('matList');
-  var matAttachPrep = $('matAttachPrep'), matListPrep = $('matListPrep');   // 녹음 전(준비 화면) 첨부 UI(2026-09-21)
+  var matAttachPrep = $('matAttachPrep'), matListPrep = $('matListPrep'), matAttachRec = $('matAttachRec'), matListRec = $('matListRec');   // 녹음 전(준비 화면) 첨부 UI(2026-09-21)
   var recordedPanel = $('recordedPanel'), memoTitle = $('memoTitle'), btnSend = $('btnSend'), btnRetake = $('btnRetake'), btnDraft = $('btnDraft');
   var recDoneBadge = $('recDoneBadge');
   var processing = $('processing'), processingText = $('processingText');
@@ -82,6 +82,16 @@
   }
   var recTimerEl = $('recTimer'), recStart = 0, recInterval = null;
   var isRecording = false, recCancelled = false;
+  /* v10.52(O-1078) 녹음 일시정지 · 이어서 녹음 — 스위치.
+   *   REC_PAUSE      'on'  : 녹음 화면에 [일시정지] 구슬(둘째 구슬)이 생긴다. 일시정지하면 그때까지를 파일로 마무리하고 마이크를 끈다(네이티브) ·
+   *                          [이어서 녹음]을 누르면 같은 회의의 다음 부분을 녹음하고, [녹음 끝]에서 한 파일로 잇는다(RecJoin — 다시 인코딩하지 않는다).
+   *                  'off' : 일시정지 단추 · 녹음 끝 확인창 · 녹음 중 자료 붙이기가 모두 없다(v10.51 과 같은 화면).
+   *   REC_ATTACH_LIVE 'on'  : 녹음 중에도 · 일시정지 중에도 회의자료를 붙인다 / 'paused' : 일시정지 중에만 / 'off' : 붙이는 줄 없음.
+   *   일시정지 단추는 폰 안쪽 일지(RecJournal)가 켜져 있을 때만(옛 앱 · 찾기 꺼짐이면 단추가 없다 — v10.51 모양). PC 웹판은 브라우저의 pause/resume 을 쓴다.
+   *   ⚠️ 일시정지 중에도 isRecording 은 true 로 둔다(= 「녹음 세션이 살아 있다」) — 기존 막음(새 녹음 시작 · 다른 음성 입력 · 파일 열기)이 그대로 지켜진다. */
+  var REC_PAUSE = 'on', REC_ATTACH_LIVE = 'on';
+  var recPaused = false, recAccMs = 0, recPauseAt = 0, recPauseN = 0, recPausedMs = 0, recPauseSaved = false, recPauseOk = false, recPauseBusy = false;
+  var recSessGid = '', recSessAt = 0, recResumeErr = '';
   /* v9.8(O-0442) 녹음하면서 다른 화면 보기 — 스위치.
    *   true  : 녹음 화면 [뒤로](묻지 않고 나감) · 위쪽 띠(화면을 밀어 내림) · 홈 단추가 돌아가는 길 · 녹음 상태 되찾기 · 확인 창들.
    *   false : 2026-09-21 방식 그대로(「뒤로」 창 + 아래 알약). 화면 규칙(styles.css)은 html.rec-v2 일 때만 먹는다.
@@ -373,7 +383,7 @@
   }
   /* 녹음 중 미니 배너: 녹음이 살아있는데 녹음 화면(recView)이 아닌 다른 화면에 있을 때만 보인다.
    * 녹음은 화면과 무관하게 네이티브 포그라운드 서비스로 계속되므로, 이 배너로 "녹음 중"을 계속 알리고
-   * 탭하면 녹음 화면으로 돌아가 [정지]/[취소] 할 수 있다. */
+   * 탭하면 녹음 화면으로 돌아가 [녹음 끝]/[취소] 할 수 있다. */
   function updateRecIndicator() {
     if (!recIndicator) return;
     var on = isRecording && !isOpen(recView);
@@ -388,10 +398,11 @@
     // 내려오는 움직임은 띠가 새로 나타날 때 한 번만(움직임을 쉬는 때에는 없음)
     if (on && !wasOn && !calm) { recIndicator.classList.remove('rec-in'); void recIndicator.offsetWidth; recIndicator.classList.add('rec-in'); }
     else if (!on || calm) recIndicator.classList.remove('rec-in');
-    recIndicator.classList.toggle('warn', !!(isRecording && recLost));
-    if (recIndTx) recIndTx.textContent = (isRecording && recLost) ? '녹음이 멈춘 것 같습니다. 눌러서 확인해 주십시오' : '녹음 중';
+    recIndicator.classList.toggle('warn', !!(isRecording && recLost && !recPaused));
+    recIndicator.classList.toggle('paused', !!(isRecording && recPaused));      // v10.52 일시정지 중은 주황 띠
+    if (recIndTx) recIndTx.textContent = (isRecording && recPaused) ? '일시정지 중' : ((isRecording && recLost) ? '녹음이 멈춘 것 같습니다. 눌러서 확인해 주십시오' : '녹음 중');
     if (recIndGo) recIndGo.textContent = '녹음 화면으로 ›';
-    recIndicator.setAttribute('aria-label', (isRecording && recLost) ? '녹음이 멈춘 것 같습니다. 누르면 녹음 화면으로 갑니다' : '녹음 중. 누르면 녹음 화면으로 돌아갑니다');
+    recIndicator.setAttribute('aria-label', (isRecording && recPaused) ? '일시정지 중. 누르면 녹음 화면으로 돌아갑니다' : ((isRecording && recLost) ? '녹음이 멈춘 것 같습니다. 누르면 녹음 화면으로 갑니다' : '녹음 중. 누르면 녹음 화면으로 돌아갑니다'));
     paintRecHome();
   }
   if (recIndicator) recIndicator.addEventListener('click', function () { openScreen(recView); });
@@ -399,9 +410,9 @@
   function paintRecHome() {
     if (!REC_ROAM_V2 || !btnRecord) return;
     var lab = btnRecord.querySelector('.kh-reclab'); if (!lab) return;
-    var tx = isRecording ? ('녹음 중 ' + (recIndTime ? recIndTime.textContent : '') + ' · 녹음 화면으로') : '회의 녹음';
+    var tx = isRecording ? ((recPaused ? '일시정지 중 ' : '녹음 중 ') + (recIndTime ? recIndTime.textContent : '') + ' · 녹음 화면으로') : '회의 녹음';
     if (lab.textContent !== tx) lab.textContent = tx;
-    btnRecord.setAttribute('aria-label', isRecording ? '녹음 중. 누르면 녹음 화면으로 돌아갑니다' : '회의 녹음 시작');
+    btnRecord.setAttribute('aria-label', isRecording ? (recPaused ? '일시정지 중. 누르면 녹음 화면으로 돌아갑니다' : '녹음 중. 누르면 녹음 화면으로 돌아갑니다') : '회의 녹음 시작');
   }
   // v9.8: 화면을 다 쓰는 곳(문서 전체화면 · 슬라이드쇼)에서는 띠를 접어 작은 알약으로(html.rec-chip)
   function syncRecChip() {
@@ -430,24 +441,37 @@
   function recScene(sec) {
     if (!window.KScene) return;
     var min = Math.floor((sec || 0) / 60);
-    if (REC_ROAM_V2 && recLost) { KScene.set('kscRec', 'sorry', '녹음이 멈춘 것 같습니다. 정지를 눌러 지금까지의 녹음을 확인해 주십시오.'); return; }
+    // v10.52 일시정지 중: 「저장됐습니다」는 네이티브가 그 부분 파일을 확인했을 때만(PC 웹판은 마이크 · 저장 말을 하지 않는다)
+    if (recPaused) {
+      if (recResumeErr) { KScene.set('kscRec', 'sorry', '이어서 녹음하지 못했습니다. ' + recResumeErr + ' 지금까지의 ' + fmtRec(sec) + '는 그대로 있습니다.'); return; }
+      KScene.set('kscRec', 'idle', recPauseSaved
+        ? '잠깐 멈췄습니다. 마이크는 꺼져 있고, 지금까지 ' + fmtRec(sec) + '가 저장됐습니다. 회의가 다시 시작되면 \'이어서 녹음\'을 눌러 주십시오.'
+        : '잠깐 멈췄습니다. 회의가 다시 시작되면 \'이어서 녹음\'을 눌러 주십시오.');
+      return;
+    }
+    if (REC_ROAM_V2 && recLost) { KScene.set('kscRec', 'sorry', '녹음이 멈춘 것 같습니다. 녹음 끝을 눌러 지금까지의 녹음을 확인해 주십시오.'); return; }
     // v9.8: 첫 1분의 한마디로 「나가도 녹음은 계속된다」를 알린다(따로 안내 줄을 만들지 않는다)
     var first = REC_ROAM_V2 ? '받아 적고 있습니다. 다른 화면을 보셔도 계속 적겠습니다.' : '받아 적고 있습니다. 편하게 말씀하십시오.';
     KScene.set('kscRec', 'note', min >= 1 ? '받아 적고 있습니다. ' + min + '분째입니다.' : first);
   }
+  // v10.52 녹음된 시간(초). 일시정지 중에는 멈춘 값(= 저장된 길이), 아니면 시작 시계에서 센다.
+  function recSec() { return recPaused ? recAccMs / 1000 : (Date.now() - recStart) / 1000; }
+  // v10.52 멈춘 시간 합계(ms) — 앞서 멈춘 시간 + 지금 멈춰 있으면 그 시간
+  function recPausedTotalMs() { return recPausedMs + ((recPaused && recPauseAt) ? Math.max(0, Date.now() - recPauseAt) : 0); }
   // elapsedMs: (v9.8) 이미 돌고 있던 녹음을 되찾을 때 — 그만큼 지난 것으로 시작한다. 평소에는 0.
   function startRecTimer(elapsedMs) {
     recStart = Date.now() - (elapsedMs > 0 ? elapsedMs : 0);
-    var s0 = (Date.now() - recStart) / 1000;
+    var s0 = recSec();
     if (recTimerEl) recTimerEl.textContent = fmtRec(s0);
     if (recIndTime) recIndTime.textContent = fmtRec(s0);
     if (recInterval) clearInterval(recInterval);
     recScene(s0);
     recInterval = setInterval(function () {
-      var s = (Date.now() - recStart) / 1000;
+      var s = recSec();
       if (recTimerEl) recTimerEl.textContent = fmtRec(s);
       if (recIndTime) recIndTime.textContent = fmtRec(s);   // 미니 배너 시간도 함께 갱신
       recScene(s);
+      if (recPaused) recPaintPausedTime();                  // v10.52 「멈춘 시간」은 일시정지 중에만 올라간다
       paintRecHome();
     }, 500);
     startRecWatch();
@@ -463,7 +487,7 @@
   var REC_WATCH_MS = 8000;
   var recWatchTimer = null, recWatchMiss = 0, recWatchBusy = false;
   function recWatchTick() {
-    if (!isRecording || !recLive || recWatchBusy || !recorder || !recorder.alive) return;   // 시작이 확인되기 전(마이크 허용 창 등)에는 묻지 않는다
+    if (!isRecording || recPaused || recPauseBusy || !recLive || recWatchBusy || !recorder || !recorder.alive) return;   // v10.52 일시정지 중에는 마이크가 꺼져 있는 것이 정상이다 · 시작이 확인되기 전(마이크 허용 창 등)에는 묻지 않는다
     recWatchBusy = true;
     recorder.alive().then(function (st) {
       recWatchBusy = false;
@@ -475,8 +499,8 @@
         // v9.10: 「녹음이 끊겼습니다」 알림 한 번(진동은 폰 설정을 따른다). 녹음기가 오류를 알린 경우는 네이티브가 이미 띄웠다.
         try { if (!st.failed) recFindNotice(); } catch (e) {}
         updateRecIndicator();
-        recScene((Date.now() - recStart) / 1000);
-        if (isOpen(recView)) toast('녹음이 멈춘 것 같습니다. 정지를 눌러 확인해 주십시오.', 4000);
+        recScene(recSec());
+        if (isOpen(recView)) toast('녹음이 멈춘 것 같습니다. 녹음 끝을 눌러 확인해 주십시오.', 4000);
       }
     }).catch(function () { recWatchBusy = false; });
   }
@@ -491,7 +515,8 @@
   document.addEventListener('visibilitychange', function () { try { if (!document.hidden && REC_ROAM_V2 && isRecording) recWatchTick(); } catch (e) {} });
 
   // 지금 도는 회의 녹음의 표식(시작 시각). 정지·취소·시작 실패 때 지운다.
-  function recSessionSet(at) { try { localStorage.setItem(REC_SESSION_KEY, JSON.stringify({ at: at || Date.now() })); } catch (e) {} }
+  // v10.52 표식에 묶음 번호(gid)와 멈춘 횟수 · 멈춘 시간도 적는다 — 화면이 다시 만들어져도 「같은 회의」임을 알고 확인 창의 멈춘 시간을 이어 센다
+  function recSessionSet(at, gid) { try { localStorage.setItem(REC_SESSION_KEY, JSON.stringify({ at: at || Date.now(), gid: gid || recSessGid || '', pn: recPauseN, pm: recPausedMs })); } catch (e) {} }
   function recSessionGet() { try { var o = JSON.parse(localStorage.getItem(REC_SESSION_KEY) || 'null'); return (o && o.at) ? o : null; } catch (e) { return null; } }
   function recSessionClear() { try { localStorage.removeItem(REC_SESSION_KEY); } catch (e) {} }
 
@@ -520,16 +545,32 @@
       var sess = recSessionGet();
       if (isRecording) return true;                       // 그 사이 새로 시작했다
       if (chatRecording || ideaRecording) return false;   // 이 화면이 방금 시작한 음성 입력 — 건드리지 않는다
-      if (st.known && st.on && (st.kind === 'meeting' || (!st.rich && sess))) {
-        var same = !!(sess && st.startedAt && Math.abs(sess.at - st.startedAt) < 15000);
-        isRecording = true; recCancelled = false; recLost = !!st.failed; recLive = true;
+      if (st.known && st.paused && st.kind === 'meeting') {      // v10.52 일시정지 중인 녹음(마이크는 꺼져 있고 서비스는 살아 있다)
+        isRecording = true; recCancelled = false; recLost = false; recLive = true;
+        recPaused = true; recAccMs = st.accMs || 0; recPauseAt = st.pausedAt || Date.now(); recPauseSaved = true; recPauseBusy = false; recResumeErr = '';
+        recSessGid = st.gid || (sess && sess.gid) || ''; recPauseN = (sess && sess.pn) || 1; recPausedMs = (sess && sess.pm) || 0; recSessAt = (sess && sess.at) || st.pausedAt || Date.now();
+        recPauseOk = true;
         try { recorder.adopt(); } catch (e) {}
-        startRecTimer(st.elapsedMs || (sess ? Date.now() - sess.at : 0));
-        recSessionSet(st.startedAt || recStart);
-        setStatus('녹음 중', 'rec'); updateRecIndicator();
+        startRecTimer(0);
+        recSessionSet(recSessAt, recSessGid);
+        setStatus('일시정지 중', 'rec'); recMatRestore(); recPaintPause();
+        recSay(function () { toast('일시정지 중인 녹음입니다. 이어서 녹음하려면 구슬을 눌러 주십시오.', 4500); });
+        return true;
+      }
+      if (st.known && st.on && (st.kind === 'meeting' || (!st.rich && sess))) {
+        var same = !!(sess && ((st.gid && sess.gid && st.gid === sess.gid) || (st.startedAt && Math.abs(sess.at - st.startedAt) < 15000)));
+        isRecording = true; recCancelled = false; recLost = !!st.failed; recLive = true;
+        recPaused = false; recPauseBusy = false; recResumeErr = '';
+        recAccMs = st.accMs || 0; recSessGid = st.gid || (sess && sess.gid) || ''; recPauseN = (sess && sess.pn) || (recAccMs > 0 ? 1 : 0); recPausedMs = (sess && sess.pm) || 0;
+        recSessAt = (sess && sess.at) || st.startedAt || 0;
+        try { recorder.adopt(); } catch (e) {}
+        recPauseOk = recPauseAvail();
+        startRecTimer((st.totalMs > 0 ? st.totalMs : 0) || st.elapsedMs || (sess ? Date.now() - sess.at : 0));
+        recSessionSet(recSessAt || st.startedAt || recStart, recSessGid);
+        setStatus('녹음 중', 'rec'); updateRecIndicator(); recMatRestore(); recPaintPause();
         recSay(function () {
           if (same) toast('녹음이 계속되고 있었습니다.', 4000);   // 짧게(폰 폭에서 2줄) — 돌아가는 길은 띠가 보여 준다
-          else showBanner('⚠️ 녹음이 돌고 있습니다. 다만 앱 화면이 닫혔다 열린 사이에 <b>한 번 끊겼을 수 있습니다</b> — 정지한 뒤 담긴 길이를 확인해 주십시오.');
+          else showBanner('⚠️ 녹음이 돌고 있습니다. 다만 앱 화면이 닫혔다 열린 사이에 <b>한 번 끊겼을 수 있습니다</b> — 녹음을 끝낸 뒤 담긴 길이를 확인해 주십시오.');
         });
         recFindScan(0, false, false);                     // v9.10: 지금 녹음과 별개로 남아 있는 것이 있으면 목록만 맞춘다(묻지는 않는다)
         return true;
@@ -591,9 +632,18 @@
   function recGapLine(gaps) {
     try {
       if (!gaps || !gaps.length) return '';
-      var tot = 0; gaps.forEach(function (g) { tot += Math.max(0, (g.b || 0) - (g.a || 0)); });
-      var t = fmtDurKo(Math.max(1, Math.round(tot / 1000))) || '잠깐';
-      return '약 ' + t + (/초$/.test(t) ? '가' : '이') + ' 빠졌습니다 (' + recSpan(gaps[0].a, gaps[0].b) + (gaps.length > 1 ? ' 등 ' + gaps.length + '곳' : '') + ')';
+      // v10.52 r:1 = 일시정지로 멈춘 시간(빠진 것이 아니다) · 그 밖은 끊겨서 빠진 구간
+      var pz = gaps.filter(function (g) { return g && g.r; }), cutg = gaps.filter(function (g) { return !(g && g.r); }), out = [];
+      if (cutg.length) {
+        var tot = 0; cutg.forEach(function (g) { tot += Math.max(0, (g.b || 0) - (g.a || 0)); });
+        var t = fmtDurKo(Math.max(1, Math.round(tot / 1000))) || '잠깐';
+        out.push('약 ' + t + (/초$/.test(t) ? '가' : '이') + ' 빠졌습니다 (' + recSpan(cutg[0].a, cutg[0].b) + (cutg.length > 1 ? ' 등 ' + cutg.length + '곳' : '') + ')');
+      }
+      if (pz.length) {
+        var pt = 0; pz.forEach(function (g) { pt += Math.max(0, (g.b || 0) - (g.a || 0)); });
+        out.push('멈춘 시간 ' + fmtRec(pt / 1000) + '은 녹음에 들어 있지 않습니다');
+      }
+      return out.join('\n');
     } catch (e) { return ''; }
   }
   function recHandedMap() { try { return JSON.parse(localStorage.getItem(REC_HANDED_KEY) || '{}') || {}; } catch (e) { return {}; } }
@@ -623,7 +673,7 @@
       keep.sort(function (a, b) { return (b.endedAt || 0) - (a.endedAt || 0); });
       recFindItems = keep;
       recFindSync();
-      if (fromSess && !keep.some(function (it) { return it.type === 'cut'; })) recFindNoFile(sessAt);
+      if (fromSess && !keep.some(function (it) { return it.type === 'cut' || it.type === 'paused' || it.type === 'join'; })) recFindNoFile(sessAt);
       if (ask && !isRecording) recFindAsk();
       return keep;
     }).catch(function () { recFindBusy = null; return null; });
@@ -634,8 +684,12 @@
     var d = new Date(sessAt);
     recSay(function () { showBanner('⚠️ 앱이 닫히면서 지난 녹음(' + d.getHours() + '시 ' + pad2(d.getMinutes()) + '분 시작)이 끊겼습니다. 그 녹음 파일을 폰에서 찾지 못했습니다.'); });
   }
+  // v10.52 종류별 이름 — join = 잇다가 멈췄거나 하나로 잇지 못한 녹음 · paused = 일시정지 중에 앱이 닫힌 녹음
+  function recTypeName(it) { return it.type === 'unsent' ? '보내지 않은 녹음' : (it.type === 'join' ? '잇다가 멈춘 녹음' : (it.type === 'paused' ? '일시정지 중 닫힌 녹음' : '끊긴 녹음')); }
   function recFindSubText(it) {
     if (!it.readable) return '열리지 않는 파일';
+    if (it.type === 'join') return recDurText(it.durMs) + (it.joinFailed ? ' · 잇지 못함 · 눌러서 다시 잇기' : ' · 잇다가 멈춤 · 눌러서 다시 잇기');
+    if (it.type === 'paused') return recDurText(it.durMs) + ' · 일시정지 중 닫힘 · 눌러서 저장';
     return recDurText(it.durMs) + (it.type === 'unsent' ? ' · 눌러서 열기' : ' · 눌러서 저장');
   }
   // 「진행 중」 목록(지난 메모 기록)과 맞춘다 — 항목 id 는 'rf-' + 묶음 번호. 홈 케이 한 줄도 다시 그린다.
@@ -660,8 +714,9 @@
     if (!recFindApi() || isRecording) return '';
     var ok = recFindItems.filter(function (it) { return it.readable; });
     if (!ok.length) return '';
-    if (ok.length > 1) return (ok.every(function (it) { return it.type === 'unsent'; }) ? '보내지 않은 녹음 ' : '끊긴 녹음 ') + ok.length + '건이 폰에 남아 있습니다.';
-    return (ok[0].type === 'unsent' ? '보내지 않은 녹음 ' : '끊긴 녹음 ') + recDurText(ok[0].durMs) + ' 분량이 폰에 남아 있습니다.';
+    var nw = ok.some(function (it) { return it.type === 'join' || it.type === 'paused'; });
+    if (ok.length > 1) return (nw ? (ok.every(function (it) { return it.type === ok[0].type; }) ? recTypeName(ok[0]) + ' ' : '남아 있는 녹음 ') : (ok.every(function (it) { return it.type === 'unsent'; }) ? '보내지 않은 녹음 ' : '끊긴 녹음 ')) + ok.length + '건이 폰에 남아 있습니다.';
+    return (nw ? recTypeName(ok[0]) + ' ' : (ok[0].type === 'unsent' ? '보내지 않은 녹음 ' : '끊긴 녹음 ')) + recDurText(ok[0].durMs) + ' 분량이 폰에 남아 있습니다.';
   }
   function recFindAsk() {
     var fresh = recFindItems.filter(function (it) { return !it.asked && !recFindAsked[it.gid]; });
@@ -674,12 +729,40 @@
       if (fresh.length === 1) recFindSheetOne(fresh[0]); else recFindSheetMany(fresh);
     });
   }
-  function recFindCanGo(it) { return !!(it && it.readable && it.type === 'cut' && (Date.now() - (it.endedAt || 0)) <= 60 * 60000); }
+  // 끊긴 녹음은 60분까지, v10.52 일시정지 중 닫힌 녹음은 6시간까지(쉬는 시간이 길 수 있다) 이어서 녹음할 수 있다
+  function recFindCanGo(it) {
+    if (!it || !it.readable) return false;
+    var age = Date.now() - (it.endedAt || 0);
+    return (it.type === 'cut' && age <= 60 * 60000) || (it.type === 'paused' && age <= 6 * 3600000);
+  }
+  // 하나로 잇지 못했을 때의 창(녹음을 끝낼 때 · [다시 잇기]가 또 실패했을 때 공통)
+  function recJoinSheet(gid, n) {
+    var ptxt = n > 1 ? ('녹음 ' + n + '개 부분은 폰에 그대로 있습니다.') : '녹음은 폰에 그대로 있습니다.';
+    openSheet('하나로 잇지 못했습니다', ptxt + '\n다시 잇거나, 부분별로 따로 보낼 수 있습니다.', '다시 잇기', function () { recJoinRetry(gid); }, null,
+      { label: '부분별로 보내기', action: function () { recJoinSplit(gid); } },
+      { positive: true, recmsg: true, cancelLabel: '나중에', main: 'confirm' });
+  }
   function recFindSheetOne(it) {
     var O = { positive: true, recmsg: true, cancelLabel: '나중에', main: 'confirm' };
     if (!it.readable) {
       openSheet('이 녹음은 열리지 않습니다', recWhen(it.startedAt) + '에 시작한 녹음 파일이\n열리지 않습니다.\n지우지 않고 폰에 그대로 두었습니다.', '확인', null, null, null,
         { positive: true, recmsg: true, cancelLabel: '닫기', main: 'confirm' });
+      return;
+    }
+    if (it.type === 'join') {                              // v10.52 잇다가 멈췄거나 하나로 잇지 못한 녹음
+      O.icon = 'i-note';
+      openSheet(it.joinFailed ? '하나로 잇지 못했습니다' : '잇다가 멈춘 녹음이 있습니다',
+        (it.parts > 1 ? '녹음 ' + it.parts + '개 부분은' : '녹음은') + ' 폰에 그대로 있습니다.\n' + recWhen(it.startedAt) + '에 시작한 회의 녹음입니다.\n다시 잇거나, 부분별로 따로 보낼 수 있습니다.',
+        '다시 잇기', function () { recFindSave(it); }, null, { label: '부분별로 보내기', action: function () { recJoinSplit(it.gid); } }, O);
+      return;
+    }
+    if (it.type === 'paused') {                            // v10.52 일시정지 중에 앱이 닫힌 녹음
+      var pgo = recFindCanGo(it);
+      if (pgo) O.main = 'extra';
+      openSheet('일시정지 중이던 녹음이 있습니다',
+        recWhen(it.startedAt) + '에 시작한 회의 녹음이\n일시정지 중에 앱이 닫혔습니다.\n지금까지 ' + recDurText(it.durMs) + ' 분량은 폰에 있습니다.',
+        '여기까지 저장', function () { recFindSave(it); }, null,
+        pgo ? { label: '이어서 녹음', action: function () { recFindContinue(it); } } : null, O);
       return;
     }
     if (it.type === 'unsent') {
@@ -701,7 +784,8 @@
     });
     if (list.length > 4) lines.push('외 ' + (list.length - 4) + '건');
     var allCut = list.every(function (it) { return it.type === 'cut'; });
-    openSheet((allCut ? '끊긴 녹음이 ' : '보내지 않은 녹음이 ') + list.length + '건 있습니다', lines.join('\n') + '\n\n폰에 그대로 남아 있습니다.', '하나씩 보기', function () { openMeetings(); }, null, null,
+    var anyNew = list.some(function (it) { return it.type === 'join' || it.type === 'paused'; });     // v10.52
+    openSheet((anyNew ? '폰에 남은 녹음이 ' : (allCut ? '끊긴 녹음이 ' : '보내지 않은 녹음이 ')) + list.length + '건 있습니다', lines.join('\n') + '\n\n폰에 그대로 남아 있습니다.', '하나씩 보기', function () { openMeetings(); }, null, null,
       { positive: true, icon: 'i-note', recmsg: true, cancelLabel: '나중에', main: 'confirm' });
   }
   // 「진행 중」 목록의 항목을 눌렀다 — 임시저장 · 실패 항목과 같은 창에서 고른다. [목록에서 빼기]는 여기에만 둔다.
@@ -711,18 +795,22 @@
     var dur = recDurText(it.durMs), go = recFindCanGo(it), body;
     if (!it.readable) body = '이 녹음 파일은 열리지 않습니다.<br>지우지 않고 폰에 그대로 두었습니다.';
     else if (it.type === 'unsent') body = recWhen(it.startedAt) + '에 녹음한 <b>' + esc(dur) + '</b> 분량이 아직 폰에만 있습니다.';
+    else if (it.type === 'join') body = recWhen(it.startedAt) + '에 시작한 회의 녹음을 ' + (it.joinFailed ? '하나로 잇지 못했습니다.' : '하나로 잇다가 멈췄습니다.') + '<br>' + (it.parts > 1 ? '녹음 ' + it.parts + '개 부분은' : '녹음은') + ' 폰에 그대로 있습니다.';
+    else if (it.type === 'paused') body = recWhen(it.startedAt) + '에 시작한 회의 녹음이 일시정지 중에 앱이 닫혔습니다.<br>지금까지 <b>' + esc(dur) + '</b> 분량은 폰에 있습니다.';
     else body = recWhen(it.startedAt) + '에 시작한 회의 녹음이 ' + recHM(it.endedAt) + '에 끊겼습니다.<br>끊기기 전 <b>' + esc(dur) + '</b> 분량은 폰에 있습니다.';
     modalTitle.textContent = recTitleAt(it.startedAt);
-    modalBody.innerHTML = '<div class="card rcard"><div class="h"><svg><use href="#i-mic"/></svg>' + (it.type === 'unsent' ? '보내지 않은 녹음' : '끊긴 녹음') + '</div>' +
+    modalBody.innerHTML = '<div class="card rcard"><div class="h"><svg><use href="#i-mic"/></svg>' + recTypeName(it) + '</div>' +
       '<div style="padding:2px 2px 0;line-height:1.6;word-break:keep-all">' + body + '</div></div>' +
       '<div class="btnrow">' +
-      (it.readable ? '<button id="mRfSave" class="btn primary"><svg><use href="#i-check"/></svg>' + (it.type === 'unsent' ? '열기' : '여기까지 저장') + '</button>' : '') +
+      (it.readable ? '<button id="mRfSave" class="btn primary"><svg><use href="#i-check"/></svg>' + (it.type === 'unsent' ? '열기' : (it.type === 'join' ? '다시 잇기' : '여기까지 저장')) + '</button>' : '') +
       (go ? '<button id="mRfGo" class="btn ghost"><svg><use href="#i-mic"/></svg>이어서 녹음</button>' : '') +
       '</div>' +
+      (it.type === 'join' ? '<div class="btnrow"><button id="mRfSplit" class="btn ghost sm"><svg><use href="#i-doc"/></svg>부분별로 보내기</button></div>' : '') +
       '<div class="btnrow"><button id="mRfDrop" class="btn ghost sm"><svg><use href="#i-x"/></svg>목록에서 빼기</button></div>' +
       '<div class="draft-hint">목록에서 빼도 녹음 파일은 지우지 않고 폰에 그대로 둡니다.</div>';
     if ($('mRfSave')) $('mRfSave').addEventListener('click', function () { closeModal(); recFindSave(it); });
     if ($('mRfGo')) $('mRfGo').addEventListener('click', function () { closeModal(); recFindContinue(it); });
+    if ($('mRfSplit')) $('mRfSplit').addEventListener('click', function () { closeModal(); recJoinSplit(it.gid); });
     $('mRfDrop').addEventListener('click', function () {
       openSheet('목록에서 뺄까요?', '녹음 파일은 지우지 않고 폰에 그대로 둡니다.', '목록에서 빼기', function () {
         var api = recFindApi(); if (api) api.mark(it.gid, 'dropped', 'list');
@@ -761,6 +849,7 @@
     toast(tw('녹음을 불러옵니다…'), 2500);
     api.open(it.gid).then(function (r) {
       if (!r || !r.ok || !r.blob) {
+        if (r && r.code === 'join_failed') { recJoinSheet(it.gid, it.parts || 0); return; }       // v10.52 다시 이어 봤는데도 안 됨 — 파일은 그대로, 부분별로 보내는 길을 다시 보여 준다
         if (r && r.code === 'unreadable') {
           it.readable = false; recFindSync();
           openSheet('이 녹음은 열리지 않습니다', recWhen(it.startedAt) + '에 시작한 녹음 파일이\n열리지 않습니다.\n지우지 않고 폰에 그대로 두었습니다.', '확인', null, null, null,
@@ -775,9 +864,10 @@
       recCur = { gid: r.gid || it.gid, recovered: true, type: it.type, startedAt: r.startedAt || it.startedAt, endedAt: r.endedAt || it.endedAt,
                  durMs: r.durationMs || 0, joined: !!r.joined, parts: r.parts || 1, gaps: r.gaps || [], skipped: r.skipped || 0, code: r.code || '' };
       if (memoTitle) memoTitle.value = recTitleAt(recCur.startedAt);
-      recPanelText(it.type === 'unsent' ? '보내지 않은 녹음' : '끊긴 녹음', '<svg><use href="#i-x"/></svg>닫기 (나중에)');
+      recPanelText((it.type === 'unsent' || it.type === 'join') ? '보내지 않은 녹음' : '끊긴 녹음', '<svg><use href="#i-x"/></svg>닫기 (나중에)');
       var lines = [];
-      if (it.type === 'unsent') lines.push('✅ 녹음됐습니다 · ' + fmtRec(recCur.durMs / 1000), '(' + recWhen(recCur.startedAt) + '에 녹음 · 아직 보내지 않음)');
+      if (it.type === 'paused') lines.push('일시정지 중이던 녹음 ' + recDurText(recCur.durMs) + ' 분량이 남아 있었습니다', '(' + recWhen(recCur.endedAt) + '에 앱이 닫힘)');
+      else if (it.type === 'unsent' || it.type === 'join') lines.push('✅ 녹음됐습니다 · ' + fmtRec(recCur.durMs / 1000), '(' + recWhen(recCur.startedAt) + '에 녹음 · 아직 보내지 않음)');
       else lines.push('끊기기 전 ' + recDurText(recCur.durMs) + ' 분량이 남아 있었습니다', '(' + recWhen(recCur.endedAt) + '에 끊김)');
       var gl = recGapLine(recCur.gaps); if (gl) lines.push(gl);
       if (recCur.skipped) lines.push('열리지 않는 부분 ' + recCur.skipped + '개는 뺐습니다');
@@ -794,11 +884,12 @@
     try { api.diag(sid || '').then(function (d) { if (d) recDiagLast = d; }); } catch (e) {}
   }
   // 정지해서 「녹음 완료」 화면이 떴다(onRecorded) — 일지 번호를 붙들고, 이어 녹음이었다면 빠진 구간을 딱지에 적는다.
+  var recLastPauseN = 0;      // v10.52 방금 끝낸 녹음의 일시정지 횟수(onRecorded 가 비우기 전에 적어 둔다)
   function recFindOnRecorded(durMs) {
     var grp = recGroup; recGroup = ''; recCur = null;
     var last = (recorder && recorder.last) || null;
     if (!recFindApi() || !last || !last.sid) return;
-    recCur = { gid: last.gid || last.sid, sid: last.sid, recovered: false, type: 'new', startedAt: last.startedAt || 0, durMs: durMs || 0,
+    recCur = { gid: last.gid || last.sid, sid: last.sid, recovered: false, type: 'new', startedAt: last.startedAt || 0, durMs: durMs || 0, pn: recLastPauseN,
                joined: !!last.joined, parts: last.parts || 1, gaps: last.gaps || [], skipped: last.skipped || 0, code: last.code || '', cont: !!grp };
     var more = [];
     if (recCur.joined) { var gl = recGapLine(recCur.gaps); if (gl) more.push(gl); }
@@ -824,10 +915,11 @@
     recFindSync();
   }
   function recMetaOf(c) {
-    var m = { v: 1, gid: c.gid, how: c.recovered ? (c.type === 'unsent' ? 'unsent' : 'cut') : (c.cont ? 'cont' : 'new'), ms: c.durMs || 0, at: c.startedAt || 0 };
+    var m = { v: 1, gid: c.gid, how: c.recovered ? (c.type === 'unsent' || c.type === 'join' ? 'unsent' : 'cut') : (c.cont ? 'cont' : 'new'), ms: c.durMs || 0, at: c.startedAt || 0 };
     if (c.endedAt) m.end = c.endedAt;
     if (c.parts > 1 || c.joined) { m.parts = c.parts; m.joined = c.joined ? 1 : 0; }
-    if (c.gaps && c.gaps.length) m.gaps = c.gaps.map(function (g) { return [g.a, g.b]; });
+    if (c.gaps && c.gaps.length) m.gaps = c.gaps.map(function (g) { return g.r ? [g.a, g.b, 1] : [g.a, g.b]; });
+    if (c.pn) { m.how = 'pause'; m.pn = c.pn; }          // v10.52 일시정지를 쓴 녹음(PC 는 meta.rec 를 읽지 않는다)
     if (c.skipped) m.skip = c.skipped;
     if (c.code) m.code = c.code;
     if (recDiagLast) m.d = recDiagLast;
@@ -876,13 +968,13 @@
   var recorder = new RecordingModule({
     kind: 'meeting',                     // v9.8: 회의 녹음(다른 종류의 녹음이 끼어들지 못하게 네이티브가 구분한다)
     onStatus: function (s) {
-      if (s === 'recording') { setStatus('녹음 중', 'rec'); if (REC_ROAM_V2 && isRecording) { recLive = true; recSessionSet(recStart); } if (recLpHintWant && isRecording) { recLpHintWant = false; recLpHintShow(); } }
+      if (s === 'recording') { setStatus('녹음 중', 'rec'); if (REC_ROAM_V2 && isRecording) { recLive = true; if (!recSessAt) recSessAt = recStart; recSessionSet(recSessAt, recSessGid); } if (recLpHintWant && isRecording) { recLpHintWant = false; recLpHintShow(); } }
       else if (s === 'stopped') setStatus('녹음 완료', 'idle');
       else if (s === 'error') {
         setStatus('오류', 'err'); recLpHintWant = false;
         // 녹음 시작 실패(네이티브 reject 등) 정리: 타이머 계속 돌아 혼란주지 않게 상태를 되돌리고
         //   녹음/준비 화면이면 홈으로 복귀(실패 안내 배너는 onError 가 이미 표시). — 2026-09-21
-        if (isRecording) { isRecording = false; recLost = false; recSessionClear(); stopRecTimer(); updateRecIndicator(); }
+        if (isRecording) { isRecording = false; recLost = false; recSessionClear(); stopRecTimer(); recResetPause(); updateRecIndicator(); }
         if (recGroup) { recGroup = ''; try { recFindScan(0, false, false); } catch (e) {} }   // v9.10: 시작하지 못했다 — 이어 녹음 표시를 거두고 목록을 다시 맞춘다(끊긴 녹음은 그대로 있다)
         if (isOpen(recView) || isOpen(recPrep)) showHome();
       }
@@ -891,11 +983,12 @@
     onError: function (m) {
       showBanner('⚠️ ' + m);
       // v9.8: 정지했는데 녹음 파일을 받지 못한 경우 — 안내(홈 화면의 배너)가 보이게 녹음 화면에 남겨 두지 않는다
-      if (REC_ROAM_V2 && !isRecording) { recLost = false; if (isOpen(recView)) showHome(); }
+      if (REC_ROAM_V2 && !isRecording) { recLost = false; recResetPause(); try { recPaintPause(); } catch (e) {} if (isOpen(recView)) showHome(); }
       // v9.10: 정지했는데 파일을 받지 못했다(녹음 서비스가 먼저 사라진 경우 등) — 폰에 남은 것이 있는지 바로 찾아 알린다
       try { if (!isRecording) recFindScan(0, true, false); } catch (e) {}
     },
-    onAudio: function (blob) { onRecorded(blob); }
+    onAudio: function (blob) { onRecorded(blob); },
+    onJoinFail: function (info) { recJoinFailed(info); }   // v10.52 일시정지로 나눈 부분을 하나로 잇지 못했다
   });
 
   /* ---------- 회의자료 첨부(녹음 전 준비 화면 + 녹음 후 완료 화면 공용) ----------
@@ -922,15 +1015,17 @@
     } else {
       html = matListHtml(pendingMaterials) + '<div class="draft-hint">' + MAT_LIMIT_HINT + '</div>';
     }
-    [matList, matListPrep].forEach(function (box) {
+    [matList, matListPrep, matListRec].forEach(function (box) {
       if (!box) return;
-      box.innerHTML = html;
+      // v10.52 녹음 화면 상자는 작은 줄(compact) · 비어 있으면 아무것도 그리지 않는다(구슬이 밀려나지 않게 css 가 높이도 제한한다)
+      box.innerHTML = (box === matListRec) ? (pendingMaterials.length ? matListHtml(pendingMaterials, true) : '') : html;
       Array.prototype.forEach.call(box.querySelectorAll('.matdel'), function (b) {
         b.addEventListener('click', function () {
           pendingMaterials.splice(+b.getAttribute('data-i'), 1); renderMatList();
         });
       });
     });
+    recMatPersist();      // v10.52 녹음 중에 붙이거나 뺐으면 폰 임시 보관에도 적는다(그 밖의 때는 아무 일도 없다)
   }
   /* v7.8: 같은 자료를 두 번 고르면 두 번 붙던 것 — 이름·크기·수정시각이 모두 같으면 같은 파일로 보고 한 번만 붙인다.
    *   (녹음 화면·임시저장 재개 창 공용) 반환: 새로 붙일 파일 배열, .dup = 빼 버린 중복 수. */
@@ -948,6 +1043,7 @@
   function openMatPicker() { if (matInput) matInput.click(); }   // 두 화면의 [회의자료 붙이기] 공용 — 바로 파일 선택 열림
   if (matAttach) matAttach.addEventListener('click', openMatPicker);
   if (matAttachPrep) matAttachPrep.addEventListener('click', openMatPicker);
+  if (matAttachRec) matAttachRec.addEventListener('click', openMatPicker);       // v10.52 녹음 중 · 일시정지 중
   if (matInput) matInput.addEventListener('change', function () {
     var arr = keepSendable(this.files);          // v6.6: 회의자료 40MB → 5GB(File 그대로 스트리밍 업로드)
     var add = newMaterials(pendingMaterials, arr);
@@ -971,10 +1067,10 @@
   }
   function openScanForMeeting() {
     if (!docScanOn()) return;
-    if (isRecording) toast('녹음은 계속됩니다.', 2500);   // ADDENDUM 5: 막지 않고 안내만
+    if (isRecording && !recPaused) toast('녹음은 계속됩니다.', 2500);   // ADDENDUM 5: 막지 않고 안내만
     DocScan.open({ auto: DOC_SCAN_AUTO === 'on', preview: DOC_SCAN_PREVIEW === 'on', purpose: 'meeting', onDone: attachScanned, isRecording: function () { return !!isRecording; } });   // O-0576
   }
-  [$('matScanPrep'), $('matScan')].forEach(function (b) {
+  [$('matScanPrep'), $('matScan'), $('matScanRec')].forEach(function (b) {
     if (!b) return;
     if (docScanOn()) { b.style.display = ''; b.addEventListener('click', openScanForMeeting); }   // 스위치가 꺼졌거나 doc-scan.js 가 없으면 숨김 그대로
   });
@@ -1074,35 +1170,184 @@
       try { kvPvStop(); } catch (e) {}
     }
     recCancelled = false; isRecording = true; recLost = false; recLive = false;
+    recResetPause();                                                 // v10.52 새 녹음 — 일시정지 상태를 모두 비운다
     try { var lph = $('recLpHint'); if (lph) lph.hidden = true; } catch (e) {}      // v9.98: 이전 녹음에서 보인 안내 한 줄은 새 녹음에서 걷는다
     // v9.10: 일지를 적는 녹음인지 · 이어 녹음이면 어느 묶음인지를 녹음기에 알려 둔다(녹음 방식에는 닿지 않는다)
     try { recGroup = recFindApi() ? (recGroupNext || '') : ''; recGroupNext = ''; recorder.find = !!recFindApi(); recorder.group = recGroup; recorder.dropNext = false; recorder.last = null; } catch (e) {}
+    recPauseOk = recPauseAvail();                                    // v10.52 일시정지를 쓸 수 있는 녹음인가(일지가 켜진 녹음 · PC 웹판)
     openScreen(recView); startRecTimer();
+    recPaintPause(); recMatPersist();
     recorder.start();
   });
-  if (btnStop) btnStop.addEventListener('click', function () {
+  function recEndNow() {
     if (!isRecording) return;
+    if (recPauseBusy) { toast('잠시만요, 처리 중입니다. 곧 다시 눌러 주십시오.', 2500); return; }
     isRecording = false; stopRecTimer(); recSessionClear();
     if (REC_ROAM_V2) updateRecIndicator();
-    recorder.stop();   // → onAudio → onRecorded
+    recorder.stop();   // → onAudio → onRecorded (일시정지로 나눈 부분이 있으면 네이티브가 한 파일로 잇는다)
+  }
+  if (btnStop) btnStop.addEventListener('click', function () {
+    if (!isRecording) return;
+    // v10.52 [녹음 끝]은 끝내기 전에 한 번 확인한다(10초가 안 되면 묻지 않고 v10.51 처럼 저장). 녹음기가 멈춘 것 같은 상태(확인하러 누른 것)는 묻지 않는다.
+    var sec = recSec();
+    if (REC_PAUSE === 'on' && REC_ROAM_V2 && sec >= 10 && !recLost) {
+      var tm = fmtRec(sec), pz = recPausedTotalMs();
+      var msg = (recPauseN > 0)
+        ? '지금까지 녹음된 ' + tm + '가 한 파일로 저장됩니다.\n' + (pz >= 1000 ? '멈춘 시간 ' + fmtRec(pz / 1000) + '은 녹음에 들어가지 않습니다.\n' : '') + '끝낸 뒤에는 이어서 녹음할 수 없습니다.'
+        : '지금까지 녹음된 ' + tm + '가 저장됩니다.\n끝낸 뒤에는 이어서 녹음할 수 없습니다.';
+      openSheet('녹음을 끝낼까요?', msg, '끝내기', recEndNow, null, null, { cancelLabel: '돌아가기', positive: true, recmsg: true });
+      return;
+    }
+    recEndNow();
   });
   function cancelRecNow() {
     if (!isRecording) { showHome(); return; }
     recCancelled = true; isRecording = false; recLost = false; recLpHintWant = false; stopRecTimer(); recSessionClear();
     try { recorder.dropNext = true; recGroup = ''; } catch (e) {}   // v9.10: 버린 녹음은 일지에 「버림」으로 — 끊긴 녹음 목록에 오르지 않게
     try { recorder.stop(); } catch (e) {}
-    pendingBlob = null; pendingMaterials = []; showHome(); setStatus('대기 중', 'idle');
+    recMatClear();
+    pendingBlob = null; pendingMaterials = []; try { renderMatList(); } catch (e) {} showHome(); setStatus('대기 중', 'idle');
   }
   if (btnCancelRec) btnCancelRec.addEventListener('click', function () {
-    // v9.8: 10초 넘게 녹음했으면 한 번 확인한다(예전에는 한 번 누르면 바로 버려졌다)
-    var sec = isRecording ? (Date.now() - recStart) / 1000 : 0;
+    // v9.8: 10초 넘게 녹음했으면 한 번 확인한다(예전에는 한 번 누르면 바로 버려졌다) · v10.52 일시정지로 나눈 부분을 포함해 지금까지 전부 지워진다고 크게 알린다
+    var sec = isRecording ? recSec() : 0;
     if (REC_ROAM_V2 && isRecording && sec >= 10) {
-      openSheet('녹음을 버릴까요?', '지금까지 녹음한 ' + fmtRecKo(sec) + '가 지워집니다. 되살릴 수 없습니다.', '버리기', cancelRecNow, null, null, { cancelLabel: '계속 녹음' });
+      var cm = (recPauseN > 0)
+        ? '일시정지 전의 부분을 포함해 지금까지 녹음한 ' + fmtRecKo(sec) + '가 모두 지워집니다. 되살릴 수 없습니다.'
+        : '지금까지 녹음한 ' + fmtRecKo(sec) + '가 지워집니다. 되살릴 수 없습니다.';
+      openSheet('녹음을 버릴까요?', cm, '버리기', cancelRecNow, null, null, { cancelLabel: '계속 녹음' });
       return;
     }
     cancelRecNow();
   });
-
+  /* v10.52(O-1078) [일시정지] · [이어서 녹음] */
+  function recDoPause() {
+    if (!isRecording || recPaused || recPauseBusy || !recPauseOk || !recLive) return;
+    recPauseBusy = true; recPaintPause();
+    var pr; try { pr = recorder.pause(); } catch (e) { pr = Promise.resolve({ ok: false }); }
+    Promise.resolve(pr).then(function (r) {
+      recPauseBusy = false;
+      if (!isRecording) return;
+      if (!r || !r.ok) { toast('일시정지하지 못했습니다. 녹음은 계속됩니다.', 4500); recPaintPause(); return; }
+      var acc = Number(r.accMs) > 0 ? Number(r.accMs) : Math.max(0, Date.now() - recStart);
+      recAccMs = acc; recPaused = true; recPauseAt = Date.now(); recPauseN++; recPauseSaved = !!r.saved; recResumeErr = '';
+      if (r.gid) recSessGid = r.gid;
+      recLost = false;
+      recSessionSet(recSessAt || recStart, recSessGid);
+      try { if (navigator.vibrate) navigator.vibrate(14); } catch (e) {}
+      setStatus('일시정지 중', 'rec');
+      recPaintPause();
+    }).catch(function () { recPauseBusy = false; toast('일시정지하지 못했습니다. 녹음은 계속됩니다.', 4500); recPaintPause(); });
+  }
+  function recDoResume() {
+    if (!isRecording || !recPaused || recPauseBusy) return;
+    recPauseBusy = true; recResumeErr = ''; recPaintPause();
+    var rr; try { rr = recorder.resume(recSessGid); } catch (e) { rr = Promise.resolve({ ok: false, message: '' }); }
+    Promise.resolve(rr).then(function (r) {
+      recPauseBusy = false;
+      if (!isRecording) return;
+      if (!r || !r.ok) {                                              // 다음 부분을 시작하지 못함 — 일시정지 그대로 · 앞 부분은 손대지 않는다
+        var why = (r && r.code === 'space') ? '저장 공간이 모자랍니다.' : ((r && r.message) ? String(r.message).replace(/\s+/g, ' ').slice(0, 60) : '마이크를 켜지 못했습니다.');
+        recResumeErr = why;
+        toast('이어서 녹음하지 못했습니다. ' + why, 5000);
+        recPaintPause(); return;
+      }
+      recPausedMs += Math.max(0, Date.now() - recPauseAt); recPaused = false; recPauseAt = 0; recStart = Date.now() - recAccMs;
+      recLost = false; recWatchMiss = 0; recResumeErr = '';
+      recSessionSet(recSessAt || recStart, recSessGid);
+      try { if (navigator.vibrate) navigator.vibrate(14); } catch (e) {}
+      setStatus('녹음 중', 'rec');
+      recPaintPause();
+    }).catch(function () { recPauseBusy = false; recResumeErr = '마이크를 켜지 못했습니다.'; recPaintPause(); });
+  }
+  var btnPause = $('btnPause');
+  if (btnPause) btnPause.addEventListener('click', function () { if (recPaused) recDoResume(); else recDoPause(); });
+  function recPauseAvail() {
+    try {
+      if (REC_PAUSE !== 'on' || !REC_ROAM_V2) return false;
+      if (!(RecordingModule.pauseSupported && RecordingModule.pauseSupported())) return false;
+      return readNative() ? !!recFindApi() : true;
+    } catch (e) { return false; }
+  }
+  function recResetPause() {
+    recPaused = false; recAccMs = 0; recPauseAt = 0; recPauseN = 0; recPausedMs = 0; recPauseSaved = false; recPauseOk = false; recPauseBusy = false;
+    recSessGid = ''; recSessAt = 0; recResumeErr = '';
+  }
+  function recPaintPausedTime() { var el = $('recPausedTime'); if (el) el.textContent = recPaused ? ('멈춘 시간 ' + fmtRec(recPausedTotalMs() / 1000)) : ''; }
+  function recPaintPause() {
+    var on = !!(isRecording && recPauseOk), ps = !!(isRecording && recPaused);
+    var orbs = $('recOrbs'), pw = $('recPauseWrap'), bp = $('btnPause');
+    if (orbs) orbs.classList.toggle('two', on);
+    if (pw) pw.hidden = !on;
+    if (bp) {
+      bp.classList.toggle('resume', ps); bp.disabled = !!recPauseBusy;
+      bp.setAttribute('aria-label', ps ? '이어서 녹음' : '일시정지');
+      var u = bp.querySelector('use'); if (u) u.setAttribute('href', ps ? '#i-mic' : '#i-pause');
+      var l1 = $('btnPauseLabel'), l2 = $('btnPauseHint');
+      if (l1) l1.textContent = ps ? '이어서 녹음' : '일시정지';
+      if (l2) l2.textContent = ps ? '회의가 다시 시작되면 눌러 주십시오' : '잠깐 쉴 때 눌러 주십시오';
+    }
+    var sh = $('recStopHint'); if (sh) sh.textContent = (on && ps) ? '회의가 끝났으면 눌러 주십시오' : '말씀이 끝나면 눌러 주십시오';
+    var row = $('recStateRow'); if (row) row.hidden = !ps;
+    recPaintPausedTime();
+    var w = $('recWave'); if (w) w.classList.toggle('rec-paused', ps);
+    var t = $('recViewTitle'); if (t) t.textContent = ps ? '일시정지 중' : '녹음 중';
+    if (recView) recView.classList.toggle('rec-is-paused', ps);
+    recPaintMat();
+    if (isRecording) { var s0 = recSec(); if (recTimerEl) recTimerEl.textContent = fmtRec(s0); if (recIndTime) recIndTime.textContent = fmtRec(s0); recScene(s0); }
+    updateRecIndicator();
+  }
+  /* v10.52 녹음 중 · 일시정지 중 회의자료 붙이기 — 붙인 목록(pendingMaterials)은 기존 그대로, 화면 한 줄만 더한다.
+   *   목록은 폰 임시 보관(IndexedDB drafts 의 'recmat-live' 한 칸 — id 로만 읽고 쓴다)에도 적어 두어, 파일 고르기 창을 다녀오다 앱 화면이 다시 만들어져도 되살린다. */
+  var REC_MAT_ID = 'recmat-live';
+  function recMatLiveOn() { return !!(isRecording && recPauseOk && (REC_ATTACH_LIVE === 'on' || (REC_ATTACH_LIVE === 'paused' && recPaused))); }
+  function recPaintMat() {
+    var row = $('recMatRow'); if (!row) return;
+    var on = recMatLiveOn(); row.hidden = !on;
+    var h = $('recMatHint');
+    if (h) h.textContent = '붙인 자료는 이 회의의 회의록에 함께 들어갑니다' + (recPaused ? '' : '. 붙이는 동안에도 녹음은 계속됩니다');
+  }
+  function recMatPersist() {
+    try {
+      if (!isRecording || !recPauseOk || !window.OfficeBridge || !OfficeBridge.saveDraft) return;
+      if (pendingMaterials && pendingMaterials.length) OfficeBridge.saveDraft({ id: REC_MAT_ID, materials: pendingMaterials.slice(), at: Date.now() });
+      else if (OfficeBridge.delDraft) OfficeBridge.delDraft(REC_MAT_ID);
+    } catch (e) {}
+  }
+  function recMatClear() { try { if (window.OfficeBridge && OfficeBridge.delDraft) OfficeBridge.delDraft(REC_MAT_ID); } catch (e) {} }
+  function recMatRestore() {
+    try {
+      if (!window.OfficeBridge || !OfficeBridge.getDraft) return;
+      OfficeBridge.getDraft(REC_MAT_ID).then(function (rec) {
+        if (!rec || !rec.materials || !rec.materials.length || (pendingMaterials && pendingMaterials.length) || !isRecording) return;
+        pendingMaterials = rec.materials.slice(); renderMatList();
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  // 일시정지로 나눈 부분을 하나로 잇지 못했다(onJoinFail). 마지막 부분만 조용히 내보내지 않는다 — 부분 파일은 모두 폰에 그대로 있다.
+  function recJoinFailed(info) {
+    var gid = (info && info.gid) || '', n = (info && info.parts) || 0;
+    stopRecTimer(); isRecording = false; recLost = false; recSessionClear(); recResetPause(); recPaintPause(); recGroup = '';
+    try { updateRecIndicator(); } catch (e) {}
+    showHome(); setStatus('대기 중', 'idle');
+    try { recFindScan(0, false, false); } catch (e) {}
+    recJoinSheet(gid, n);
+  }
+  function recJoinRetry(gid) {
+    recFindScan(0, false, false).then(function () {
+      var it = recFindGet(gid);
+      if (it) recFindSave(it); else toast('이미 처리된 녹음입니다.', 3000);
+    });
+  }
+  function recJoinSplit(gid) {
+    var api = recFindApi(); if (!api || !api.split) { toast('부분별로 나누지 못했습니다.', 3500); return; }
+    api.split(gid).then(function (r) {
+      return recFindScan(0, false, false).then(function () {
+        if (r && r.ok) toast('녹음 ' + (r.n || '') + '개 부분을 따로 남겼습니다. 「진행 중」에서 하나씩 열 수 있습니다.', 5000);
+        else toast('부분별로 나누지 못했습니다. 녹음은 폰에 그대로 있습니다.', 4500);
+      });
+    });
+  }
   /* v8.4(O-0162) 다른 앱에서 공유받은 녹음 파일(통화 녹음·음성 녹음기 m4a·mp3·wav 등) → 회의록.
    *   앱 녹음이 끝났을 때와 같은 「녹음 완료」 화면(pendingBlob)에 올려 둔다 → 보내는 길(OfficeBridge.send / sendAudioChunked),
    *   PC 처리(collect.py·video_worker 전사·요약·회의자료 반영)는 앱 녹음과 완전히 같다. 화면 머리글·[다시 녹음] 글만 잠깐 바꾼다. */
@@ -1133,7 +1378,10 @@
   }
   function onRecorded(blob) {
     var wasLost = recLost;
+    var pzMs = recPausedTotalMs(), pzN = recPauseN;                // v10.52 비우기 전에 적어 둔다
     stopRecTimer(); isRecording = false; recLost = false; recSessionClear();
+    recLastPauseN = pzN; recResetPause(); try { recPaintPause(); } catch (e) {}
+    recMatClear();                                                 // 폰 임시 보관(녹음 중 붙인 자료 목록) — 이제 pendingMaterials 가 이어받는다
     if (recCancelled) {
       recCancelled = false; pendingBlob = null; showHome();
       try { recFindScan(0, false, false); } catch (e) {}   // v9.10: 이어 녹음을 취소했으면 앞 녹음이 목록에 다시 나타나게(취소한 부분만 「버림」)
@@ -1152,11 +1400,13 @@
       ? '⚠️ 녹음이 도중에 멈춘 것 같습니다 · 담긴 길이 ' + fmtRec(durMs / 1000) + ' — 보내기 전에 길이를 확인해 주십시오.'
       : '⚠️ 녹음이 도중에 멈춘 것 같습니다 — 담긴 길이를 확인하지 못했습니다.';
     try { recFindOnRecorded(durMs); } catch (e) {}        // v9.10: 일지 번호를 붙들고, 이어 녹음이었으면 빠진 구간을 딱지에 적는다
+    // v10.52 PC 웹판은 일지가 없어 위 줄이 멈춘 시간을 적지 못한다 — 여기서 한 줄 더한다(폰은 recGapLine 이 적는다)
+    if (pzN > 0 && pzMs >= 1000 && !recFindApi() && recDoneBadge) recDoneBadge.textContent = recDoneBadge.textContent + '\n멈춘 시간 ' + fmtRec(pzMs / 1000) + '은 녹음에 들어 있지 않습니다';
     openScreen(recordedPanel);
     setStatus('녹음 완료 — 제목 정하고 보내기', 'idle');
   }
   function discardRecorded() {
-    pendingBlob = null; pendingMaterials = [];
+    pendingBlob = null; pendingMaterials = []; recMatClear();
     try { recFindDiscard(); } catch (e) {}                // v9.10: 일지에 「버림」(끊긴 녹음을 열었다 닫은 경우는 목록에 다시 올린다)
     showHome(); setStatus('대기 중', 'idle');
   }
@@ -1185,7 +1435,7 @@
       materials: (pendingMaterials && pendingMaterials.length) ? pendingMaterials.slice() : []
     };
     try { recFindAttach(memo); } catch (e) {}                            // v9.10: 일지 번호 · 진단 값(meta.rec) · 넘김 표시
-    var blob = pendingBlob; pendingBlob = null; pendingMaterials = [];   // 자료는 memo 에 실었으니 초기화
+    var blob = pendingBlob; pendingBlob = null; pendingMaterials = []; recMatClear();   // 자료는 memo 에 실었으니 초기화
     // 녹음이 길어 단일 업로드 한도(40MB)를 넘으면 → 조각 전송(백그라운드, 긴 영상과 동일 UX)
     if ((blob.size || 0) > OfficeBridge.CHUNK_SIZE) {
       sendChunkedAudioMemo(memo, blob);
@@ -3988,7 +4238,8 @@
   APP_VERSION = 'v10.46';       // v10.46(O-1048): 케이 전신 사진 크기·위치 맞추기 — 레드 이브닝 · 실버 홀터 전신을 다른 옷과 같은 높이로 내림(앱 안 파일 교체, 이름 · 크기 그대로), 실버 홀터 전신 좌우 가장자리 검은 세로줄 제거. 화면 · 동작 · 문구 변경 없음 · versionCode 190
   APP_VERSION = 'v10.47';       // v10.47(O-1048): 케이 옷 4벌(네이비 정장·샴페인 새틴 블라우스·사파이어 차이나 칼라 드레스의 앱 안 파일 교체, 네이비 랩 원피스는 서버 묶음)을 새로 그린 그림으로 교체(이름 · 크기 그대로). 화면 · 동작 · 문구 변경 없음 · versionCode 191
   APP_VERSION = 'v10.50';       // v10.50(O-1059): 신상 10벌을 케이 옷장에 더해 60벌(정장·오피스 11 · 원피스 10 · 이브닝·파티 8 · 미니 원피스 13 · 캐주얼 7 · 유니폼·코스튬 11, 옷 목록은 서버에서 받는다) · 꽃무늬 원피스와 와인 새틴 슬립 원피스 인사 영상 교체 · 「▶ 전체보기」 60편 · versionCode 194 | v10.49(O-1057): 인사 영상을 새 몸으로 다시 만든 27벌에 맞춰 「전체보기」 자르기 표(GREET_TRIM)와 버건디 인사 영상(앱 안 파일)을 새 값으로 바꿈 | v10.48(O-1050): 케이 꾸미기 옷장 머리줄에 「▶ 전체보기」 — 옷 전부를 옷장 순서대로 옷마다 손 하트 인사 영상 한 편씩 이어서 본다(총 50편 · 앞뒤 정지 구간을 자르고 영상을 겹쳐 끊김 없이 · 묶음 건너뛰기 칩 · 와이파이가 아니면 받을 데이터 양을 먼저 묻는다 · 움직임 줄이기면 전신 그림 3초씩). 스위치 KFS_REEL · versionCode 192
-  APP_VERSION = 'v10.51';       // v10.51(O-1065): 옷장 「전체보기」를 열기 전에 서버 옷 목록을 맞춘다 — 새로 올라온 옷의 옷장 사진을 아직 못 받았으면 받는 동안 잠깐(최대 8초) 기다린 뒤 열어, 앱을 켠 직후 곧바로 열면 50벌로 고정되던 것을 60벌 전부로 · 스위치 KFS_LIST_SYNC · versionCode 195
+  APP_VERSION = 'v10.52';       // v10.52(O-1078): 회의 녹음 일시정지 · 이어서 녹음 — 녹음 화면에 [일시정지] 구슬이 생기고(마이크가 꺼지고 그때까지가 파일로 저장된다), [이어서 녹음]으로 같은 회의를 이어 녹음하면 [녹음 끝]에서 한 파일 · 한 회의록으로 이어진다(재인코딩 없음). [녹음 끝]은 끝내기 전에 한 번 묻는다(10초 미만은 묻지 않음). 녹음 중 · 일시정지 중에도 회의자료를 붙이고, 일시정지 10 · 30 · 120분 뒤 조용한 알림. 스위치 REC_PAUSE · REC_ATTACH_LIVE('off' 면 v10.51 화면). 서버 · PC 변경 없음 · 새 권한 없음
+  // (v10.51 이전 설명)        // v10.51(O-1065): 옷장 「전체보기」를 열기 전에 서버 옷 목록을 맞춘다 — 새로 올라온 옷의 옷장 사진을 아직 못 받았으면 받는 동안 잠깐(최대 8초) 기다린 뒤 열어, 앱을 켠 직후 곧바로 열면 50벌로 고정되던 것을 60벌 전부로 · 스위치 KFS_LIST_SYNC · versionCode 195
   // (v10.39 이전 설명)        // v10.39(O-0990): 케이 옷 2벌(더스티 핑크 보우 블라우스 · 샴페인 새틴 블라우스) 새 전신 — 옷장 사진 · 전신이 새 그림으로 바뀐다(앱 안 파일 교체, 표정 · 작은 얼굴 · 자세는 그대로). 화면 · 동작 · 문구 변경 없음 · versionCode 183
   // (v10.38 이전 설명)        // v10.38(O-1005): 케이 옷 레드 이브닝(10번) 새 그림 — 옷장 사진 · 표정 5 · 전신 · 작은 얼굴이 새 그림으로 바뀐다(앱 안 파일 교체). 화면 · 동작 · 문구 변경 없음 · versionCode 182
   // (v10.37 이전 설명)        // v10.37(O-0990): 케이 옷 6벌(에메랄드 원숄더 · 실버 홀터 · 로즈골드 시퀸 · 퍼플 벨벳 · 사파이어 만다린 · 오프숄더) 새 그림 — 옷장 사진 · 표정 5 · 전신 · 작은 얼굴이 새 그림으로 바뀐다(앱 안 파일 교체). 화면 · 동작 · 문구 변경 없음 · versionCode 181
@@ -9804,8 +10055,8 @@
     openSheet(
       '녹음 중입니다',
       '녹음을 멈추지 않고 다른 화면으로 갈 수 있습니다. 화면을 옮겨도 녹음은 계속됩니다.',
-      '녹음 정지하고 나가기',
-      function () {   // 정지 → onAudio → onRecorded → 완료 화면
+      '녹음 끝내고 나가기',
+      function () {   // 끝내기 → onAudio → onRecorded → 완료 화면
         if (!isRecording) return;
         isRecording = false; stopRecTimer(); updateRecIndicator();
         try { recorder.stop(); } catch (e) {}
@@ -9819,7 +10070,8 @@
   }
   // v9.8: 녹음 화면에서 나가기 — 묻지 않는다. 녹음은 계속되고, 위쪽 띠·홈의 녹음 단추로 돌아온다.
   function leaveRecScreen() {
-    showHome(); setStatus('녹음 중(백그라운드)', 'rec');
+    showHome(); setStatus(recPaused ? '일시정지 중' : '녹음 중(백그라운드)', 'rec');
+    if (recPaused) { toast('일시정지 중입니다. 위\u2060쪽 띠로 돌아옵니다.', 3500); return; }   // v10.52
     // 폰 폭(390px)에서 2줄 이내가 되게 짧게. 「위」와 「쪽」 사이에서 줄이 갈리지 않게 붙임표(U+2060)를 넣었다 → 「녹음은 계속됩니다. / 위쪽 띠로 돌아옵니다.」
     toast('녹음은 계속됩니다. 위\u2060쪽 띠로 돌아옵니다.', 3500);
   }
@@ -9923,8 +10175,8 @@
       // 녹음이 백그라운드로 살아있는데 홈에서 뒤로 = 앱 종료 대신 녹음 화면으로(실수로 녹음 유실 방지)
       if (isRecording) {
         // v9.8: 홈에 그대로 둔다(예전에는 녹음 화면으로 보내, 「뒤로」를 누를 때마다 홈↔녹음 화면을 오갔다)
-        if (REC_ROAM_V2) { toast('녹음은 계속됩니다. 앱에서 나가시려면 홈 버튼을 눌러 주십시오.', 3500); return; }
-        openScreen(recView); toast('녹음 중입니다 — 정지 후 나가 주십시오.'); return;
+        if (REC_ROAM_V2) { toast(recPaused ? '일시정지 중입니다. 앱에서 나가시려면 홈 버튼을 눌러 주십시오.' : '녹음은 계속됩니다. 앱에서 나가시려면 홈 버튼을 눌러 주십시오.', 3500); return; }
+        openScreen(recView); toast('녹음 중입니다 — 녹음을 끝낸 뒤 나가 주십시오.'); return;
       }
       if (backExitArmed) { try { Capacitor.Plugins.App.exitApp(); } catch (e) {} }
       else {
@@ -10174,7 +10426,7 @@
     if (!ideaRecording) return;
     resetIdeaRecUI();
     if (ideaRecLabel) ideaRecLabel.textContent = '보내는 중…';
-    try { ideaRecorder.stop(); } catch (e) { toast('녹음 정지에 실패했습니다.'); setIdeaRecUI(false); }
+    try { ideaRecorder.stop(); } catch (e) { toast('녹음을 끝내지 못했습니다.'); setIdeaRecUI(false); }
   }
   function onIdeaAudio(blob) {
     setIdeaRecUI(false);

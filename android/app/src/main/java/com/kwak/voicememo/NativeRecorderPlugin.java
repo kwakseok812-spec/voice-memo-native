@@ -19,6 +19,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.List;
+
 /**
  * 네이티브 백그라운드 녹음 플러그인.
  *  - 녹음은 RecordingService(포그라운드 서비스, type=microphone) 안의 MediaRecorder 가 한다.
@@ -37,6 +39,13 @@ import org.json.JSONObject;
  *  - stop({drop}) : 응답에 sid(녹음 번호) · gid(묶음 번호)를 더한다. 이어 녹음이었다면 앞부분과 한 파일로 이어 담아 그 파일을 준다
  *    (joined · gaps · parts). 이어 담기가 실패하면 뒷부분만 준다 — 앞부분은 끊긴 녹음으로 남는다.
  *  - recLost · recOpen · recMark · recSpace · recDiag · recNotice : 아래 각 부름의 설명 참고. 어느 것도 녹음 파일을 지우지 않는다.
+ *
+ * v10.52(O-1078) 일시정지 · 이어서 녹음 — 일시정지를 부르지 않는 녹음의 start · stop 응답은 그대로다.
+ *  - pause() : 지금 부분을 완성하고 서비스는 살려 둔다. 응답 {ok, code, saved, durMs, accMs, gid}.
+ *  - start() : 서비스가 일시정지 중이면 같은 묶음의 새 부분을 시작한다(이어서 녹음). 실패해도 일시정지 중 그대로.
+ *  - stop()  : 일시정지 중에 끝내면 부분들을 이어 담아 준다. 하나로 잇지 못하면 joinFailed=true — 마지막 부분만 조용히 내놓지 않는다.
+ *  - isRecording() : paused · accMs · pausedAt · gid · totalMs 를 더해 준다.
+ *  - recSplit(gid) : 하나로 잇지 못한 묶음을 부분별 녹음으로 나눈다(파일은 그대로).
  */
 @CapacitorPlugin(
         name = "NativeRecorder",
@@ -52,9 +61,17 @@ public class NativeRecorderPlugin extends Plugin {
         String kind = call.getString("kind", "");
         if (kind == null) kind = "";
         RecordingService cur = RecordingService.instance;
-        if (cur != null && cur.isRecording() && !kind.equals(cur.getKind())) {
+        if (cur != null && cur.isActive() && !kind.equals(cur.getKind())) {
             call.reject("다른 녹음이 진행 중입니다. 그 녹음을 먼저 마쳐 주십시오.", "busy");
             return;
+        }
+        if (cur != null && cur.isPaused()) {   // O-1078: 이어서 녹음 — 저장 공간이 모자라면 시작하지 않고 일시정지 중 그대로 둔다
+            long mb = -1;
+            try { mb = RecJournal.freeMb(getContext().getApplicationContext()); } catch (Throwable ignored) {}
+            if (mb >= 0 && mb < 40) {
+                call.reject("폰의 저장 공간이 부족해 이어서 녹음하지 못했습니다. 공간을 확보한 뒤 다시 눌러 주십시오. 지금까지의 녹음은 그대로 있습니다.", "space");
+                return;
+            }
         }
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
             requestPermissionForAliases(new String[]{ "microphone", "notifications" }, call, "afterPerm");
@@ -107,7 +124,7 @@ public class NativeRecorderPlugin extends Plugin {
                     // 서비스는 떴지만 녹음이 시작 못한 경우 → 좀비 포그라운드 서비스 정리 후 명확히 실패 통보.
                     try {
                         RecordingService svc = RecordingService.instance;
-                        if (svc != null && !svc.isRecording()) svc.stopAndFinalize();
+                        if (svc != null && !svc.isRecording() && !svc.isPaused()) svc.stopAndFinalize();   // O-1078: 일시정지 중의 이어서 녹음 실패는 서비스를 끄지 않는다
                     } catch (Exception ignored) {}
                     call.reject("녹음을 시작하지 못했습니다. 마이크가 다른 앱에서 쓰이고 있는지 확인하고 다시 시작해 주세요.");
                 }
@@ -119,11 +136,13 @@ public class NativeRecorderPlugin extends Plugin {
     public void stop(final PluginCall call) {
         final JSObject ret = new JSObject();
         RecordingService svc = RecordingService.instance;
+        if (svc != null && svc.isPaused() && !svc.isRecording()) { stopPaused(call, svc); return; }   // O-1078
         if (svc != null) {
             // v9.10: 정지하기 전에 일지에 쓸 값만 읽어 둔다(정지 자체는 아래 한 줄 — 예전 그대로)
             final boolean journal = svc.isFind() && svc.isRecording() && RecordingService.KIND_MEETING.equals(svc.getKind());
             final long startedAt = svc.getStartedAtMs();
             final String kind = svc.getKind(), group = svc.getGroup(), fileName = svc.getFileName();
+            final List<String> sessSids = svc.getSessSids();     // O-1078: 취소하면 이번 세션의 앞 부분들도 함께 「버림」
             String path = svc.stopAndFinalize();
             final long durationMs = (path != null) ? svc.getRecordedDurationMs(path) : 0;
             ret.put("uri", path != null ? ("file://" + path) : null);
@@ -137,6 +156,7 @@ public class NativeRecorderPlugin extends Plugin {
                     try { bytes = new java.io.File(path).length(); } catch (Throwable ignored) {}
                     try { RecNotice.clear(app); } catch (Throwable ignored) {}
                     RecJournal.stopped(app, startedAt, fileName, kind, group, durationMs, bytes, drop);   // 녹음기가 정지한 뒤 · 실패해도 삼킨다
+                    if (drop && sessSids.size() > 1) RecJournal.dropSids(app, sessSids);                   // O-1078
                     ret.put("sid", RecJournal.sidOf(startedAt));
                     ret.put("gid", group.length() > 0 ? group : RecJournal.sidOf(startedAt));
                     ret.put("startedAt", startedAt);
@@ -170,7 +190,14 @@ public class NativeRecorderPlugin extends Plugin {
             ret.put("skipped", a.optInt("skipped", 0));
             ret.put("joinMs", a.optLong("joinMs", 0));
             if (a.optString("code", "").length() > 0) ret.put("code", a.optString("code", ""));
-            if (!a.optBoolean("ok", false)) return;
+            if (!a.optBoolean("ok", false)) {
+                if (a.optBoolean("strict", false)) {      // O-1078: 일시정지로 나뉜 녹음 — 하나로 잇지 못하면 마지막 부분만 조용히 내놓지 않는다
+                    ret.put("uri", (String) null);
+                    ret.put("joinFailed", true);
+                    ret.put("gid", a.optString("gid", ret.optString("gid", "")));
+                }
+                return;
+            }
             ret.put("gid", a.optString("gid", ret.optString("gid", "")));
             if (a.optBoolean("joined", false)) {
                 ret.put("uri", "file://" + a.optString("path", ""));
@@ -180,6 +207,95 @@ public class NativeRecorderPlugin extends Plugin {
                 ret.put("gaps", g != null ? g : new JSONArray());
             }
         } catch (Throwable ignored) {}
+    }
+
+    /** O-1078: 일시정지 중에 녹음을 끝냈다 — 취소면 이번 세션의 부분들을 「버림」, 아니면 부분들을 이어 담아 준다. */
+    private void stopPaused(final PluginCall call, final RecordingService svc) {
+        final JSObject ret = new JSObject();
+        final Context app = getContext().getApplicationContext();
+        final boolean drop = Boolean.TRUE.equals(call.getBoolean("drop", false));
+        final String gid = svc.getSessGid();
+        final List<String> sids = svc.getSessSids();
+        final String lastPath = svc.getLastPath();
+        final long lastStart = svc.getStartedAtMs();
+        if (drop) {
+            try { RecJournal.dropSids(app, sids); } catch (Throwable ignored) {}
+            try { svc.finishPaused(); } catch (Throwable ignored) {}
+            ret.put("uri", lastPath != null ? ("file://" + lastPath) : null);   // 취소라 쓰이지 않는다
+            ret.put("durationMs", 0);
+            call.resolve(ret);
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                JSONObject a = null;
+                try { a = RecJournal.assemble(app, gid, null); } catch (Throwable ignored) {}
+                try { svc.finishPaused(); } catch (Throwable ignored) {}
+                try {
+                    boolean ok = a != null && a.optBoolean("ok", false);
+                    ret.put("sid", RecJournal.sidOf(lastStart));
+                    ret.put("gid", gid);
+                    ret.put("startedAt", a != null && a.optLong("startedAt", 0) > 0 ? a.optLong("startedAt", 0) : lastStart);
+                    ret.put("skipped", a != null ? a.optInt("skipped", 0) : 0);
+                    ret.put("parts", a != null ? a.optInt("parts", 1) : 1);
+                    if (a != null && a.optString("code", "").length() > 0) ret.put("code", a.optString("code", ""));
+                    if (ok) {
+                        ret.put("uri", "file://" + a.optString("path", ""));
+                        ret.put("durationMs", a.optLong("durMs", 0));
+                        ret.put("joined", a.optBoolean("joined", false));
+                        ret.put("joinMs", a.optLong("joinMs", 0));
+                        ret.put("gid", a.optString("gid", gid));
+                        JSONArray g = a.optJSONArray("gaps");
+                        ret.put("gaps", g != null ? g : new JSONArray());
+                    } else {
+                        ret.put("uri", (String) null);
+                        ret.put("durationMs", 0);
+                        ret.put("joinFailed", true);
+                    }
+                } catch (Throwable ignored) {}
+                call.resolve(ret);
+            }
+        }).start();
+    }
+
+    /**
+     * O-1078 일시정지: 지금 부분을 완성하고 서비스는 살려 둔다. ok=false 면 녹음은 그대로 계속된다(code: state · nojournal · short · error).
+     * saved = 완성된 파일이 읽혀 길이가 확인됐는가(화면이 「저장됐습니다」를 말해도 되는지).
+     */
+    @PluginMethod
+    public void pause(PluginCall call) {
+        JSObject o = new JSObject();
+        RecordingService svc = RecordingService.instance;
+        try {
+            JSONObject r = (svc == null) ? null : svc.pauseRecording();
+            if (r == null) { o.put("ok", false); o.put("code", "state"); }
+            else {
+                o.put("ok", r.optBoolean("ok", false));
+                o.put("code", r.optString("code", ""));
+                o.put("saved", r.optBoolean("saved", false));
+                o.put("durMs", r.optLong("durMs", 0));
+                o.put("accMs", r.optLong("accMs", 0));
+                o.put("gid", r.optString("gid", ""));
+            }
+        } catch (Throwable e) {
+            o.put("ok", false); o.put("code", "error");
+        }
+        call.resolve(o);
+    }
+
+    /** O-1078: 하나로 잇지 못한 묶음을 부분별 녹음으로 나눈다(각 부분이 「보내지 않은 녹음」으로 따로 남는다 — 파일은 그대로). */
+    @PluginMethod
+    public void recSplit(PluginCall call) {
+        JSObject o = new JSObject();
+        int n = 0;
+        try {
+            String gid = call.getString("gid", "");
+            if (gid != null && gid.length() > 0) n = RecJournal.splitGroup(getContext().getApplicationContext(), gid);
+        } catch (Throwable ignored) {}
+        o.put("ok", n > 0);
+        o.put("n", n);
+        call.resolve(o);
     }
 
     private String liveFile() {
@@ -345,6 +461,13 @@ public class NativeRecorderPlugin extends Plugin {
         o.put("failed", svc != null && svc.isFailed());
         o.put("failWhat", svc != null ? svc.getFailWhat() : 0);
         o.put("bytes", on ? svc.getBytes() : 0);
+        // O-1078 일시정지: 일시정지 중이면 on=false 이지만 세션은 살아 있다
+        boolean pz = svc != null && svc.isPaused() && !on;
+        o.put("paused", pz);
+        o.put("accMs", svc != null ? svc.getAccMs() : 0);
+        o.put("pausedAt", pz ? svc.getPausedAtMs() : 0);
+        o.put("gid", svc != null ? svc.getSessGid() : "");
+        o.put("totalMs", svc != null ? (svc.getAccMs() + (on ? svc.getElapsedMs() : 0)) : 0);
         call.resolve(o);
     }
 

@@ -48,6 +48,7 @@
   RecordingModule.prototype.alive = function () {
     if (!this._rec) return Promise.resolve({ known: false, on: false });   // 아직 녹음기를 만들기 전(마이크 허용을 기다리는 중)
     var on = false;
+    if (this._paused && this._rec.state === 'paused') return Promise.resolve({ known: true, on: false, paused: true, failed: false, elapsedMs: 0, startedAt: 0, kind: this.kind });   // v10.52
     try {
       on = !!(this._active && this._rec && this._rec.state === 'recording' && this._stream &&
               this._stream.getAudioTracks().some(function (t) { return t.readyState === 'live'; }));
@@ -55,6 +56,26 @@
     return Promise.resolve({ known: true, on: on, failed: !!this._failed, elapsedMs: 0, startedAt: 0, kind: this.kind });
   };
   RecordingModule.prototype.adopt = function () {};
+
+  /* v10.52(O-1078) 일시정지·이어서 녹음(PC 웹판) — 브라우저 MediaRecorder 의 pause/resume 을 쓴다.
+   *   한 파일로 이어지고 파일은 정지 때 한 번에 만들어진다(저장·마이크 꺼짐을 장담하지 않는다 → saved:false). */
+  RecordingModule.pauseSupported = function () {
+    return !!(global.MediaRecorder && typeof MediaRecorder.prototype.pause === 'function' && typeof MediaRecorder.prototype.resume === 'function');
+  };
+  RecordingModule.prototype.pause = function () {
+    try {
+      if (!this._active || !this._rec || this._rec.state !== 'recording') return Promise.resolve({ ok: false, code: 'state' });
+      this._rec.pause(); this._paused = true; this.onLevel(0);
+      return Promise.resolve({ ok: true, saved: false, accMs: 0 });
+    } catch (e) { return Promise.resolve({ ok: false, code: 'error' }); }
+  };
+  RecordingModule.prototype.resume = function () {
+    try {
+      if (!this._rec || this._rec.state !== 'paused') return Promise.resolve({ ok: false, message: '이어서 녹음하지 못했습니다.' });
+      this._rec.resume(); this._paused = false;
+      return Promise.resolve({ ok: true });
+    } catch (e) { return Promise.resolve({ ok: false, message: '이어서 녹음하지 못했습니다.' }); }
+  };
 
   // 최근 마이크 세기(0~1). 네이티브 recorder-native 와 인터페이스 일치.
   RecordingModule.prototype.getAmplitude = function () { return Promise.resolve(this._lastLevel || 0); };
@@ -125,7 +146,7 @@
 
   RecordingModule.prototype.stop = function () {
     if (!this._active) return;
-    this._active = false;
+    this._active = false; this._paused = false;
     try { this._rec.stop(); } catch (e) { /* onstop 처리 */ }
   };
 
