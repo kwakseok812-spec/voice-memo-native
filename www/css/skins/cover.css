@@ -125,3 +125,6 @@ html[data-skinhome="on"] #homeView > *:not(#skinHome):not(#banner) { display:non
 .cv-home.in .cv-cover { animation:cvIn .4s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes cvIn { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
 @media (min-width:700px) { .cv-num { font-size:150px; } .cv-mo { top:166px; } .cv-left { top:196px; width:34%; } .cv-greet { font-size:26px; } .cv-tocs { column-count:3; } }
+
+/* 한글은 낱말 중간에서 끊지 않는다(E와 같은 방식) */
+.cv-home, .cv-home button { word-break:keep-all; overflow-wrap:break-word; }

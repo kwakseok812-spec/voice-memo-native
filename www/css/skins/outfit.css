@@ -285,10 +285,10 @@ html[data-skinfab="basic"] .sk-home { --sk-tex:linear-gradient(135deg,rgba(255,2
 
 /* ---- 옷감(원단)마다 판 가장자리와 모서리 ---- */
 html[data-skinfab="wool"] .sk-home { --sk-r:4px; --sk-rb:6px; }
-html[data-skinfab="wool"] .sk-home .sk-panel::before { height:9px; background:var(--sk-surf); -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%; mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%; }
+/* O-1096 수정 1: 판 윗단의 톱니·물결 띠는 케이 옷 위에 무늬처럼 얹혀 보여서 뺐다(곧은 단 + 바느질 점선만 남김) */
 html[data-skinfab="wool"] .sk-home .sk-panel::after { content:""; position:absolute; left:12px; right:12px; top:7px; border-top:1.5px dashed var(--sk-line); }
 html[data-skinfab="floral"] .sk-home { --sk-r:14px; --sk-rb:18px; }
-html[data-skinfab="floral"] .sk-home .sk-panel::before { height:11px; top:-11px; background:radial-gradient(circle at 50% 100%,var(--sk-surf) 69%,transparent 71%) 0 0/26px 11px repeat-x; }
+/* O-1096 수정 1: 판 윗단의 톱니·물결 띠는 케이 옷 위에 무늬처럼 얹혀 보여서 뺐다(곧은 단 + 바느질 점선만 남김) */
 html[data-skinfab="satin"] .sk-home { --sk-r:16px; --sk-rb:20px; }
 html[data-skinfab="satin"] .sk-home .sk-panel { border-radius:30px 30px 0 0; margin-top:6px; box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 -10px 28px rgba(20,40,100,.10); }
 html[data-skinfab="satin"] .sk-home .sk-panel::before { display:none; }

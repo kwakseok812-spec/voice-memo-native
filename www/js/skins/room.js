@@ -60,11 +60,11 @@
           '<button type="button" class="rm-bub" data-act="bub" hidden></button>' +
           '<button type="button" class="rm-wx" data-act="wx" hidden aria-label="오늘 날씨 자세히 보기"><span class="rm-t"></span><span class="rm-c"></span><span class="rm-s"></span></button>' +
         '</div>' +
-        '<div class="rm-alerts"><div class="rm-say"></div><div class="rm-prog"></div></div>' +
       '</div>' +
       '<div class="rm-ctop" aria-hidden="true"></div>' +
       '<div class="rm-cbody">' +
         '<div class="rm-acts"><button type="button" class="rm-talk" data-act="chat">' + K.svg('chat', 'rm-ic') + '<span><span class="t1">케이에게 말하기</span><span class="t2">궁금한 것 · 시킬 일</span></span></button><div class="rm-recw"></div></div>' +
+        '<div class="rm-alerts"><div class="rm-say"></div><div class="rm-prog"></div></div>' +
         '<section class="rm-board" aria-label="오늘 일정">' +
           '<div class="rm-bh"><b>오늘 일정 <small></small></b><button type="button" class="rm-rf" data-act="rf" aria-label="오늘 일정 새로 고침">' + K.svg('refresh', 'rm-ic') + '</button></div>' +
           '<div class="rm-list"></div>' +
@@ -114,7 +114,7 @@
     if (m.outfit) { set('oname', q('.rm-on'), m.outfit.name); set('why', q('.rm-fw'), m.why); q('.rm-fw').hidden = !m.why; }
     // 케이 그림(자세) — 그림 크기가 자세마다 달라서 투명 영역을 재서 자리를 잡는다
     var img = q('.rm-fig'), key = m.fig.u + '|' + (m.fig.ph ? 'p' : 'f');
-    if (m.fig.u && L.fig !== key) { L.fig = key; M.figUrl = m.fig.u; M.figPh = m.fig.ph; img.classList.toggle('ph', m.fig.ph); img.style.opacity = '0'; img.src = m.fig.u; K.alphaOf(m.fig.u).then(function (a) { if (!M || M.figUrl !== m.fig.u) return; M.alpha = a; placeFig(); img.style.opacity = ''; }); }
+    if (m.fig.u && L.fig !== key) { L.fig = key; M.figUrl = m.fig.u; M.figPh = m.fig.ph; img.classList.toggle('ph', m.fig.ph); img.style.opacity = '0'; img.src = m.fig.u; K.alphaOf(m.fig.u).then(function (a) { if (!M || M.figUrl !== m.fig.u) return; M.alpha = a; fitHome(); img.style.opacity = ''; }); }
     var bub = q('.rm-bub'); M.bubKind = m.bubKind; bub.hidden = !m.bub; set('bub', bub, m.bub, true);
     var wx = m.wx, wb = q('.rm-wx'); wb.hidden = !wx;
     if (wx) { set('wxt', q('.rm-t'), wx.t + '°'); set('wxc', q('.rm-c'), wx.c); set('wxs', q('.rm-s'), (wx.f ? '<span class="rm-sf">' + esc(wx.f) + '</span>' : '') + (wx.f && wx.tip ? ' · ' : '') + (wx.tip ? '<span class="rm-stp">' + esc(wx.tip) + '</span>' : ''), true); }
@@ -148,19 +148,35 @@
     H.q('.rm-acount').textContent = '기능 ' + d.n + '개';
   }
 
-  /* 케이 그림 자리: 보이는(불투명) 키를 방 높이의 80%로, 머리 가운데를 방 가로의 68%(펼친 폭 72%)에. 아래는 카운터 뒤로 들어간다(잘린 그림이든 아래가 흐린 그림이든).
-     알파를 못 잰 그림(null)은 그림 전체를 같은 비율로 놓는다. */
+  /* 케이 그림 자리. 그림은 늘이지 않고 같은 비율로만 키운다.
+     · 서 있는 자세(guide·note·report·clip·sorry): 그림 크기가 자세마다 달라서 「머리 가로 폭」(알파로 잰 것)을 방 높이의 24.9%로 맞춘다 — 자세가 바뀌어도 머리 크기가 같다(±10% 안). 아래는 카운터 뒤로 들어간다.
+     · 책상·가까이(desk·idle)와 얼굴 사진: 그림 자체가 달라서 예전처럼 보이는 키를 방 높이의 비율로.
+     · 알파를 못 쟀으면 그림의 원래 가로세로 비율(naturalWidth/Height)을 그대로 쓴다 — 3:4로 박지 않는다. */
+  var STAND = { guide: 1, note: 1, report: 1, clip: 1, sorry: 1 }, HEAD_K = .249, SHOULDER = 1.0;
   function placeFig() {
     var H = M && M.home; if (!H) return;
     var room = H.q('.rm-room'), img = H.q('.rm-fig'), a = M.alpha, W = room.clientWidth, R = room.clientHeight; if (!W || !R) return;
     var wide = W >= 700, ph = !!M.figPh;
-    if (!a) a = { w: 3, h: 4, y0: 0, y1: 1, cx: .5, cut: true };
-    var ar = a.w / a.h, oh = (a.y1 - a.y0), tgt = R * (ph ? .62 : (a.cut ? .82 : .78)), hpx = tgt / oh, wpx = hpx * ar, maxW = W * (wide ? .52 : .66);
-    if (wpx > maxW) { wpx = maxW; hpx = wpx / ar; }
-    var bottom = R + 2 + (a.cut ? 0 : 0), top = bottom - a.y1 * hpx, headX = W * (wide ? .72 : .68), left = headX - a.cx * wpx;
-    left = Math.min(left, W * 1.04 - wpx); left = Math.max(left, W * .3 - wpx * .1);
+    if (!a) { var nw = img.naturalWidth || 0, nh = img.naturalHeight || 0; a = { w: nw > 0 ? nw : 3, h: nh > 0 ? nh : 4, y0: 0, y1: 1, cx: .5, cut: true }; }   // 알파를 못 쟀어도 그림 원래 가로세로 비율 그대로(늘어나지 않게)
+    var ar = a.w / a.h, oh = (a.y1 - a.y0), norm = !ph && !!a.hw && !!STAND[M.pose], hpx, wpx;
+    if (norm) {
+      wpx = R * HEAD_K / a.hw; hpx = wpx / ar;
+      var headTop = R + 2 - oh * hpx, minTop = R * .07;                              // 머리 위 여백이 모자라면 같은 비율로 줄인다(자세가 바뀌어도 머리는 방 안)
+      if (headTop < minTop) { hpx = (R + 2 - minTop) / oh; wpx = hpx * ar; }
+      var pw = (a.x1 - a.x0) * wpx; if (pw > W * 1.0) { wpx = wpx * W / pw; hpx = wpx / ar; }
+    } else {
+      var tgt = R * (ph ? .62 : (a.cut ? .82 : .78)), maxW = W * (wide ? .52 : .66); hpx = tgt / oh; wpx = hpx * ar;
+      if (wpx > maxW) { wpx = maxW; hpx = wpx / ar; }
+    }
+    var bottom = R + 2, top = bottom - a.y1 * hpx, headX = W * (wide ? .72 : .68), left = headX - a.cx * wpx;
+    if (norm) { left = Math.min(left, W * 1.04 - a.x1 * wpx); left = Math.max(left, -a.x0 * wpx); }
+    else { left = Math.min(left, W * 1.04 - wpx); left = Math.max(left, W * .3 - wpx * .1); }
     img.style.width = Math.round(wpx) + 'px'; img.style.height = Math.round(hpx) + 'px'; img.style.left = Math.round(left) + 'px'; img.style.top = Math.round(top) + 'px';
-    M.placed = { left: left, top: top, w: wpx, h: hpx, y0px: top + a.y0 * hpx, R: R, W: W };
+    // 왼쪽 카드 줄은 케이 몸통(머리 가운데 ± 머리 폭)을 넘지 않게 — 팔·손이 카드 뒤로 들어가는 것은 괜찮다
+    var lw = Math.round(W * .46);
+    if (!ph && a.hw) { var tl = left + a.cx * wpx - SHOULDER * a.hw * wpx; lw = Math.round(Math.max(120, Math.min(W * .46, tl - 20 - 6))); }
+    var lf = H.q('.rm-left'); if (lf && lf.style.width !== lw + 'px') lf.style.width = lw + 'px';
+    M.placed = { left: left, top: top, w: wpx, h: hpx, y0px: top + a.y0 * hpx, R: R, W: W, lw: lw, headpx: a.hw ? a.hw * wpx : 0 };
   }
 
   // 화면 높이에 맞춰 방 높이를 정하고, 왼쪽 글이 넘치면 한 가지씩 줄인다(옷 이유 → 우산·체감 → 말풍선 → 날씨).
@@ -168,14 +184,12 @@
   function fitHome() {
     var H = M && M.home; if (!H) return; var el = H.el, W = el.clientWidth || w.innerWidth || 390, vh = w.innerHeight || 800, wide = W >= 700;
     var Rh = wide ? Math.min(560, Math.max(440, Math.round(vh * .5))) : Math.min(470, Math.max(390, Math.round(vh * .5)));
-    var alE = H.q('.rm-alerts'), ah = alE ? Math.round(alE.offsetHeight) : 0; Rh += ah; var topY = el.getBoundingClientRect().top, maxR = Math.max(300, Math.round(vh - topY - 130)); if (Rh > maxR) Rh = maxR;   // 녹음 단추(카운터 위)가 화면 안에 남게 — 알림 줄이 길어도 방이 그만큼만 커진다
-    if (el.style.getPropertyValue('--rm-ah') !== ah + 'px') el.style.setProperty('--rm-ah', ah + 'px');         // 알림 줄이 켜지면 방이 그만큼 커져 케이가 작아지지 않는다
-    if (el.style.getPropertyValue('--rm-r') !== Rh + 'px') el.style.setProperty('--rm-r', Rh + 'px');
+    if (el.style.getPropertyValue('--rm-r') !== Rh + 'px') el.style.setProperty('--rm-r', Rh + 'px');   // 방 높이는 알림이 있어도 그대로 — 알림은 방 밖(말하기 줄 아래)에 쌓인다
+    placeFig();
     var lf = H.q('.rm-left'), t = 0, on = {}, apply = function () { TIGHT.forEach(function (c) { el.classList.toggle(c, !!on[c]); }); };
     apply();
     for (var i = 0; i < TIGHT.length && lf.scrollHeight > lf.clientHeight + 2; i++) { on[TIGHT[i]] = 1; apply(); t++; }
     if (el.getAttribute('data-tight') !== String(t)) el.setAttribute('data-tight', String(t));
-    placeFig();
   }
 
   function ok() {

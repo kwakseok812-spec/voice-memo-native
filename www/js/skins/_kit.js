@@ -267,7 +267,14 @@
           if (y0 < 0) return ok(null);
           var hb = y0 + Math.max(2, Math.round((y1 - y0) * .18)), sx = 0, sn = 0;
           for (var y2 = y0; y2 <= hb; y2++) for (var x2 = 0; x2 < cw; x2++) if (px[(y2 * cw + x2) * 4 + 3] > 40) { sx += x2; sn++; }
-          ok({ w: W, h: H, y0: y0 / ch, y1: (y1 + 1) / ch, cx: sn ? (sx / sn) / cw : .5, cut: row[ch - 1] > cw * .2 });
+          // 머리 가로 폭(그림 가로 대비)과 사람 가로 범위 — 서 있는 자세끼리 머리 크기를 맞추고, 왼쪽 카드가 몸통을 안 가리게 하는 데 쓴다
+          var ex0 = [], ex1 = [], xa = cw, xb = -1;
+          for (var y3 = 0; y3 < ch; y3++) { var l3 = -1, r3 = -1; for (var x3 = 0; x3 < cw; x3++) if (px[(y3 * cw + x3) * 4 + 3] > 40) { if (l3 < 0) l3 = x3; r3 = x3; } ex0.push(l3); ex1.push(r3); if (l3 >= 0) { if (l3 < xa) xa = l3; if (r3 > xb) xb = r3; } }
+          var ew = function (yy) { return ex0[yy] < 0 ? 0 : ex1[yy] - ex0[yy] + 1; }, sm = function (yy) { return (ew(Math.max(0, yy - 1)) + ew(yy) + ew(Math.min(ch - 1, yy + 1))) / 3; };
+          var mx = 0, hwp = 0, lim = y0 + Math.round((y1 - y0) * .42);
+          for (var y4 = y0; y4 <= lim; y4++) { var v = sm(y4); if (v > mx) mx = v; else if (y4 > y0 + 3 && mx > 0 && v < mx * .82) break; }
+          hwp = mx;
+          ok({ w: W, h: H, y0: y0 / ch, y1: (y1 + 1) / ch, cx: sn ? (sx / sn) / cw : .5, cut: row[ch - 1] > cw * .2, hw: hwp / cw, x0: xa / cw, x1: (xb + 1) / cw });
         } catch (e) { ok(null); }
       };
       im.onerror = function () { ok(null); };
