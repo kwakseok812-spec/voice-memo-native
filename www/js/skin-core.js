@@ -11,12 +11,18 @@
   'use strict';
   var SKIN_UI = 'on';
   var SKIN_E = 'on';
+  var SKIN_A = 'on';       // 케이의 방(배포 2)
+  var SKIN_C = 'on';       // 화보(배포 2)
   var SKIN_PRIMARY = ['btnMeetings', 'btnHealth', 'btnVoiceChat', 'btnRecord', 'btnDocs', 'btnPcStatus'];   // 겉모습 홈의 「자주 쓰는 것」으로 올릴 홈 단추 id(나머지는 자동으로 「모두」에 모인다)
   var LS = 'smart_skin', LS_TRY = 'smart_skin_try', LS_FELL = 'smart_skin_fell', LS_BAD = 'smart_skin_bad', LS_SEEN = 'smart_skin_seen';
   var doc = document, root = doc.documentElement;
   var DEFS = [
-    { id: 'outfit', name: '오늘의 옷', on: function () { return SKIN_E !== 'off'; } }
+    { id: 'outfit', name: '오늘의 옷', on: function () { return SKIN_E !== 'off'; } },
+    // light = 「밝은 쪽 고정」: 어두운 화면 설정이어도 밝게 보이고(저장된 smart_theme 는 건드리지 않음) 상태바 색(theme-color)도 bar 로 바꿨다가 돌아올 때 되돌린다. deps = 같이 읽는 공용 파일(js/skins/<이름>.js)
+    { id: 'room', name: '케이의 방', light: true, bar: '#e6d9c8', deps: ['_kit'], on: function () { return SKIN_A !== 'off'; } },
+    { id: 'cover', name: '화보', light: true, bar: '#f0e8e9', deps: ['_kit'], on: function () { return SKIN_C !== 'off'; } }
   ];
+  var lockObs = null, lockId = '';
   var cur = null, loading = null, regs = {}, undoT = 0, barEl = null, mqPc = null;
 
   function $(id) { return doc.getElementById(id); }
@@ -56,14 +62,20 @@
       l.addEventListener('load', function () { clearTimeout(t); ok(true); }); l.addEventListener('error', function () { clearTimeout(t); ok(false); });
     });
   }
-  function loadJs(d) {
+  function loadScript(name) {
     return new Promise(function (ok) {
-      if (regs[d.id]) return ok(true);
-      var s = doc.createElement('script'); s.src = 'js/skins/' + d.id + '.js'; s.setAttribute('data-skin-js', d.id);
-      var t = setTimeout(function () { ok(!!regs[d.id]); }, 5000);
-      s.onload = function () { clearTimeout(t); ok(!!regs[d.id]); }; s.onerror = function () { clearTimeout(t); ok(false); };
-      doc.head.appendChild(s);
+      var cur0 = doc.querySelector('script[data-skin-js="' + name + '"]'); if (cur0 && cur0.getAttribute('data-ok') === '1') return ok(true);
+      var s = cur0 || doc.createElement('script'); if (!cur0) { s.src = 'js/skins/' + name + '.js'; s.setAttribute('data-skin-js', name); }
+      var t = setTimeout(function () { ok(false); }, 5000);
+      s.addEventListener('load', function () { clearTimeout(t); s.setAttribute('data-ok', '1'); ok(true); }); s.addEventListener('error', function () { clearTimeout(t); ok(false); });
+      if (!cur0) doc.head.appendChild(s);
     });
+  }
+  function loadJs(d) {
+    if (regs[d.id]) return Promise.resolve(true);
+    var chain = Promise.resolve(true);
+    (d.deps || []).forEach(function (n) { chain = chain.then(function (ok) { return ok ? loadScript(n) : false; }); });
+    return chain.then(function (ok) { return ok ? loadScript(d.id).then(function (o) { return o && !!regs[d.id]; }) : false; });
   }
 
   /* ---------- 겉모습이 쓰는 도구(ctx) — 만든 것을 전부 기록해 두었다가 끌 때 한꺼번에 되돌린다 ---------- */
@@ -100,8 +112,23 @@
     try { m.api.unmount && m.api.unmount(m.ctx); } catch (e) {}
     var u = m.ctx.undo; while (u.length) { try { u.pop()(); } catch (e) {} }
     var mv = m.ctx.moved; while (mv.length) { var x = mv.pop(); try { x.parent.insertBefore(x.node, (x.next && x.next.parentNode === x.parent) ? x.next : null); } catch (e) {} }
+    lockOff();
     root.removeAttribute('data-skin'); root.removeAttribute('data-skinhome');
     var l = doc.querySelectorAll('link[data-skin-css],script[data-skin-js]'); for (var i = 0; i < l.length; i++) l[i].parentNode && l[i].parentNode.removeChild(l[i]);
+  }
+
+  /* ---------- 밝은 쪽 고정(케이의 방·화보) — smart_theme 저장값은 건드리지 않는다 ---------- */
+  function savedStyle() { var v = lsGet('smart_theme'); if (v === 'light' || v === 'dark') return v; try { return (w.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark'; } catch (e) { return 'dark'; } }
+  function setBar(hex) { var mt = doc.querySelector('meta[name="theme-color"]'); if (mt && hex) mt.setAttribute('content', hex); }
+  function lockOn(d) {
+    lockOff(); lockId = d.id;
+    root.setAttribute('data-style', 'light'); setBar(d.bar);
+    try { lockObs = new MutationObserver(function () { if (lockId && root.getAttribute('data-style') !== 'light') root.setAttribute('data-style', 'light'); }); lockObs.observe(root, { attributes: true, attributeFilter: ['data-style'] }); } catch (e) {}
+  }
+  function lockOff() {
+    if (!lockId) return; lockId = '';
+    if (lockObs) { try { lockObs.disconnect(); } catch (e) {} lockObs = null; }
+    var m = savedStyle(); root.setAttribute('data-style', m); setBar(m === 'light' ? '#F7F9FF' : '#070B1D');
   }
 
   /* ---------- 고르기 ---------- */
@@ -130,6 +157,7 @@
     var d = def(id); teardown();
     lsSet(LS, id); if (!o.boot) lsSet(LS_TRY, JSON.stringify({ id: id, n: 1, b: build() }));   // 시작할 때(boot)는 머리 스크립트가 센 횟수를 그대로 둔다
     root.setAttribute('data-skin', id);
+    if (d.light) lockOn(d);
     var seq = loading = {};
     return Promise.all([loadCss(d), loadJs(d)]).then(function (r) {
       if (loading !== seq) return false;
@@ -148,17 +176,17 @@
   }
 
   /* ---------- 꾸미기 「겉모습」 탭 ---------- */
-  function previewUrl(id) { return 'assets/skin/preview_' + id + '_' + themeMode() + '.jpg'; }
+  function previewUrl(id) { var d = def(id); return 'assets/skin/preview_' + id + '_' + ((d && d.light) ? 'light' : themeMode()) + '.jpg'; }
   function paneDraw() {
     var pane = $('kwSkinPane'); if (!pane || SKIN_UI === 'off') return;
     var now = cur ? cur.id : '';
-    var cards = [{ id: 'now', name: '지금 디자인', bad: false }].concat(DEFS.filter(function (d) { return d.on(); }).map(function (d) { return { id: d.id, name: d.name, bad: isBad(d.id) }; }));
+    var cards = [{ id: 'now', name: '지금 디자인', bad: false }].concat(DEFS.filter(function (d) { return d.on(); }).map(function (d) { return { id: d.id, name: d.name, bad: isBad(d.id), light: !!d.light }; }));
     pane.innerHTML = '<div class="kw-sec"><b>겉모습</b><small>누르면 바로 바뀝니다</small></div><div class="sk-cards" role="radiogroup" aria-label="겉모습">' +
       cards.map(function (c) {
         var on = (c.id === 'now' && !now) || c.id === now;
         return '<button type="button" class="sk-card' + (on ? ' on' : '') + (c.bad ? ' bad' : '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-skin-pick="' + c.id + '"' + (c.bad ? ' disabled' : '') + '>' +
           '<span class="sk-pv"><img alt="" loading="lazy" draggable="false" src="' + esc(previewUrl(c.id)) + '"></span>' +
-          '<span class="sk-nm"><b>' + esc(c.name) + '</b><small>' + (c.bad ? '준비 중' : (on ? '지금 쓰는 중' : '')) + '</small></span></button>';
+          '<span class="sk-nm"><b>' + esc(c.name) + '</b><small>' + (c.bad ? '준비 중' : [on ? '지금 쓰는 중' : '', c.light ? '밝은 화면만' : ''].filter(Boolean).join(' · ')) + '</small></span></button>'; + '</small></span></button>';
       }).join('') + '</div>' +
       '<button type="button" class="btn ghost sk-gohome" data-skin-home>홈에서 보기</button>';
   }
@@ -200,13 +228,17 @@
       var b = doc.createElement('button'); b.type = 'button'; b.setAttribute('data-td', kind); if (i != null) b.setAttribute('data-i', String(i)); b.style.display = 'none';
       card.appendChild(b); try { b.click(); } catch (e) {} if (b.parentNode) b.parentNode.removeChild(b);
     },
-    primary: SKIN_PRIMARY, themeMode: themeMode, calm: calm
+    primary: SKIN_PRIMARY, themeMode: themeMode, calm: calm, lsGet: lsGet
   };
 
   w.Skin = {
     register: function (id, api) { regs[id] = api; },
     set: set, current: function () { return cur ? cur.id : ''; }, paneOpen: paneOpen, util: U,
-    switches: function () { return { SKIN_UI: SKIN_UI, SKIN_E: SKIN_E }; },
+    switches: function () { return { SKIN_UI: SKIN_UI, SKIN_E: SKIN_E, SKIN_A: SKIN_A, SKIN_C: SKIN_C }; },
+    // 밝은 쪽 고정 중인지 · 낮밤 단추를 눌렀을 때(app.js applyTheme 앞 훅)
+    locked: function () { return !!lockId; },
+    lockedTap: function () { bar('이 겉모습은 낮 분위기라 밝은 화면만 있어요', '', null, 3000); },
+    setBar: setBar,
     // 겉모습 홈의 「모두」가 열려 있으면 뒤로 가기가 그것만 닫는다(app.js goBack)
     back: function () { try { return !!(cur && cur.api.back && cur.api.back()); } catch (e) { return false; } },
     // 순간 연출(손 하트)이 들어갈 자리 — 겉모습 홈에서 케이가 보이면 그 상자(k-moment.js)
