@@ -24,7 +24,8 @@
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
-  function build() { return String(w.__skinB || 'x'); }
+  // 앱 번호는 화면 위쪽 「v10.54」 표시(앱의 APP_VERSION 그대로)에서 읽는다 — 배포 때 번호를 올리면 이것도 따라간다. 못 읽으면 머리 스크립트가 기억해 둔 값
+  function build() { var t = doc.getElementById('appVerTop'), v = t ? String(t.textContent || '').trim().replace(/^v/i, '') : ''; return v || String(w.__skinB || 'x'); }
   function def(id) { for (var i = 0; i < DEFS.length; i++) if (DEFS[i].id === id) return DEFS[i]; return null; }
   function usable(id) { var d = def(id); return !!d && SKIN_UI !== 'off' && d.on() && !isBad(id); }
   function badList() { var o = null; try { o = JSON.parse(lsGet(LS_BAD) || 'null'); } catch (e) {} return (o && o.b === build() && o.ids) ? o.ids : []; }
@@ -123,7 +124,7 @@
   function set(id, o) {
     o = o || {};
     var prev = cur ? cur.id : '';
-    if (!id || id === 'now') { teardown(); lsDel(LS); lsDel(LS_TRY); paneDraw(); if (!o.quiet && prev) undoBar(prev, '지금 디자인'); return Promise.resolve(true); }
+    if (!id || id === 'now') { teardown(); lsDel(LS); lsDel(LS_TRY); paneDraw(); if (!o.quiet && prev) undoBar('now', '지금 디자인', prev); return Promise.resolve(true); }
     if (!usable(id)) return Promise.resolve(false);
     if (cur && cur.id === id) return Promise.resolve(true);
     var d = def(id); teardown();
@@ -137,7 +138,7 @@
       cur = m;
       try { api.mount(ctx); } catch (e) { fell(id, 'mount'); return false; }
       if (cur !== m) return false;
-      confirm(m); paneDraw();
+      confirm(m); paneDraw(); seen();
       if (!o.quiet) undoBar(id, d.name, prev);
       return true;
     });
@@ -172,6 +173,7 @@
   /* ---------- 처음 보였다는 작은 점(설명 글 없음) ---------- */
   function dots() {
     if (SKIN_UI === 'off' || lsGet(LS_SEEN) === '1') return;
+    if (lsGet(LS)) { lsSet(LS_SEEN, '1'); return; }                  // 이미 겉모습을 쓰는 사람에게는 처음 점이 필요 없다
     [$('kSetBtn'), $('kwTabSkin')].forEach(function (b) { if (b && !b.querySelector('.sk-dot')) { var i = doc.createElement('i'); i.className = 'sk-dot'; i.setAttribute('aria-hidden', 'true'); b.appendChild(i); } });
   }
   function seen() { lsSet(LS_SEEN, '1'); var d = doc.querySelectorAll('.sk-dot'); for (var i = 0; i < d.length; i++) d[i].parentNode && d[i].parentNode.removeChild(d[i]); }
@@ -218,6 +220,10 @@
       var f = String((e && e.filename) || ''); if (!cur) return;
       if (f.indexOf('/skins/') >= 0 || f.indexOf('skin-core') >= 0) fell(cur.id, 'error');
     });
+    // 먹통 감시표·머리 스크립트가 같은 판 번호를 쓰게 맞춰 둔다(앱 번호가 바뀐 첫 시작에도 감시 횟수가 어긋나지 않게)
+    var bd = build(); if (lsGet('smart_skin_build') !== bd) lsSet('smart_skin_build', bd);
+    try { var tr = JSON.parse(lsGet(LS_TRY) || 'null'); if (tr && tr.b !== bd) { tr.b = bd; lsSet(LS_TRY, JSON.stringify(tr)); } } catch (e) {}
+    w.__skinB = bd;
     var tab = $('kwTabSkin'), pane = $('kwSkinPane');
     var on = SKIN_UI !== 'off' && DEFS.some(function (d) { return d.on(); });
     if (tab) { tab.hidden = !on; var seg = tab.parentNode; if (seg && seg.classList) seg.classList.toggle('sk-seg3', on); }

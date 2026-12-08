@@ -113,6 +113,8 @@
     ['light', 'dark'].forEach(function (mode) {
       var c = p[mode], k = mode === 'light' ? 'l' : 'd';
       ['bg', 'surf', 'surf2', 'ink', 'sub', 'acc', 'on', 'soft', 'line', 'glow'].forEach(function (n) { root.style.setProperty('--sk-' + k + '-' + n, c[n]); keys[('--sk-' + k + '-' + n)] = 1; });
+      // 위험·끊김 빨강(--rec)은 이 겉모습의 바탕·판·덩어리 색 위에서 글자로 읽히게(4.5 이상) 명도를 맞춘다
+      try { var bgs = [c.bg, c.surf, c.surf2, c.soft].map(h2r), rc = fit(352, .72, mode === 'light' ? .38 : .72, bgs, 4.6, mode === 'light' ? -1 : 1); root.style.setProperty('--sk-' + k + '-rec', r2h(rc)); keys['--sk-' + k + '-rec'] = 1; } catch (e) {}
       root.style.setProperty('--sk-' + k + '-acc-rgb', rgbOf(c.acc)); root.style.setProperty('--sk-' + k + '-surf-rgb', rgbOf(c.surf)); keys['--sk-' + k + '-acc-rgb'] = 1; keys['--sk-' + k + '-surf-rgb'] = 1;
     });
     root.setAttribute('data-skinfab', FABS.indexOf(p.fab) >= 0 ? p.fab : 'basic');
@@ -188,14 +190,13 @@
       '<div class="sk-stage">' +
         '<div class="sk-left">' +
           '<div class="sk-greet"><div class="sk-date"></div><h1 class="sk-h1"></h1></div>' +
-          '<div class="sk-say"></div>' +
           '<button type="button" class="sk-oc" aria-label="오늘의 옷 — 눌러서 옷 바꾸기"><span class="sk-lab">오늘의 옷</span><span class="sk-sw" aria-hidden="true"></span><b class="sk-on"></b><span class="sk-why"></span></button>' +
           '<button type="button" class="sk-bub" hidden></button>' +
           '<button type="button" class="sk-wx" hidden aria-label="오늘 날씨 자세히 보기"><span class="sk-t"></span><span class="sk-c"></span><span class="sk-s"></span></button>' +
         '</div>' +
         '<button type="button" class="sk-kay" aria-label="케이 — 눌러서 대화하기"><img class="sk-fig" alt="" draggable="false"></button>' +
       '</div>' +
-      '<div class="sk-prog"></div>' +
+      '<div class="sk-alerts"><div class="sk-say"></div><div class="sk-prog"></div></div>' +
       '<section class="sk-panel" aria-label="오늘 일정">' +
         '<div class="sk-ph"><h2>오늘 일정 <small></small></h2><button type="button" class="sk-rf" aria-label="오늘 일정 새로 고침">' + svg('refresh') + '</button></div>' +
         '<div class="sk-list"></div>' +
@@ -248,7 +249,6 @@
     h.after(fitHome, 300); h.after(fitHome, 1200);
     h.every(function () { if (el.offsetParent) paintHome(); }, 20000);
     h.on(doc, 'visibilitychange', function () { if (!doc.hidden) paintHome(); });
-    try { if (w.KDoor && KDoor.facts) KDoor.refresh && 0; } catch (e) {}
     tagCard(); paintHome(); paintTools(); fitHome();
     if (!U().calm()) { el.classList.add('in'); h.after(function () { el.classList.remove('in'); }, 600); }
   }
@@ -287,7 +287,10 @@
   var POSE_GAP = 20000;
   function figUrl(name) {
     var u = '', ph = false;
-    try { u = KChar.poseUrl(name); if (!u && name !== 'guide') u = KChar.poseUrl('guide'); } catch (e) { u = ''; }
+    try { u = KChar.poseUrl(name); } catch (e) { u = ''; }
+    // PC 응답 없음(sorry 자세): 이 옷에 그 자세 그림이 없으면 걱정 표정 사진으로(시안 4-2). 그것도 없으면 아래 기본 순서
+    if (!u && name === 'sorry') { try { u = KChar.exprUrl('concern', null, false, true); if (u) ph = true; } catch (e) { u = ''; } }
+    if (!u && name !== 'guide') { try { u = KChar.poseUrl('guide'); } catch (e) { u = ''; } }
     if (!u) { try { u = KChar.exprUrl('smile', null, false, true); ph = true; } catch (e) { u = ''; } }
     return { u: u, ph: ph };
   }
@@ -379,19 +382,26 @@
     H.q('.sk-acount').textContent = '기능 ' + n + '개';
   }
 
-  // 화면 높이에 맞춰 겉모습 홈의 높이를 정하고, 좁아지면 줄이는 순서대로 가린다(옷 이유 → 날씨 체감·우산 → 말풍선)
+  // 화면 높이에 맞춰 겉모습 홈의 높이를 정하고, 모자라면 아래 순서대로 한 가지씩 줄인다.
+  //   날씨 체감·우산 → 바로가기 칩 → 천 조각 작게 → 옷 이유 → 일정 2건만 → 말풍선 → 날씨 → 일정 1건만 → 날짜 줄
+  //   녹음 단추 · 문제 알림 줄(#homeSay) · 못 올린 녹음/진행 중 메모(#homeProgress)는 어떤 단계에서도 줄이지 않는다(가리지 않는다)
+  var TIGHT = ['tt-quick', 'tt-ev2', 'tt-ev1', 'tt-sub', 'tt-sw', 'tt-why', 'tt-bub', 'tt-wx', 'tt-date'];   // 앞 셋은 아래 일정 판을 줄여 무대를 넓히고, 뒤 여섯은 왼쪽 글을 줄인다
   function fitHome() {
     var H = M && M.home; if (!H) return; var el = H.el;
     var top = el.getBoundingClientRect().top + (w.pageYOffset || 0), vh = w.innerHeight || doc.documentElement.clientHeight || 800;
     var h = Math.max(420, Math.round(vh - top));
     if (el.style.height !== h + 'px') el.style.height = h + 'px';
     var st = H.q('.sk-stage'), lf = H.q('.sk-left'), wide = (w.innerWidth || 390) >= 700, t = 0;
-    if (!wide) {                              // 왼쪽 글이 무대보다 길면 한 단계씩 줄인다(옷 이유 → 날씨 체감·우산 → 말풍선)
-      for (t = 0; t <= 3; t++) { el.setAttribute('data-tight', String(t)); if (lf.scrollHeight <= st.clientHeight - 4) break; }
-      if (t > 3) t = 3;
-    }
+    var on = {}; var apply = function () { TIGHT.forEach(function (c) { el.classList.toggle(c, !!on[c]); }); };
+    if (!wide) {
+      apply();
+      var i = 0;
+      while (i < 3 && st.clientHeight < MIN_STAGE) { on[TIGHT[i]] = 1; i++; apply(); t++; }        // 무대가 낮으면 일정 판부터 줄인다(칩 → 일정 2건 → 일정 1건)
+      for (var j = 3; j < TIGHT.length && lf.scrollHeight > st.clientHeight - 4; j++) { on[TIGHT[j]] = 1; apply(); t++; }   // 왼쪽 글이 넘치면 한 가지씩 줄인다
+    } else apply();
     if (el.getAttribute('data-tight') !== String(t)) el.setAttribute('data-tight', String(t));
   }
+  var MIN_STAGE = 300;                        // 케이가 이보다 작아지지 않게 — 무대가 이보다 낮으면 줄일 수 있는 것을 먼저 줄인다
 
   function ok() {         // skin-core 확인: 겉모습 홈이 있고 녹음 단추가 거기에 있으며(눈에 보이면 크기도) 문제가 없다
     if (!M) return false;

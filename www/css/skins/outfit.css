@@ -17,6 +17,7 @@ html[data-skin="outfit"][data-style="light"] {
   --blur:0px; --blur-s:0px; --blur-orb:0px;
   --sk-bg:var(--sk-l-bg,#f3e9e2); --sk-surf:var(--sk-l-surf,#fbf5f0); --sk-surf2:var(--sk-l-surf2,#efe1dc); --sk-ink:var(--sk-l-ink,#2a1019); --sk-sub:var(--sk-l-sub,#6a4452);
   --sk-acc:var(--sk-l-acc,#7a2a46); --sk-on:var(--sk-l-on,#fff6f8); --sk-soft:var(--sk-l-soft,#ead0d8); --sk-line:var(--sk-l-line,rgba(122,42,70,.22)); --sk-glow:var(--sk-l-glow,rgba(255,255,255,.65));
+  --rec:var(--sk-l-rec,#b4233c);
   --sk-acc-rgb:var(--sk-l-acc-rgb,122,42,70); --sk-surf-rgb:var(--sk-l-surf-rgb,251,245,240);
 }
 html[data-skin="outfit"][data-style="dark"] {
@@ -33,10 +34,85 @@ html[data-skin="outfit"][data-style="dark"] {
   --blur:0px; --blur-s:0px; --blur-orb:0px;
   --sk-bg:var(--sk-d-bg,#2b1118); --sk-surf:var(--sk-d-surf,#3a1c28); --sk-surf2:var(--sk-d-surf2,#482436); --sk-ink:var(--sk-d-ink,#f7eaee); --sk-sub:var(--sk-d-sub,#c9a7b3);
   --sk-acc:var(--sk-d-acc,#eba3bb); --sk-on:var(--sk-d-on,#2b0e19); --sk-soft:var(--sk-d-soft,#4a2434); --sk-line:var(--sk-d-line,rgba(235,163,187,.28)); --sk-glow:var(--sk-d-glow,rgba(255,190,160,.52));
+  --rec:var(--sk-d-rec,#ff9db0);
   --sk-acc-rgb:var(--sk-d-acc-rgb,235,163,187); --sk-surf-rgb:var(--sk-d-surf-rgb,58,28,40);
 }
+/* 어두운 화면: 앱은 이 채움 위에 흰 글자를 얹는다. 겉모습의 어두운 포인트색은 연한 색이라 글자를 「채움 위 글자색」(--sk-on, 포인트색과 4.5 이상으로 짝 지어 둔 짙은 색)으로 바꾼다. 글자용 포인트색(--p1)은 그대로 둔다 */
+html[data-skin="outfit"][data-style="dark"] .avatar,
+html[data-skin="outfit"][data-style="dark"] #chatSheetCopy,
+html[data-skin="outfit"][data-style="dark"] .chip.on,
+html[data-skin="outfit"][data-style="dark"] .bubble.me,
+html[data-skin="outfit"][data-style="dark"] .chatsend,
+html[data-skin="outfit"][data-style="dark"] .micbtn,
+html[data-skin="outfit"][data-style="dark"] .voiceplay.playing,
+html[data-skin="outfit"][data-style="dark"] .docopt.on,
+html[data-skin="outfit"][data-style="dark"] .attach-view,
+html[data-skin="outfit"][data-style="dark"] .idea-st.go,
+html[data-skin="outfit"][data-style="dark"] .ordbadge,
+html[data-skin="outfit"][data-style="dark"] .kprof-btn.primary,
+html[data-skin="outfit"][data-style="dark"] .kw-item .kw-on,
+html[data-skin="outfit"][data-style="dark"] .kw-voice .try.playing,
+html[data-skin="outfit"][data-style="dark"] .kw-voice.pv .kv-ic,
+html[data-skin="outfit"][data-style="dark"] .today .td-voice-ic,
+html[data-skin="outfit"][data-style="dark"] .shin-sheet .sheet-btn.primary,
+html[data-skin="outfit"][data-style="dark"] .rm-item .rm-day,
+html[data-skin="outfit"][data-style="dark"] .fs-sheet .fs-opt.on,
+html[data-skin="outfit"][data-style="dark"] .navitem .navmodes .attach-dl.on,
+html[data-skin="outfit"][data-style="dark"] .kh-dress,
+html[data-skin="outfit"][data-style="dark"] .kh-dressrow .ic,
+html[data-skin="outfit"][data-style="dark"] .sheet-btn.main,
+html[data-skin="outfit"][data-style="dark"] .rsic.past,
+html[data-skin="outfit"][data-style="dark"] .tool .nw,
+html[data-skin="outfit"][data-style="dark"] .sa-b.ok,
+html[data-skin="outfit"][data-style="dark"] .khbar-ic,
+html[data-skin="outfit"][data-style="dark"] .cl-seg button.on,
+html[data-skin="outfit"][data-style="dark"] .btn.primary,
+html[data-skin="outfit"][data-style="dark"] .ach-tab.on,
+html[data-skin="outfit"][data-style="dark"] .ach-chip.on,
+html[data-skin="outfit"][data-style="dark"] .ach-btn,
+html[data-skin="outfit"][data-style="dark"] .ach-auth b.me,
+html[data-skin="outfit"][data-style="dark"] .alb-chip.on,
+html[data-skin="outfit"][data-style="dark"] .alb-btn,
+html[data-skin="outfit"][data-style="dark"] .alb-shuf,
+html[data-skin="outfit"][data-style="dark"] .dv-openrow b,
+html[data-skin="outfit"][data-style="dark"] .gm-badge,
+html[data-skin="outfit"][data-style="dark"] .hv-pill,
+html[data-skin="outfit"][data-style="dark"] .hv-btn.pri,
+html[data-skin="outfit"][data-style="dark"] .hv-ck[aria-checked="true"] svg,
+html[data-skin="outfit"][data-style="dark"] .hv-c.on,
+html[data-skin="outfit"][data-style="dark"] .hub-btn,
+html[data-skin="outfit"][data-style="dark"] .kgx-pr,
+html[data-skin="outfit"][data-style="dark"] .kgx-str,
+html[data-skin="outfit"][data-style="dark"] .kvc.on,
+html[data-skin="outfit"][data-style="dark"] .mg-btn.pri,
+html[data-skin="outfit"][data-style="dark"] .mg-st.prog,
+html[data-skin="outfit"][data-style="dark"] .mg-tabs button.on,
+html[data-skin="outfit"][data-style="dark"] .mg-c.on,
+html[data-skin="outfit"][data-style="dark"] .mg-d.on,
+html[data-skin="outfit"][data-style="dark"] .mg-pfc.on,
+html[data-skin="outfit"][data-style="dark"] .mg-pfbd.rd,
+html[data-skin="outfit"][data-style="dark"] .mg-chip.pri,
+html[data-skin="outfit"][data-style="dark"] .mg-sp.on,
+html[data-skin="outfit"][data-style="dark"] .mo-n,
+html[data-skin="outfit"][data-style="dark"] .mo-btn.pri,
+html[data-skin="outfit"][data-style="dark"] #payView .pybtn,
+html[data-skin="outfit"][data-style="dark"] #payLayer .pybtn,
+html[data-skin="outfit"][data-style="dark"] #payView .pychip.on,
+html[data-skin="outfit"][data-style="dark"] #promoView .pbtn,
+html[data-skin="outfit"][data-style="dark"] #promoLayer .pbtn,
+html[data-skin="outfit"][data-style="dark"] #promoView .psnack button,
+html[data-skin="outfit"][data-style="dark"] #promoLayer .pseg button.on,
+html[data-skin="outfit"][data-style="dark"] #promoView .px-cp.on,
+html[data-skin="outfit"][data-style="dark"] #promoView .px-add,
+html[data-skin="outfit"][data-style="dark"] .so-opt.on,
+html[data-skin="outfit"][data-style="dark"] .so-act.primary,
+html[data-skin="outfit"][data-style="dark"] .so-sheet-btn.primary,
+html[data-skin="outfit"][data-style="dark"] .kstage-send { color:var(--sk-on); }
+html[data-skin="outfit"][data-style="dark"] .chatsend svg, html[data-skin="outfit"][data-style="dark"] .micbtn svg, html[data-skin="outfit"][data-style="dark"] .bubble.me svg { color:var(--sk-on); stroke:currentColor; }
 /* 글꼴: 시안은 명조 + 고딕. 명조가 폰에 없으면 고딕으로 저절로 내려간다(번들 글꼴 없음). 글자 크기 설정(data-fs)은 그대로 따라온다 */
 html[data-skin="outfit"] { --sk-serif:"Noto Serif KR","Noto Serif CJK KR","Nanum Myeongjo","Batang","Source Han Serif K",serif; }
+html[data-skin="outfit"] .replybar .rbtx b { color:var(--sk-acc); }
+html[data-skin="outfit"] .kstage-send { background:var(--sk-acc); color:var(--sk-on); }   /* 음성 대화 「지금 보내기」: 앱이 파랑 두 색을 직접 적어 둔 곳 */
 html[data-skin="outfit"] .btn:not(.ghost){ background:var(--sk-acc); color:var(--sk-on); box-shadow:none }
 html[data-skin="outfit"] body { background:var(--sk-bg); }
 html[data-skin="outfit"] .bg-layer { background:var(--sk-bg); }
@@ -61,7 +137,8 @@ html[data-skinhome="on"] #homeView > *:not(#skinHome):not(#banner) { display:non
 .sk-home .sk-date { font-size:calc(13.5px * var(--fsx,1)); color:var(--sk-sub); letter-spacing:.04em; margin-bottom:3px; font-weight:500; }
 .sk-home .sk-h1 { font-family:var(--sk-serif); font-weight:600; font-size:calc(26px * var(--fsx,1)); line-height:1.16; letter-spacing:-.02em; color:var(--sk-ink); word-break:keep-all; }
 .sk-home .sk-h1 em { font-style:normal; color:var(--sk-acc); }
-.sk-home .sk-say { display:none; }
+.sk-home .sk-alerts { position:relative; z-index:4; flex:0 0 auto; }
+.sk-home .sk-say { display:none; margin:0 22px 8px; }
 .sk-home.has-say .sk-say { display:block; }
 .sk-home .sk-say #homeSay { margin:0; font-size:calc(13px * var(--fsx,1)); line-height:1.4; color:var(--sk-sub); }
 .sk-home .sk-say #homeSay.ksay-down { color:var(--sk-ink); font-weight:600; background:var(--sk-soft); border-radius:var(--sk-rb,10px); padding:7px 10px; box-shadow:inset 3px 0 0 var(--sk-acc); }
@@ -108,9 +185,12 @@ html[data-skinfab="basic"] .sk-home { --sk-tex:linear-gradient(135deg,rgba(255,2
 .sk-home .sk-fig.ph { inset:auto 0 0 auto; width:74%; height:70%; max-width:300px; max-height:440px; object-fit:cover; object-position:50% 22%; border-radius:999px 999px 0 0; filter:none; box-shadow:0 0 0 1px var(--sk-line), 0 10px 26px rgba(0,0,0,.14); }
 
 /* ---- 진행 중 메모(진짜 노드를 옮겨 온 것 — 안 보이면 자리도 없다) ---- */
-.sk-home .sk-prog { position:relative; z-index:4; flex:0 0 auto; }
+.sk-home .sk-prog { position:relative; flex:0 0 auto; }
 .sk-home .sk-prog:empty { display:none; }
-.sk-home .sk-prog #homeProgress { margin:0 22px 8px; }
+.sk-home .sk-prog #homeProgress { margin:0 22px 8px; max-height:34vh; overflow:auto; }
+.sk-home .sk-prog #homeProgress .sec-title { margin-top:0; min-height:36px; }
+.sk-home .sk-prog #historyList .card.item { padding:6px 10px; min-height:46px; }
+.sk-home .sk-prog #historyList .card.item .tx small { display:none; }
 
 /* ---- 아래 판(오늘 일정) ---- */
 .sk-home .sk-panel { position:relative; z-index:5; flex:0 0 auto; background:var(--sk-surf); padding:15px 22px 8px; margin-top:10px; transition:background-color .6s; }
@@ -185,13 +265,18 @@ html[data-skinfab="basic"] .sk-home { --sk-tex:linear-gradient(135deg,rgba(255,2
 .sk-home .sk-tile:active { transform:scale(.96); }
 .sk-home .sk-tile:focus-visible { outline:2px solid var(--sk-acc); }
 
-/* ---- 높이가 모자랄 때 줄이는 순서: 옷 이유 → 날씨 체감·우산 → 말풍선 (실패한 메모·PC 문제 줄·녹음 단추는 절대 안 가린다) ---- */
-.sk-home[data-tight="1"] .sk-why { display:none; }
-.sk-home[data-tight="2"] .sk-why, .sk-home[data-tight="2"] .sk-wx .sk-s { display:none; }
-.sk-home[data-tight="3"] .sk-why, .sk-home[data-tight="3"] .sk-wx .sk-s, .sk-home[data-tight="3"] .sk-bub { display:none; }
-.sk-home[data-tight="3"] .sk-sw { width:40px; height:40px; margin:2px 0; }
-.sk-home[data-tight="3"] .sk-ev:nth-child(n+3) { display:none; }
-.sk-home[data-tight="2"] .sk-ev:nth-child(n+4) { display:none; }
+/* ---- 높이가 모자랄 때 줄이는 순서(outfit.js fitHome): 날씨 체감·우산 → 바로가기 칩 → 천 조각 작게 → 옷 이유 → 일정 2건 → 말풍선 → 날씨 → 일정 1건 → 날짜 줄.
+        PC 문제 줄·진행 중/못 올린 녹음·녹음 단추는 줄이지 않는다 ---- */
+.sk-home.tt-sub .sk-wx .sk-s { display:none; }
+.sk-home.tt-quick .sk-quick { display:none; }
+.sk-home.tt-sw .sk-sw { width:40px; height:40px; margin:2px 0; }
+.sk-home.tt-why .sk-why { display:none; }
+.sk-home.tt-ev2 .sk-ev:nth-child(n+3) { display:none; }
+.sk-home.tt-bub .sk-bub { display:none; }
+.sk-home.tt-wx .sk-wx { display:none; }
+.sk-home.tt-ev1 .sk-ev:nth-child(n+2) { display:none; }
+.sk-home.tt-date .sk-date { display:none; }
+.sk-home .sk-sw { transition:none; }
 
 /* ---- 옷감(원단)마다 판 가장자리와 모서리 ---- */
 html[data-skinfab="wool"] .sk-home { --sk-r:4px; --sk-rb:6px; }
@@ -210,7 +295,7 @@ html[data-skinfab="velvet"] .sk-home .sk-panel::before { display:none; }
 @media (min-width:700px) {
   .sk-home { margin:0 -22px; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto; }
   .sk-home .sk-stage { grid-column:1; grid-row:1 / 3; }
-  .sk-home .sk-prog { grid-column:2; grid-row:1; align-self:start; }
+  .sk-home .sk-alerts { grid-column:2; grid-row:1; align-self:start; }
   .sk-home .sk-panel { grid-column:2; grid-row:1 / 3; align-self:end; margin-top:0; border-radius:20px 0 0 0; }
   .sk-home .sk-panel::before { display:none; }
   .sk-home .sk-dock { grid-column:1 / -1; grid-row:3; }
@@ -239,3 +324,12 @@ html[data-skin="outfit"] #recPrep, html[data-skin="outfit"] #recView { color:var
 html[data-skin="outfit"] .hseg-btn.on { background:var(--sk-acc); color:var(--sk-on); box-shadow:none; }
 html[data-skin="outfit"] .sk-bar { background:var(--sk-ink); color:var(--sk-bg); }
 html[data-skin="outfit"] .sk-bar-btn { background:rgba(128,128,128,.28); color:var(--sk-bg); }
+
+/* 옷 견본: 어두운 화면에서도 옷 자신의 색(밝은 쪽 대표색)을 쓰고, 테두리로 바탕과 구분한다(분홍 강조색 대신) */
+.sk-home .sk-sw { box-shadow:inset 0 0 0 2px rgba(255,255,255,.55); }
+html[data-skin="outfit"][data-style="dark"] .sk-home .sk-sw { background-color:var(--sk-l-acc); box-shadow:inset 0 0 0 2px rgba(255,255,255,.7); }
+
+/* 낮은 화면(폭 360 폰 등)에서 진행 중 메모가 3건이어도 케이가 200 이상 남도록 메모 칸을 더 낮게 */
+@media (max-height:780px) { .sk-home .sk-prog #homeProgress { max-height:24vh; } }
+html[data-skin="outfit"][data-style="dark"] #chatView.convo-full:not(.convo-log) .replybar .rbtx b { color:var(--sk-acc); }   /* 음성 대화 무대의 답장 줄: 앱이 연파랑을 직접 적어 둔 곳 */
+@media (min-width:700px) { .sk-home .sk-fig.ph { max-width:240px; max-height:360px; } }   /* 그림 자세가 없는 옷의 얼굴 사진: 넓은 화면에서도 이만큼만 */

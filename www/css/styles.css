@@ -2672,7 +2672,8 @@ html.rec-v2.rec-chip .rec-indicator.paused{background-color:#F59E0B !important}
 .kw-seg.sk-seg3 .hseg-btn{font-size:15px;padding:0 4px}
 .hseg-btn{position:relative}
 .sk-dot{position:absolute;top:7px;right:calc(50% - 26px);width:8px;height:8px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 2px var(--bg0)}
-#kSetBtn .sk-dot{top:5px;right:5px}
+#kSetBtn{position:relative}
+#kSetBtn .sk-dot{top:2px;right:2px}
 .sk-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 14px}
 .sk-card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:16px;background:var(--glass);border:2px solid var(--glass-b);cursor:pointer;min-height:44px;color:var(--text)}
 .sk-card.on{border-color:var(--p1);box-shadow:var(--glow-s)}

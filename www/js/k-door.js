@@ -83,7 +83,7 @@
     return '곧 ' + ev.start + ' ' + t + (ga ? ga + ' 있어요' : ' 일정이 있어요');   // 설계안 문구: 「곧 09:30 학과 회의가 있어요」
   }
 
-  // O-1096 겉모습(오늘의 옷 등)이 같은 판단을 쓰도록 계산만 내준다(읽기 전용 · 아무것도 바꾸지 않는다). refresh() 는 그대로다.
+  // O-1096 겉모습(오늘의 옷 등)이 같은 판단을 쓰도록 계산만 내준다(읽기 전용 · 아무것도 바꾸지 않는다). refresh() 도 같은 facts() 를 쓴다(판단은 한 곳).
   //   {st:{unseen,say,busy,chatOpen}, ev:90분 안 일정|null, pose:지금 맞는 자세, bubble:note 자세일 때 말풍선 글, greet:두 줄로 나눈 인사(HTML), outfit:{id,name}|null, why:옷 이유, phase:'dawn|day|dusk|night'}
   function facts() {
     var st = { unseen: 0, say: '', busy: false, chatOpen: false };
@@ -97,32 +97,30 @@
   function refresh() {
     if (!el || busy) return; busy = true;
     try {
-      var st = { unseen: 0, say: '' };
-      try { if (w.SmartDoorState) st = w.SmartDoorState(); } catch (e) {}
+      var F = facts(), st = F.st;                                   // 판단은 facts() 한 곳에서만(겉모습과 같은 값)
       // 글자
-      var gh = greetHtml(); if (hEl.getAttribute('data-g') !== gh) { hEl.setAttribute('data-g', gh); hEl.innerHTML = gh; }
+      var gh = F.greet; if (hEl.getAttribute('data-g') !== gh) { hEl.setAttribute('data-g', gh); hEl.innerHTML = gh; }
       // 시간대·날씨
-      var ph = phaseNow(); if (el.getAttribute('data-phase') !== ph) el.setAttribute('data-phase', ph);
+      var ph = F.phase; if (el.getAttribute('data-phase') !== ph) el.setAttribute('data-phase', ph);
       var tg = todayTarget(), wx = (tg && tg.why === 'rain') ? 'rain' : 'clear';
       if (el.getAttribute('data-wx') !== wx) el.setAttribute('data-wx', wx);
       el.classList.toggle('flat', DOOR_LIGHT === 'off');
       el.classList.toggle('calm', calmNow());
       if (!entered && !calmNow()) { entered = true; el.classList.add('in'); }
       // 알약
-      var o = curOutfit();
+      var o = F.outfit;
       if (o && o.name) {
-        var why = '';
-        if (tg && tg.id === o.id) { try { why = KOutfitAuto.reasonText(tg.why); } catch (e) {} } else why = unsettled() ? '' : '직접 고르신 옷';   // 오늘 옷이 아직 정해지는 중이면(서버 답 대기) 「직접 고르신 옷」이라 하지 않는다
+        var why = F.why;
         chipB.textContent = o.name; chipS.textContent = why; chipS.hidden = !why; chipEl.hidden = false;
       } else chipEl.hidden = true;
       // 자세 + 말풍선(20초에 한 번 이하로만 자세를 바꾼다)
       // 켠 직후 8초는 자료가 들어오는 중이라 20초 규칙 없이 바로 맞춘다
-      var ev = nearEvent(), want = pickPose(st, !!ev), now = Date.now();
+      var ev = F.ev, want = F.pose, now = Date.now();
       if (want !== lastPose && (!lastPose || now - lastPoseAt >= POSE_GAP || now - bornAt < 8000)) { lastPose = want; lastPoseAt = now; setFig(want); }
       else if (lastPose) setFig(lastPose);                        // 옷이 바뀌었을 때 같은 자세로 다시 그린다
       if (el.getAttribute('data-pose') !== (lastPose || '')) el.setAttribute('data-pose', lastPose || '');   // 자세마다 머리 위치가 달라 인사 글 폭을 자세별로 정한다(CSS)
       var showBub = ev && lastPose === 'note';
-      if (showBub) { var bt = bubbleText(ev); if (bubEl.textContent !== bt) bubEl.textContent = bt; }
+      if (showBub) { var bt = F.bubble || bubbleText(ev); if (bubEl.textContent !== bt) bubEl.textContent = bt; }
       bubEl.hidden = !showBub;
       // 실제 상태 한 줄이 있으면 인사 글 자리를 그 한 줄로만 되살린다
       var say = $('homeSay'), on = !!(say && say.classList.contains('ksay-on'));
