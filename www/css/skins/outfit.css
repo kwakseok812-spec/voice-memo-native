@@ -111,7 +111,8 @@ html[data-skin="outfit"][data-style="dark"] .kstage-send { color:var(--sk-on); }
 html[data-skin="outfit"][data-style="dark"] .chatsend svg, html[data-skin="outfit"][data-style="dark"] .micbtn svg, html[data-skin="outfit"][data-style="dark"] .bubble.me svg { color:var(--sk-on); stroke:currentColor; }
 /* 글꼴: 시안은 명조 + 고딕. 명조가 폰에 없으면 고딕으로 저절로 내려간다(번들 글꼴 없음). 글자 크기 설정(data-fs)은 그대로 따라온다 */
 html[data-skin="outfit"] { --sk-serif:"Noto Serif KR","Noto Serif CJK KR","Nanum Myeongjo","Batang","Source Han Serif K",serif; }
-html[data-skin="outfit"] .replybar .rbtx b { color:var(--sk-acc); }
+html[data-skin="outfit"] .replybar .rbtx b, html[data-skin="outfit"][data-style="dark"] .replybar .rbtx b { color:var(--sk-ink); }
+html[data-skin="outfit"] #chatSheetReply, html[data-skin="outfit"] #chatSheetReply span { color:var(--sk-ink); }
 html[data-skin="outfit"] .kstage-send { background:var(--sk-acc); color:var(--sk-on); }   /* 음성 대화 「지금 보내기」: 앱이 파랑 두 색을 직접 적어 둔 곳 */
 html[data-skin="outfit"] .btn:not(.ghost){ background:var(--sk-acc); color:var(--sk-on); box-shadow:none }
 html[data-skin="outfit"] body { background:var(--sk-bg); }
@@ -140,7 +141,7 @@ html[data-skinhome="on"] #homeView > *:not(#skinHome):not(#banner) { display:non
 .sk-home .sk-alerts { position:relative; z-index:4; flex:0 0 auto; }
 .sk-home .sk-say { display:none; margin:0 22px 8px; }
 .sk-home.has-say .sk-say { display:block; }
-.sk-home .sk-say #homeSay { margin:0; font-size:calc(13px * var(--fsx,1)); line-height:1.4; color:var(--sk-sub); }
+.sk-home .sk-say #homeSay { margin:0; word-break:keep-all; overflow-wrap:break-word; font-size:calc(13px * var(--fsx,1)); line-height:1.4; color:var(--sk-sub); }
 .sk-home .sk-say #homeSay.ksay-down { color:var(--sk-ink); font-weight:600; background:var(--sk-soft); border-radius:var(--sk-rb,10px); padding:7px 10px; box-shadow:inset 3px 0 0 var(--sk-acc); }
 .sk-home .sk-say #homeSay:not(.ksay-on) { display:none; }
 
@@ -183,6 +184,11 @@ html[data-skinfab="basic"] .sk-home { --sk-tex:linear-gradient(135deg,rgba(255,2
 .sk-home .sk-kay:focus-visible { outline:2px solid var(--sk-acc); outline-offset:-4px; border-radius:12px; }
 .sk-home .sk-fig { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:right bottom; -webkit-user-drag:none; user-select:none; filter:drop-shadow(0 8px 14px rgba(0,0,0,.14)); }
 .sk-home .sk-fig.ph { inset:auto 0 0 auto; width:74%; height:70%; max-width:300px; max-height:440px; object-fit:cover; object-position:50% 22%; border-radius:999px 999px 0 0; filter:none; box-shadow:0 0 0 1px var(--sk-line), 0 10px 26px rgba(0,0,0,.14); }
+
+/* 알림 줄·메모 줄이 올라와 케이 아래쪽이 판 뒤로 못 들어갈 때(좁은 폭): 아래 가장자리를 배경으로 녹임 — 그림 원본은 그대로 */
+@media (max-width:699px) {
+  html[data-skin="outfit"] .sk-home.has-prog .sk-kay, html[data-skin="outfit"] .sk-home.has-say .sk-kay { -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 72px),transparent 100%); mask-image:linear-gradient(to bottom,#000 calc(100% - 72px),transparent 100%); }
+}
 
 /* ---- 진행 중 메모(진짜 노드를 옮겨 온 것 — 안 보이면 자리도 없다) ---- */
 .sk-home .sk-prog { position:relative; flex:0 0 auto; }
@@ -293,6 +299,9 @@ html[data-skinfab="velvet"] .sk-home { --sk-r:12px; --sk-rb:16px; }
 html[data-skinfab="velvet"] .sk-home .sk-panel { border-radius:24px 24px 0 0; margin-top:6px; box-shadow:inset 0 2px 0 rgba(176,138,99,.9), inset 0 5px 0 var(--sk-surf), inset 0 6px 0 var(--sk-line), 0 -12px 26px rgba(40,10,40,.16); }
 html[data-skinfab="velvet"] .sk-home .sk-panel::before { display:none; }
 
+/* 좁은 폭: 가운데 녹음 단추가 판 아래쪽으로 솟아 올라와 「더 보기」 줄과 맞닿으니, 판 아래 여백을 늘려 글줄을 위로 */
+@media (max-width:699px) { html[data-skin="outfit"] .sk-home .sk-panel { padding-top:10px; padding-bottom:22px; } html[data-skin="outfit"] .sk-home .sk-ph { min-height:30px; } html[data-skin="outfit"] .sk-home .sk-foot { margin-top:2px; } }
+
 /* ---- 넓은 화면(폴드 펼침 700 이상): 무대 왼쪽 글 · 가운데 케이 · 오른쪽 일정 판 ---- */
 @media (min-width:700px) {
   /* 펼친 폭: 기본 폭과 같은 구도 — 왼쪽 열에 글(인사·옷·말풍선·날씨)과 그 아래 알림 줄·일정 판, 오른쪽 열에 케이를 크게(빛 번짐은 케이 뒤) */
@@ -335,8 +344,8 @@ html[data-skin="outfit"][data-style="dark"] .sk-home .sk-sw { background-color:v
 
 /* 낮은 화면(폭 360 폰 등)에서 진행 중 메모가 3건이어도 케이가 200 이상 남도록 메모 칸을 더 낮게 */
 @media (max-height:780px) { .sk-home .sk-prog #homeProgress { max-height:24vh; } }
-html[data-skin="outfit"][data-style="dark"] #chatView.convo-full:not(.convo-log) .replybar .rbtx b { color:var(--sk-acc); }   /* 음성 대화 무대의 답장 줄: 앱이 연파랑을 직접 적어 둔 곳 */
-@media (min-width:700px) { .sk-home .sk-fig.ph { max-width:240px; max-height:360px; } }   /* 그림 자세가 없는 옷의 얼굴 사진: 넓은 화면에서도 이만큼만 */
+html[data-skin="outfit"][data-style="dark"] #chatView.convo-full:not(.convo-log) .replybar .rbtx b { color:var(--sk-ink); }   /* 음성 대화 무대의 답장 줄: 앱이 연파랑을 직접 적어 둔 곳 */
+@media (min-width:700px) { .sk-home .sk-fig.ph { max-width:300px; max-height:440px; } }   /* 그림 자세가 없는 옷의 얼굴 사진: 넓은 화면에서도 이만큼만 */
 
 /* 어두운 화면에 앱 기본 남색이 남던 곳을 옷 색으로(뒤로 알약·채팅 머리줄 단추·케이 말풍선·입력창·＋·카메라·건강 탭 막대 등). 밝은 화면은 이미 옷 색이다 */
 html[data-skin="outfit"][data-style="dark"] { --float-bg:rgba(var(--sk-surf-rgb),.96); --kbub-bg:var(--sk-surf); --kbub-b:var(--sk-line); --kbub-sh:0 10px 26px rgba(0,0,0,.34); }
