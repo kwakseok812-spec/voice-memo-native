@@ -206,6 +206,7 @@
       if (ls(KEY_DAY) === String(d)) return null;                           // 오늘은 이미 맞췄다
       var pick = parseInt(ls(KEY_PICK) || '0', 10) || 0;
       if (pick >= dayStart(d)) return null;                                 // 오늘 직접 고르셨다 → 그대로
+      if (mode() === 'server' && !readSrv(d)) return null;                  // 오늘 PC 값을 아직 못 받았다 → 날짜 규칙 옷으로 먼저 갈아입지 않는다(두 번 바뀜 방지). 인사 뒤 app.js 가 서버 답(또는 6초 뒤 날짜 규칙)으로 한 번만 맞춘다
       var tg = target(d).id, cur = ls(KEY_OUTFIT) || DEFAULT_OUTFIT;
       if (cur === tg) return null;
       var plans = null; try { plans = JSON.parse(ls(KEY_PLANS) || 'null'); } catch (e) { plans = null; }

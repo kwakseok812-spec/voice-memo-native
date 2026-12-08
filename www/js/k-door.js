@@ -23,6 +23,9 @@
     if (DOOR_BREATH === 'off') return true;
     try { return !(w.KChar && KChar.motionOn && KChar.motionOn()); } catch (e) { return true; }
   }
+  function unsettled() {                                   // 자동 바꾸기가 켜져 있고 오늘 아직 맞추지 않았다 = 서버 답 기다리는 중
+    try { var A = w.KOutfitAuto, d = A.dayNum(Date.now()); return A.onFor(d) && localStorage.getItem(A.K.DAY) !== String(d) && !((parseInt(localStorage.getItem(A.K.PICK) || '0', 10) || 0) >= A.dayStart(d)); } catch (e) { return false; }
+  }
   function todayTarget() {
     try { var A = w.KOutfitAuto; return A ? A.target(A.dayNum(Date.now())) : null; } catch (e) { return null; }
   }
@@ -37,7 +40,7 @@
       '<div class="kd-sky"></div><div class="kd-stars"></div><div class="kd-shaft"></div><div class="kd-glow"></div>' +
       '<div class="kd-stage"><img class="kd-fig" alt="" draggable="false"></div>' +
       '<div class="kd-scrim"></div>' +
-      '<div class="kd-text"><h1></h1><div class="kd-bub" hidden></div></div>' +
+      '<div class="kd-text"><h1></h1></div><div class="kd-bub" hidden></div>' +
       '<div class="kd-foot"><span class="kd-chip" hidden><svg aria-hidden="true"><use href="#i-hanger"/></svg><span><small>오늘의 옷</small><b></b><small class="kd-why"></small></span></span></div>';
     left.insertBefore(el, hero);
     figEl = el.querySelector('.kd-fig'); hEl = el.querySelector('h1'); bubEl = el.querySelector('.kd-bub');
@@ -74,7 +77,10 @@
     try { return (w.TodayCard && TodayCard.soon) ? TodayCard.soon(NEAR_MIN) : null; } catch (e) { return null; }
   }
   function bubbleText(ev) {
-    return ev.mins <= 0 ? '「' + cut(ev.title, 12) + '」 시작했어요' : '곧 ' + ev.start + ' 「' + cut(ev.title, 12) + '」 일정이 있어요';
+    var t = cut(ev.title, 9), c = t.charCodeAt(t.length - 1), ga;
+    if (ev.mins <= 0) return t + ' 시작했어요';
+    ga = (c >= 0xAC00 && c <= 0xD7A3) ? (((c - 0xAC00) % 28) ? '이' : '가') : '';
+    return '곧 ' + ev.start + ' ' + t + (ga ? ga + ' 있어요' : ' 일정이 있어요');   // 설계안 문구: 「곧 09:30 학과 회의가 있어요」
   }
 
   function refresh() {
@@ -95,7 +101,7 @@
       var o = curOutfit();
       if (o && o.name) {
         var why = '';
-        if (tg && tg.id === o.id) { try { why = KOutfitAuto.reasonText(tg.why); } catch (e) {} } else why = '직접 고르신 옷';
+        if (tg && tg.id === o.id) { try { why = KOutfitAuto.reasonText(tg.why); } catch (e) {} } else why = unsettled() ? '' : '직접 고르신 옷';   // 오늘 옷이 아직 정해지는 중이면(서버 답 대기) 「직접 고르신 옷」이라 하지 않는다
         chipB.textContent = o.name; chipS.textContent = why; chipS.hidden = !why; chipEl.hidden = false;
       } else chipEl.hidden = true;
       // 자세 + 말풍선(20초에 한 번 이하로만 자세를 바꾼다)

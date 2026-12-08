@@ -598,7 +598,7 @@
       <div id="kwOutfitPane" role="tabpanel">
         <div class="kw-sec"><b>옷장 · <span id="kwCount">0</span>벌</b><small>누르면 바로 갈아입습니다</small><!-- O-1050: 인사 영상 전체보기는 이 단추 하나로만 열린다(스위치 KFS_REEL 이 'on' 일 때만 보인다) --><button type="button" class="kfs-open" id="kwShowBtn" hidden aria-label="케이 인사 영상 전체보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>전체보기</button></div>
         <!-- O-0616: 매일 새 옷으로 갈아입기(모든 기기에 함께 적용 · 연동 암호가 있어야 켤 수 있음). 스위치 OUTFIT_AUTO 가 꺼져 있거나 옷 맞추기를 못 쓰면 줄 자체가 안 보인다 -->
-        <label class="card toggle kw-motion" id="kwAutoRow" style="display:none;"><span><b>매일 새 옷으로 갈아입기</b><small id="kwAutoSub">새벽 4시마다 날씨·일정·요일에 맞는 옷을 입습니다</small></span><input type="checkbox" id="kwAutoOutfit" hidden><span class="switch"></span></label>
+        <label class="card toggle kw-motion" id="kwAutoRow" style="display:none;"><span><b>매일 새 옷으로 갈아입기</b><small id="kwAutoSub">새벽 4시마다 오늘의 옷을 입습니다(일정·날씨는 PC가 알려 줄 때만 반영, 아니면 요일 기준)</small></span><input type="checkbox" id="kwAutoOutfit" hidden><span class="switch"></span></label>
         <div id="kwGrid" class="kw-grid"></div>
         <!-- v9.5: 연동 암호가 없는 기기에만 보이는 한 줄(서버에서 받는 옷 움직임·자세 그림·새 옷은 암호가 있어야 받는다) -->
         <div id="kwAssetNote" class="kw-note" style="display:none"></div>

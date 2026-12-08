@@ -9124,7 +9124,7 @@
     var ck = $('kwAutoOutfit'), sub = $('kwAutoSub'), nop = !getSyncPass(), on = aoMirrorOn() && !nop;
     if (ck && !aoSetting) ck.checked = on;
     if (sub) {
-      var t = nop ? '연동 암호를 넣은 기기에서만 켤 수 있습니다' : (on ? '오늘 직접 고르신 옷은 내일 새벽 4시까지 유지됩니다. 모든 기기에 함께 적용됩니다' : '새벽 4시마다 날씨·일정·요일에 맞는 옷을 입습니다. 모든 기기에 함께 적용됩니다');
+      var t = nop ? '연동 암호를 넣은 기기에서만 켤 수 있습니다' : (on ? '오늘 직접 고르신 옷은 내일 새벽 4시까지 유지됩니다. 모든 기기에 함께 적용됩니다' : '새벽 4시마다 오늘의 옷을 입습니다(일정·날씨는 PC가 알려 줄 때만 반영, 아니면 요일 기준). 모든 기기에 함께 적용됩니다');
       if (sub.textContent !== t) sub.textContent = t;
     }
   }
