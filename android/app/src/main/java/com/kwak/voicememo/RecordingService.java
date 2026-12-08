@@ -2,6 +2,7 @@ package com.kwak.voicememo;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
+import android.app.AlarmManager;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
@@ -14,6 +15,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import androidx.core.app.NotificationCompat;
 
@@ -84,15 +86,9 @@ public class RecordingService extends Service {
     private Handler handler;
     private int remindStep = 0;
     private static final long[] REMIND_MS = { 10 * 60000L, 30 * 60000L, 120 * 60000L };
-    private final Runnable remindRun = new Runnable() {
-        @Override
-        public void run() {
-            if (!paused) return;
-            try { RecNotice.paused(getApplicationContext()); } catch (Throwable ignored) {}
-            remindStep++;
-            scheduleRemind();
-        }
-    };
+    // v10.52: 일시정지 알림은 폰이 잠든 동안에도 울려야 하므로 Handler 가 아니라 AlarmManager(ELAPSED_REALTIME_WAKEUP, 잠든 폰도 깨움)로 건다.
+    // 알람은 이 서비스 자신에게 ACTION_REMIND 를 보낸다. WakeLock 은 쥐지 않는다(배터리).
+    private static final String ACTION_REMIND = "com.kwak.voicememo.action.REMIND";
 
     @Override
     public void onCreate() {
@@ -104,6 +100,16 @@ public class RecordingService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         // 시스템이 되살린 경우(intent 없음)나 모르는 요청에는 녹음을 시작하지 않는다.
+        if (intent != null && ACTION_REMIND.equals(intent.getAction())) {   // 일시정지 알림 알람 — 녹음을 시작하지도 서비스를 끄지도 않는다
+            if (paused) {
+                try { RecNotice.paused(getApplicationContext()); } catch (Throwable ignored) {}
+                remindStep++;
+                scheduleRemind();
+            } else if (!recording) {
+                stopSelf();
+            }
+            return START_NOT_STICKY;
+        }
         if (intent == null || !ACTION_START.equals(intent.getAction())) {
             if (!recording && !paused) stopSelf();
             return START_NOT_STICKY;
@@ -199,18 +205,28 @@ public class RecordingService extends Service {
 
     // ───────────────────────── O-1078 일시정지 ─────────────────────────
 
+    private PendingIntent remindPi() {
+        Intent it = new Intent(getApplicationContext(), RecordingService.class).setAction(ACTION_REMIND);
+        int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        return PendingIntent.getService(getApplicationContext(), 4324, it, fl);
+    }
+
     private void scheduleRemind() {
         try {
-            if (handler == null) return;
-            handler.removeCallbacks(remindRun);
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            am.cancel(remindPi());
             if (!paused || remindStep >= REMIND_MS.length) return;
-            long due = pausedAtMs + REMIND_MS[remindStep];
-            handler.postDelayed(remindRun, Math.max(1000L, due - System.currentTimeMillis()));
+            long wait = Math.max(1000L, pausedAtMs + REMIND_MS[remindStep] - System.currentTimeMillis());
+            am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + wait, remindPi());
         } catch (Throwable ignored) {}
     }
 
     private void cancelRemind() {
-        try { if (handler != null) handler.removeCallbacks(remindRun); } catch (Throwable ignored) {}
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am != null) am.cancel(remindPi());
+        } catch (Throwable ignored) {}
         remindStep = 0;
     }
 
@@ -433,7 +449,7 @@ public class RecordingService extends Service {
 
     @Override
     public void onDestroy() {
-        try { if (handler != null) handler.removeCallbacks(remindRun); } catch (Exception e) {}
+        try { cancelRemind(); } catch (Throwable e) {}
         try { if (recorder != null) { recorder.release(); } } catch (Exception e) {}
         recorder = null;
         recording = false;

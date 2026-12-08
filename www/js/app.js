@@ -443,9 +443,9 @@
     var min = Math.floor((sec || 0) / 60);
     // v10.52 일시정지 중: 「저장됐습니다」는 네이티브가 그 부분 파일을 확인했을 때만(PC 웹판은 마이크 · 저장 말을 하지 않는다)
     if (recPaused) {
-      if (recResumeErr) { KScene.set('kscRec', 'sorry', '이어서 녹음하지 못했습니다. ' + recResumeErr + ' 지금까지의 ' + fmtRec(sec) + '는 그대로 있습니다.'); return; }
+      if (recResumeErr) { KScene.set('kscRec', 'sorry', '이어서 녹음하지 못했습니다. ' + recResumeErr + ' 지금까지 녹음한 ' + fmtRec(sec) + ' 분량은 그대로 있습니다.'); return; }
       KScene.set('kscRec', 'idle', recPauseSaved
-        ? '잠깐 멈췄습니다. 마이크는 꺼져 있고, 지금까지 ' + fmtRec(sec) + '가 저장됐습니다. 회의가 다시 시작되면 \'이어서 녹음\'을 눌러 주십시오.'
+        ? '잠깐 멈췄습니다. 마이크는 꺼져 있고, 지금까지 녹음한 ' + fmtRec(sec) + ' 분량이 저장됐습니다. 회의가 다시 시작되면 \'이어서 녹음\'을 눌러 주십시오.'
         : '잠깐 멈췄습니다. 회의가 다시 시작되면 \'이어서 녹음\'을 눌러 주십시오.');
       return;
     }
@@ -554,7 +554,7 @@
         startRecTimer(0);
         recSessionSet(recSessAt, recSessGid);
         setStatus('일시정지 중', 'rec'); recMatRestore(); recPaintPause();
-        recSay(function () { toast('일시정지 중인 녹음입니다. 이어서 녹음하려면 구슬을 눌러 주십시오.', 4500); });
+        recSay(function () { toast('일시정지 중인 녹음입니다. 이어서 녹음하려면 \'이어서 녹음\'을 눌러 주십시오.', 4500); });
         return true;
       }
       if (st.known && st.on && (st.kind === 'meeting' || (!st.rich && sess))) {
@@ -641,7 +641,7 @@
       }
       if (pz.length) {
         var pt = 0; pz.forEach(function (g) { pt += Math.max(0, (g.b || 0) - (g.a || 0)); });
-        out.push('멈춘 시간 ' + fmtRec(pt / 1000) + '은 녹음에 들어 있지 않습니다');
+        out.push('멈춘 시간 ' + fmtRec(pt / 1000) + ' (녹음에 들어 있지 않습니다)');
       }
       return out.join('\n');
     } catch (e) { return ''; }
@@ -1193,9 +1193,9 @@
     if (REC_PAUSE === 'on' && REC_ROAM_V2 && sec >= 10 && !recLost) {
       var tm = fmtRec(sec), pz = recPausedTotalMs();
       var msg = (recPauseN > 0)
-        ? '지금까지 녹음된 ' + tm + '가 한 파일로 저장됩니다.\n' + (pz >= 1000 ? '멈춘 시간 ' + fmtRec(pz / 1000) + '은 녹음에 들어가지 않습니다.\n' : '') + '끝낸 뒤에는 이어서 녹음할 수 없습니다.'
-        : '지금까지 녹음된 ' + tm + '가 저장됩니다.\n끝낸 뒤에는 이어서 녹음할 수 없습니다.';
-      openSheet('녹음을 끝낼까요?', msg, '끝내기', recEndNow, null, null, { cancelLabel: '돌아가기', positive: true, recmsg: true });
+        ? '녹음된 시간: ' + tm + ' (한 파일로 저장됩니다)\n' + (pz >= 1000 ? '멈춘 시간: ' + fmtRec(pz / 1000) + ' (녹음에 들어가지 않습니다)\n' : '') + '끝낸 뒤에는 이어서 녹음할 수 없습니다.'
+        : '녹음된 시간: ' + tm + '\n끝낸 뒤에는 이어서 녹음할 수 없습니다.';
+      openSheet('녹음을 끝낼까요?', msg, '끝내기', recEndNow, null, null, { cancelLabel: '돌아가기', positive: true, noicon: true, recmsg: true });
       return;
     }
     recEndNow();
@@ -1213,7 +1213,7 @@
     var sec = isRecording ? recSec() : 0;
     if (REC_ROAM_V2 && isRecording && sec >= 10) {
       var cm = (recPauseN > 0)
-        ? '일시정지 전의 부분을 포함해 지금까지 녹음한 ' + fmtRecKo(sec) + '가 모두 지워집니다. 되살릴 수 없습니다.'
+        ? '일시정지 전의 부분을 포함해 지금까지 녹음한 내용(' + fmtRecKo(sec) + ')이 모두 지워집니다. 되살릴 수 없습니다.'
         : '지금까지 녹음한 ' + fmtRecKo(sec) + '가 지워집니다. 되살릴 수 없습니다.';
       openSheet('녹음을 버릴까요?', cm, '버리기', cancelRecNow, null, null, { cancelLabel: '계속 녹음' });
       return;
@@ -1401,7 +1401,7 @@
       : '⚠️ 녹음이 도중에 멈춘 것 같습니다 — 담긴 길이를 확인하지 못했습니다.';
     try { recFindOnRecorded(durMs); } catch (e) {}        // v9.10: 일지 번호를 붙들고, 이어 녹음이었으면 빠진 구간을 딱지에 적는다
     // v10.52 PC 웹판은 일지가 없어 위 줄이 멈춘 시간을 적지 못한다 — 여기서 한 줄 더한다(폰은 recGapLine 이 적는다)
-    if (pzN > 0 && pzMs >= 1000 && !recFindApi() && recDoneBadge) recDoneBadge.textContent = recDoneBadge.textContent + '\n멈춘 시간 ' + fmtRec(pzMs / 1000) + '은 녹음에 들어 있지 않습니다';
+    if (pzN > 0 && pzMs >= 1000 && !recFindApi() && recDoneBadge) recDoneBadge.textContent = recDoneBadge.textContent + '\n멈춘 시간 ' + fmtRec(pzMs / 1000) + ' (녹음에 들어 있지 않습니다)';
     openScreen(recordedPanel);
     setStatus('녹음 완료 — 제목 정하고 보내기', 'idle');
   }
@@ -9481,7 +9481,7 @@
     sheetReplyUid = null;
     if (sheetCancel) sheetCancel.textContent = (opts && opts.cancelLabel) || '취소';
     // v5.5: 확인 버튼 모양을 매번 기본(빨간 휴지통)으로 되돌린다 — 아이디어 [진행해줘] 시트가 잠시 긍정형(✓)으로 바꿔 쓰기 때문.
-    if (sheetConfirm) { sheetConfirm.classList.add('danger'); var _u = sheetConfirm.querySelector('use'); if (_u) _u.setAttribute('href', '#i-trash'); }
+    if (sheetConfirm) { sheetConfirm.classList.add('danger'); var _u = sheetConfirm.querySelector('use'); if (_u) _u.setAttribute('href', '#i-trash'); var _sv0 = sheetConfirm.querySelector('svg'); if (_sv0) _sv0.style.display = ''; }
     sheetTitle.textContent = title;
     sheetMsg.classList.remove('pck');   // v7.3: 「PC 케이에게 직접」 여러 줄 안내 모양은 그 시트에서만
     sheetMsg.textContent = msg || '';
@@ -9495,7 +9495,7 @@
       if (extra && extra.label) { if (sheetExtraLabel) sheetExtraLabel.textContent = extra.label; sheetExtraBtn.style.display = 'flex'; sheetExtraAction = extra.action || null; }
       else { sheetExtraBtn.style.display = 'none'; sheetExtraAction = null; }
     }
-    if (opts && opts.positive && sheetConfirm) { sheetConfirm.classList.remove('danger'); var _pu = sheetConfirm.querySelector('use'); if (_pu) _pu.setAttribute('href', '#' + (opts.icon || 'i-check')); }
+    if (opts && opts.positive && sheetConfirm) { sheetConfirm.classList.remove('danger'); var _pu = sheetConfirm.querySelector('use'); if (_pu) _pu.setAttribute('href', '#' + (opts.icon || 'i-check')); if (opts.noicon) { var _sv1 = sheetConfirm.querySelector('svg'); if (_sv1) _sv1.style.display = 'none'; } }
     // v9.10: 여러 줄 글(낱말 단위 줄바꿈 · 가운데) · 기본 단추 돋보이기 — 끊긴 녹음 창에서만 쓴다(안 주면 예전 모양 그대로)
     sheetMsg.classList.toggle('recmsg', !!(opts && opts.recmsg));
     if (sheetConfirm) sheetConfirm.classList.toggle('main', !!(opts && opts.main === 'confirm'));
