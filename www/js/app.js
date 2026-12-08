@@ -8938,9 +8938,10 @@
     if (ofSrvNull) { ofSeed(); return; }
     if (typeof o !== 'object' || typeof o.id !== 'string' || !/^[a-z0-9_]{1,48}$/i.test(o.id) || !ofTs(o.changed_at).ok) return;
     if (ofUp()) return;                               // 아직 못 올린 것이 있다 → 먼저 올리고, 서버가 가려 준 것을 받는다
+    if (/^today:/.test(String(o.via || '')) && window.KOutfitAuto && KOutfitAuto.mode() !== 'server') return;   // (O-1087) 스위치가 date·off 면 PC가 정한 오늘의 옷 줄은 따르지 않는다(날짜 규칙·무작위가 정한다)
     var seen = ofSeen();
     if (seen && ofCmp(o.changed_at, seen.at) <= 0) return;         // 이미 반영한 값이거나, 늦게 도착한 옛 답
-    if (!ofWant || ofWant.at !== o.changed_at || ofWant.id !== o.id) ofWant = { id: o.id, at: o.changed_at, tries: 0, last: 0, told: false };
+    if (!ofWant || ofWant.at !== o.changed_at || ofWant.id !== o.id) ofWant = { id: o.id, at: o.changed_at, tries: 0, last: 0, told: false, via: String(o.via || '') };
     ofTry();
   }
   function ofHas(id) { var o = null; try { KChar.outfits().forEach(function (x) { if (x.id === id) o = x; }); } catch (e) {} return o; }
@@ -8985,7 +8986,7 @@
     var uw = (ofWant && KChar.assets && KChar.assets.wantInfo) ? KChar.assets.wantInfo() : null;
     if (uw && uw.src === 'remote' && uw.id === ofWant.id) ofWaitMark(ofWant, false);
   }
-  function ofArrive() {                               // 다른 기기에서 고른 옷으로 갈아입었다 → 보고 계신 화면이 홈 · 꾸미기일 때만 반짝임 + 한 줄
+  function ofArrive(via) {                            // 다른 기기에서 고른 옷으로 갈아입었다(O-1087: via 가 today: 이면 PC가 정한 오늘의 옷) → 보고 계신 화면이 홈 · 꾸미기일 때만 반짝임 + 한 줄
     var g = ofGhost; ofGhost = null;
     var inW = isOpen($('kWardrobeView')), inH = isOpen(homeView);
     if (document.hidden || !(inW || inH)) return;     // 채팅 · 건강 · 녹음 등 다른 화면에서는 조용히 바뀐다
@@ -8997,14 +8998,15 @@
     if (OUTFIT_SYNC_NOTE !== 'line' || readWithin(ofNoteAt, OF_NOTE_GAP_MS)) return;
     ofNoteAt = Date.now();
     var nm = KChar.outfit().name;
+    if (/^today:/.test(String(via || '')) && /[가-힣]/.test(nm)) { var wt = aoWhyText(String(via).slice(6)); toast(tw('오늘의 옷 ' + nm + josaRo(nm) + ' 갈아입었습니다' + (wt ? ' (' + wt + ').' : '.')), 3200, true); return; }
     toast(tw('다른 기기에서 고르신 ' + nm + josaRo(nm) + ' 갈아입었습니다.'), 3200, true);
   }
   function ofWear(id, src, at) {                      // KChar 가 실제로 갈아입혔을 때
     if (!ofCan()) return;
     if (src === 'remote' && aoNow && aoNow.id === id) return;   // (O-0616) 새벽 4시 자동 바꾸기로 입은 것 — 다른 기기에서 고른 옷이 아니다(안내·올리기 없음, aoWear 가 마무리)
     if (src === 'remote') {
-      var w = ofWant; if (w && w.id === id) ofResolve(w);
-      ofArrive();
+      var w = ofWant, wv = (w && w.id === id) ? w.via : ''; if (w && w.id === id) ofResolve(w);
+      ofArrive(wv);
       return;
     }
     ofWant = null; ofGhost = null; ofStopWatch();     // 이 기기에서 직접 고름 = 가장 나중 → 기다리던 것은 접는다
@@ -9073,6 +9075,7 @@
    *  · 「움직임 줄이기」·케이 움직임 끔: 효과 없이(KMotion 이 스스로 쉼) 바뀌고 안내 한 줄만. 안내는 한국어 옷 이름이 있을 때만 이름을 넣는다.
    * 스위치: OUTFIT_AUTO 'on' | 'off'(끄면 줄이 안 보이고 아무것도 하지 않는다 = v9.36 과 같다) */
   var OUTFIT_AUTO = 'on';
+  var aoWhy = '';
   var aoNow = null, aoSrv = null, aoPending = true, aoGot = false, aoSetting = false, aoWatchT = 0, aoWatchN = 0, aoFetchDay = 0;
   function aoUse() { return OUTFIT_AUTO === 'on' && !!window.KOutfitAuto && !!window.KChar; }
   function aoRaw(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -9082,10 +9085,24 @@
     aoRawSet(KOutfitAuto.K.ON, on ? '1' : '0');
     if (on && typeof atMs === 'number' && !isNaN(atMs)) aoRawSet(KOutfitAuto.K.SINCE, KOutfitAuto.dayNum(atMs));
   }
+  /* ---- O-1087 오늘의 옷: 서버 줄이 PC가 오늘 정한 것(via today:<이유코드>, 오늘 새벽 4시 이후)이면 그 옷을 따른다 ----
+   *  스위치 OUTFIT_TODAY(k-outfit-auto.js 안): 'server' = 서버 줄을 따르고 없으면 날짜 규칙(요일·공휴일·성탄) / 'date' = 서버 줄을 안 따르고 날짜 규칙만 / 'off' = v10.52 무작위 한 바퀴(서버 줄도 안 따름). */
+  function aoNoteToday(d, srv) {
+    var A = window.KOutfitAuto; if (!A || !A.K.SRV) return;
+    var dn = A.dayNum(Date.now());
+    if (!srv) return;
+    if (srv.today && A.mode() === 'server') {
+      var agoNow = srv.ago + (Date.now() - srv.at);
+      if (agoNow <= Date.now() - A.dayStart(dn)) aoRawSet(A.K.SRV, JSON.stringify({ d: dn, id: srv.id, why: srv.via.slice(6) }));   // 오늘 04시 이후에 PC가 쓴 줄
+    } else {
+      try { var cur = JSON.parse(aoRaw(A.K.SRV) || 'null'); if (cur && cur.d === dn) aoRawSet(A.K.SRV, null); } catch (e) { aoRawSet(A.K.SRV, null); }   // 그 뒤에 직접 고르셨다 → 사본을 지운다
+    }
+  }
+  function aoWhyText(why) { try { return (window.KOutfitAuto && why) ? KOutfitAuto.reasonText(why) : ''; } catch (e) { return ''; } }
   function aoPickedToday(d) {
     var A = KOutfitAuto, st = A.dayStart(d), pick = parseInt(aoRaw(A.K.PICK) || '0', 10) || 0;
     if (pick >= st) return true;
-    if (aoSrv) { var ago = aoSrv.ago + (Date.now() - aoSrv.at); if (ago <= Date.now() - st) return true; }   // 서버 기준: 마지막 직접 선택이 오늘 4시 뒤인가(두 시각의 차이라 기기 시계와 무관)
+    if (aoSrv && !aoSrv.today) { var ago = aoSrv.ago + (Date.now() - aoSrv.at); if (ago <= Date.now() - st) return true; }   // 서버 기준: 마지막 직접 선택이 오늘 4시 뒤인가(두 시각의 차이라 기기 시계와 무관). O-1087: PC가 정한 「오늘의 옷」(via today:) 줄은 직접 고른 것이 아니다
     return false;
   }
   function paintKwAuto() {
@@ -9096,7 +9113,7 @@
     var ck = $('kwAutoOutfit'), sub = $('kwAutoSub'), nop = !getSyncPass(), on = aoMirrorOn() && !nop;
     if (ck && !aoSetting) ck.checked = on;
     if (sub) {
-      var t = nop ? '연동 암호를 넣은 기기에서만 켤 수 있습니다' : (on ? '오늘 직접 고르신 옷은 내일 새벽 4시까지 유지됩니다. 모든 기기에 함께 적용됩니다' : '새벽 4시마다 어제와 다른 옷을 입습니다. 모든 기기에 함께 적용됩니다');
+      var t = nop ? '연동 암호를 넣은 기기에서만 켤 수 있습니다' : (on ? '오늘 직접 고르신 옷은 내일 새벽 4시까지 유지됩니다. 모든 기기에 함께 적용됩니다' : '새벽 4시마다 날씨·일정·요일에 맞는 옷을 입습니다. 모든 기기에 함께 적용됩니다');
       if (sub.textContent !== t) sub.textContent = t;
     }
   }
@@ -9104,7 +9121,8 @@
     if (!aoUse()) return;
     var o = d.outfit, sn = ofTs(d.server_now);
     aoSrv = null; aoGot = true;
-    if (o && typeof o === 'object' && ofTs(o.changed_at).ok && sn.ok) aoSrv = { ago: Date.parse(d.server_now) - Date.parse(o.changed_at), at: Date.now() };
+    if (o && typeof o === 'object' && ofTs(o.changed_at).ok && sn.ok) aoSrv = { ago: Date.parse(d.server_now) - Date.parse(o.changed_at), at: Date.now(), id: o.id, via: String(o.via || ''), today: /^today:/.test(String(o.via || '')) };
+    try { aoNoteToday(d, aoSrv); } catch (e) {}                    // (O-1087) PC가 정한 오늘의 옷이면 이 기기에 사본으로 적어 둔다(시작 인사 전 준비가 서버를 기다리지 않게)
     if (!aoSetting) {
       if (d.auto === true) aoSetMirror(true, Date.parse(d.auto_at));
       else aoSetMirror(false);                         // 'auto' 칸이 없거나 false → 꺼짐(서버 SQL 이 없거나 되돌려졌을 때도 멈춘다)
@@ -9142,7 +9160,8 @@
     if (!aoMirrorOn() || !A.onFor(d)) return;
     if (aoRaw(A.K.DAY) === String(d)) return;
     if (aoPickedToday(d)) { aoRawSet(A.K.DAY, d); return; }        // 오늘 직접 고르셨다 → 그대로(다음 새벽 4시에 다시)
-    var tg = A.outfitFor(d);
+    var tgt = A.target(d), tg = tgt.id;                             // O-1087: 서버의 오늘의 옷 → 없으면 날짜 규칙 → (스위치 off 면) 무작위 한 바퀴
+    aoWhy = tgt.why || '';
     if (K.outfit().id === tg) { aoFinish(tg, null, d); return; }
     if (ofBusy() || ofWant) { aoWatch(); return; }
     var o = ofHas(tg);
@@ -9176,7 +9195,8 @@
     }
     if (document.hidden) return;
     var nm = ''; try { nm = KChar.outfit().name || ''; } catch (e) {}
-    toast(/[가-힣]/.test(nm) ? tw('오늘은 ' + nm + josaRo(nm) + ' 갈아입었습니다.') : '오늘은 새 옷으로 갈아입었습니다.', 3200, true);
+    var wt = aoWhyText(aoWhy);
+    toast(/[가-힣]/.test(nm) ? tw((wt ? '오늘의 옷 ' : '오늘은 ') + nm + josaRo(nm) + ' 갈아입었습니다' + (wt ? ' (' + wt + ').' : '.')) : '오늘은 새 옷으로 갈아입었습니다.', 3200, true);
   }
   function aoWear(id, src, at) {                      // KChar 가 실제로 갈아입혔을 때(ofWear 와 별개로 한 번 더 듣는다)
     if (!aoUse()) return;

@@ -9,6 +9,9 @@
  *     저장된 옷·인사 계획을 오늘 옷으로 미리 바꿔 둔다 → 시작 인사가 처음부터 오늘 옷으로 나온다. 못 하면 아무것도 건드리지 않는다
  *     (그때는 app.js 가 시작 인사가 끝난 뒤 갈아입힌다 — 시작을 늦추지 않는다).
  * 스위치(이 파일 안): AUTO_EARLY true|false — false 면 ② 를 건너뛴다(① 은 그대로).
+ *   OUTFIT_TODAY 'server'|'date'|'off' (O-1087 오늘의 옷) — 'server' = PC가 정한 오늘의 옷(서버 줄)을 따르고 없으면 날짜 규칙 / 'date' = 서버 값을 안 읽고 날짜 규칙(요일·공휴일·성탄)만 / 'off' = v10.52 무작위 한 바퀴.
+ * ③ 오늘의 옷 규칙(O-1087): 아래 LIST 가 후보 39벌·묶음·꼬리표의 **유일한 목록**이다(IDS 는 여기서 만든다). 「넣어」 하시면 LIST 에 한 줄만 더하고 LIST_VER 를 올린다.
+ *    PC 쪽 규칙 파일(k_today_rules.json)은 voice-memo-collector\k_rules_sync.py 가 이 파일을 읽어 만든다(목록·공휴일·키워드를 두 곳에 적지 않는다).
  * 서버에 두는 「스위치 값」은 app.js 가 다룬다(동기화). 이 파일은 그 값의 기기 사본(KEY_ON·KEY_SINCE)만 읽는다.
  * ==========================================================================*/
 (function (root, factory) {
@@ -18,16 +21,23 @@
   'use strict';
 
   var LIST_VER = 2;                 // 옷 목록이 늘거나 빠질 때 올린다(그날부터 새 바퀴 순서). v2(O-0986): 일반 옷 19벌 추가 = 39벌 한 바퀴. 옷 목록(서버 묶음)과 같은 순서로 적는다.
-  var IDS = [
-    'burgundy_suit', 'navy_suit', 'bow_blouse', 'champagne_satin_blouse', 'floral_dress', 'black_dress', 'offshoulder',
-    'red_evening', 'silver_halter', 'emerald_one_shoulder', 'purple_velvet', 'rosegold_sequin', 'sapphire_mandarin',
-    'white_bodycon', 'navy_wrap', 'camel_knit_bodycon', 'black_mini', 'cobalt_tube', 'champagne_slit_gown', 'white_vneck_gown',
+  // O-1087: 후보 목록 하나. [옷 열쇠, 묶음, 꼬리표(공백으로 구분)] — 묶음 suit 정장·오피스 / dress 원피스 / evening 이브닝·파티 / mini 미니 원피스 / casual 캐주얼.
+  //   꼬리표: calm 차분한 원피스 · cold 추운 날 · rain 눈비 오는 날 · heat 더운 날 · neat 평일 낮 기념일에 어울리는 단정한 옷(calm 포함).
+  //   ⚠️ 순서를 바꾸지 않는다(OUTFIT_TODAY='off' 의 한 바퀴 순서가 이 순서와 LIST_VER 로 정해진다). 새 옷은 맨 끝에 한 줄.
+  var LIST = [
+    ['burgundy_suit', 'suit', ''], ['navy_suit', 'suit', 'cold rain'], ['bow_blouse', 'suit', ''], ['champagne_satin_blouse', 'suit', 'neat'],
+    ['floral_dress', 'dress', 'calm heat'], ['black_dress', 'dress', 'calm rain'], ['offshoulder', 'casual', ''],
+    ['red_evening', 'evening', ''], ['silver_halter', 'evening', ''], ['emerald_one_shoulder', 'dress', 'calm'], ['purple_velvet', 'dress', 'calm cold'],
+    ['rosegold_sequin', 'evening', ''], ['sapphire_mandarin', 'dress', 'calm rain'],
+    ['white_bodycon', 'dress', 'heat'], ['navy_wrap', 'dress', 'calm rain'], ['camel_knit_bodycon', 'dress', 'calm cold'], ['black_mini', 'mini', ''],
+    ['cobalt_tube', 'dress', 'heat'], ['champagne_slit_gown', 'evening', ''], ['white_vneck_gown', 'evening', ''],
     // v2(O-0986): 새 일반 옷 19벌(정장·블라우스 2 · 원피스·드레스 12 · 캐주얼 5)
-    'winter_coat', 'white_shirt_pencil',
-    'black_backless_gown', 'wine_satin_slip', 'red_velvet_mini', 'red_offshoulder_bodycon', 'black_leather_mini_dress', 'gold_sequin_halter',
-    'black_cutout_bodycon', 'black_blazer_dress', 'red_silk_qipao', 'pink_satin_bustier', 'lavender_satin_slip', 'white_halter_leather_skirt',
-    'crop_tee_denim', 'crop_top_leggings', 'grey_offshoulder_knit', 'black_turtleneck_knit', 'black_leather_jacket'
+    ['winter_coat', 'casual', 'cold'], ['white_shirt_pencil', 'suit', ''],
+    ['black_backless_gown', 'evening', ''], ['wine_satin_slip', 'dress', ''], ['red_velvet_mini', 'mini', ''], ['red_offshoulder_bodycon', 'mini', ''], ['black_leather_mini_dress', 'mini', ''], ['gold_sequin_halter', 'evening', ''],
+    ['black_cutout_bodycon', 'mini', ''], ['black_blazer_dress', 'suit', 'cold rain neat'], ['red_silk_qipao', 'mini', ''], ['pink_satin_bustier', 'mini', ''], ['lavender_satin_slip', 'mini', ''], ['white_halter_leather_skirt', 'casual', 'heat'],
+    ['crop_tee_denim', 'casual', ''], ['crop_top_leggings', 'casual', ''], ['grey_offshoulder_knit', 'mini', 'cold'], ['black_turtleneck_knit', 'mini', 'cold'], ['black_leather_jacket', 'casual', '']
   ];
+  var IDS = LIST.map(function (x) { return x[0]; });
   // 코스튬 9벌은 자동 바꾸기에 넣지 않는다(회의·학교에서 화면이 보일 때 저절로 뜨지 않게 — 대표님 답 대기). 넣기로 정해지면 아래 목록을 위 IDS 끝에 이어 붙이고 LIST_VER 를 올린다.
   var COSTUME_IDS = ['bunny_girl', 'santa_girl', 'maid_costume', 'flight_attendant', 'catsuit_cat_ears', 'cheerleader', 'racing_model', 'police_costume', 'devil_costume', 'angel_costume'];
   var DAY = 86400000;
@@ -75,6 +85,111 @@
     return perm(c)[i];
   }
 
+
+  // ---- ③ 오늘의 옷 규칙 (O-1087) — 순수 계산. 같은 입력이면 어느 기기·PC에서든 같은 옷(해시는 FNV-1a 32비트, 풀은 열쇠 순서로 정렬) ----
+  var OUTFIT_TODAY = 'server';           // 'server' | 'date' | 'off' — 위 머리말 참고
+  var KEY_SRV = 'smart_k_today_srv';     // 서버가 정한 오늘의 옷 사본 {d, id, why} — app.js 가 서버 답을 받을 때 적는다(시작 인사 전 준비가 서버를 기다리지 않고 읽으려고)
+  var WEEKDAY_RANGE = 'B';               // 평일 낮 범위: A 단정하게(정장·오피스+차분한 원피스) / B 멋 내기(+몸에 붙는 원피스·미니) / C 과감하게(+이브닝). 서버 값이 없는 날의 날짜 규칙이 쓴다. PC는 규칙 파일의 weekday_range 를 쓴다.
+  var XMAS = 'santa_girl';               // 12/25 하루만 코스튬 중 이 한 벌(다른 코스튬은 후보가 아니다)
+  var MEET_WORDS = ['회의', '발표', '심사', '평가', '면담', '위원회', '세미나', '강의', '출장'];
+  var PARTY_WORDS = ['생일', '기념일', '시상', '만찬'];
+  var WHY = { xmas: '크리스마스인 날', party: '기념일이 있는 날', mtg: '회의가 있는 날', eve: '저녁 약속이 있는 날', rain: '눈·비 오는 날', cold: '추운 날', heat: '더운 날', wkend: '쉬는 날', base: '평범한 날' };
+  // 쉬는 날(주말은 따로 셈) — 한국 공휴일·대체공휴일. ⚠️ 2027년 음력 명절·대체공휴일은 달력 계산값이라 해마다 확인해 늘린다(없는 날은 평일로 처리된다).
+  var KR_HOLIDAYS = ['2026-12-25',
+    '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-05', '2027-05-13', '2027-06-06', '2027-08-15', '2027-08-16',
+    '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27'];
+  function dateStr(d) { return new Date(d * DAY).toISOString().slice(0, 10); }   // 날짜 번호 d → 'YYYY-MM-DD'(그날의 달력 날짜. d 는 한국시간 04시 기준 날짜 번호)
+  function monDow(d) { return (((d + 3) % 7) + 7) % 7; }                          // 월=0 … 일=6 (1970-01-01 은 목요일)
+  function isRest(d) { return monDow(d) >= 5 || KR_HOLIDAYS.indexOf(dateStr(d)) >= 0; }
+  function ofCats(cats, tag) {
+    return LIST.filter(function (x) { return cats.indexOf(x[1]) >= 0 && (!tag || (' ' + x[2] + ' ').indexOf(' ' + tag + ' ') >= 0); }).map(function (x) { return x[0]; });
+  }
+  function ofTag(tag) { return LIST.filter(function (x) { return (' ' + x[2] + ' ').indexOf(' ' + tag + ' ') >= 0; }).map(function (x) { return x[0]; }); }
+  function hash32(s) {
+    var h = 0x811c9dc5; s = String(s);
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i) & 0xff; h = Math.imul(h, 0x01000193) >>> 0; }
+    return h >>> 0;
+  }
+  function hasWord(titles, words) { return (titles || []).some(function (t) { return words.some(function (w) { return String(t).indexOf(w) >= 0; }); }); }
+  // 하루의 옷 하나. ctx = { titles:[일정 제목], late:18시 이후 일정 있음, count:일정 수, feelsMin, tmax, prob, snow, range:'A'|'B'|'C', history:[어제, 그제, …] }
+  // 반환 { outfit, why(이유 코드), relax(실제로 뺀 최근 일수 — 7/3/1/0) }. 우선순위: 기념일 > 일정 > 날씨 > 요일. 날씨는 범위 안에서 고르는 옷만 좁힌다.
+  function decide(d, ctx) {
+    ctx = ctx || {};
+    var range = ctx.range || WEEKDAY_RANGE, hist = ctx.history || [], ds = dateStr(d), off = isRest(d);
+    if (ds.slice(5) === '12-25') return { outfit: XMAS, why: 'xmas', relax: 0 };
+    var rng, why = off ? 'wkend' : 'base';
+    if (off) rng = ofCats(['dress', 'mini', 'evening']);
+    else if (range === 'A') rng = ofCats(['suit']).concat(ofCats(['dress'], 'calm'));
+    else if (range === 'C') rng = ofCats(['suit', 'dress', 'mini', 'evening']);
+    else rng = ofCats(['suit', 'dress', 'mini']);
+    var titles = ctx.titles || [], late = !!ctx.late, count = (ctx.count != null) ? ctx.count : titles.length;
+    if (hasWord(titles, PARTY_WORDS)) {
+      why = 'party';
+      if (late && (off || range === 'C')) rng = ofCats(['evening']);                                   // 저녁 기념일은 이브닝 — 평일은 C 범위일 때만
+      else if (!off) { var neat = ofTag('calm').concat(ofTag('neat')); rng = rng.filter(function (o) { return neat.indexOf(o) >= 0; }); }   // 평일 낮 기념일은 정장·차분한 원피스 안에서 단정하게
+    } else if (!off && (hasWord(titles, MEET_WORDS) || count >= 3)) { why = 'mtg'; rng = ofCats(['suit']); }
+    else if (!off && late) { why = 'eve'; rng = ofTag('calm'); }
+    var tag = null, wy = '';
+    if ((ctx.prob || 0) >= 60 || ctx.snow) { tag = 'rain'; wy = 'rain'; }
+    else if (typeof ctx.feelsMin === 'number' && ctx.feelsMin <= 0) { tag = 'cold'; wy = 'cold'; }
+    else if (typeof ctx.tmax === 'number' && ctx.tmax >= 30) { tag = 'heat'; wy = 'heat'; }
+    if (tag === 'cold' && off) rng = rng.concat(['winter_coat']);                                   // 쉬는 날 추위에만 캐주얼 겉옷 1벌 허용
+    var pool = [], n = 0, ns = [7, 3, 1], k;
+    for (k = 0; k < ns.length; k++) {                                                              // 후보가 바닥나면 최근 7일 → 3일 → 어제만 제외
+      pool = rng.filter(function (o) { return hist.slice(0, ns[k]).indexOf(o) < 0; });
+      if (pool.length) { n = ns[k]; break; }
+    }
+    if (!pool.length) { pool = rng.filter(function (o) { return o !== hist[0]; }); if (!pool.length) pool = rng.slice(); n = 0; }
+    if (tag) {
+      var tp = ofTag(tag), np = pool.filter(function (o) { return tp.indexOf(o) >= 0; });
+      if (np.length) { pool = np; if (why === 'base' || why === 'wkend') why = wy; }
+    }
+    pool = pool.slice().sort();
+    return { outfit: pool[hash32(ds + ':' + why) % pool.length], why: why, relax: n };
+  }
+  // 서버 값·일정·날씨 없이 날짜만으로 정하는 옷(폰이 PC 값을 못 받은 날). 「최근 7일 제외」가 어느 기기에서나 같도록, 기준일(CHAIN0)부터 하루씩 이어서 계산한 사슬을 쓴다.
+  var CHAIN0 = Math.floor(Date.parse('2026-12-09T00:00:00Z') / DAY);        // 오늘의 옷 첫날(날짜 번호)
+  var chain = [];                                                            // chain[i] = CHAIN0+i 일의 날짜 규칙 옷
+  function chainAt(d) {
+    var i = d - CHAIN0, j, k, h;
+    while (chain.length <= i) {
+      k = CHAIN0 + chain.length; h = [];
+      for (j = 1; j <= 7 && chain.length - j >= 0; j++) h.push(chain[chain.length - j]);
+      chain.push(decide(k, { history: h }).outfit);
+    }
+    return chain[i];
+  }
+  function autoHistory(d) {                                                  // 어제·그제·… (최대 7일)
+    var h = [], j, k;
+    if (d <= CHAIN0 || d - CHAIN0 > 4000) return h;                          // 기준일 이전이거나 기기 시계가 터무니없으면 제외 없이
+    for (j = 1; j <= 7; j++) { k = d - j; if (k < CHAIN0) break; h.push(chainAt(k)); }
+    return h;
+  }
+  function todayFor(d, ctx) {
+    ctx = ctx || {};
+    if (!ctx.history) { ctx = Object.assign({}, ctx); ctx.history = autoHistory(d); }
+    return decide(d, ctx);
+  }
+  function mode() { return OUTFIT_TODAY === 'date' || OUTFIT_TODAY === 'off' ? OUTFIT_TODAY : 'server'; }
+  function readSrv(d) {
+    try {
+      var s = JSON.parse(ls(KEY_SRV) || 'null');
+      return (s && s.d === d && typeof s.id === 'string' && /^[a-z0-9_]{1,48}$/i.test(s.id)) ? s : null;
+    } catch (e) { return null; }
+  }
+  // 오늘 입을 옷 = { id, why, src:'server'|'date'|'wheel' }
+  function target(d) {
+    var m = mode();
+    if (m === 'off') return { id: outfitFor(d), why: '', src: 'wheel' };
+    if (m === 'server') { var s = readSrv(d); if (s) return { id: s.id, why: String(s.why || ''), src: 'server' }; }
+    var r = todayFor(d);
+    return { id: r.outfit, why: r.why, src: 'date' };
+  }
+  function reasonText(code) { return WHY[code] || ''; }
+  function rulesExport() {                              // PC 쪽 규칙 파일(k_rules_sync.py)이 읽는다 — 목록·키워드·공휴일을 두 곳에 적지 않으려고
+    return { list_ver: LIST_VER, list: LIST, costume_ids: COSTUME_IDS, xmas: XMAS, meet_words: MEET_WORDS, party_words: PARTY_WORDS, why: WHY, holidays: KR_HOLIDAYS, weekday_range: WEEKDAY_RANGE };
+  }
+
   // ---- ② 시작 전 준비 ----
   function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -91,7 +206,7 @@
       if (ls(KEY_DAY) === String(d)) return null;                           // 오늘은 이미 맞췄다
       var pick = parseInt(ls(KEY_PICK) || '0', 10) || 0;
       if (pick >= dayStart(d)) return null;                                 // 오늘 직접 고르셨다 → 그대로
-      var tg = outfitFor(d), cur = ls(KEY_OUTFIT) || DEFAULT_OUTFIT;
+      var tg = target(d).id, cur = ls(KEY_OUTFIT) || DEFAULT_OUTFIT;
       if (cur === tg) return null;
       var plans = null; try { plans = JSON.parse(ls(KEY_PLANS) || 'null'); } catch (e) { plans = null; }
       var p = plans && plans[tg];
@@ -106,8 +221,10 @@
   var api = {
     LIST_VER: LIST_VER, IDS: IDS.slice(), COSTUME_IDS: COSTUME_IDS.slice(), DAY: DAY, SHIFT: SHIFT,
     dayNum: dayNum, dayStart: dayStart, outfitFor: outfitFor, perm: perm,
+    LIST: LIST.map(function (x) { return x.slice(); }), WHY: WHY, KR_HOLIDAYS: KR_HOLIDAYS.slice(), WEEKDAY_RANGE: WEEKDAY_RANGE,   // O-1087
+    decide: decide, todayFor: todayFor, target: target, autoHistory: autoHistory, isRest: isRest, dateStr: dateStr, hash32: hash32, reasonText: reasonText, mode: mode, rulesExport: rulesExport,
     early: early, onFor: onFor,
-    K: { ON: KEY_ON, SINCE: KEY_SINCE, DAY: KEY_DAY, PICK: KEY_PICK, EARLY: KEY_EARLY, PLANS: KEY_PLANS }
+    K: { ON: KEY_ON, SINCE: KEY_SINCE, DAY: KEY_DAY, PICK: KEY_PICK, EARLY: KEY_EARLY, PLANS: KEY_PLANS, SRV: KEY_SRV }
   };
   if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') { try { api.earlyResult = early(); } catch (e) {} }
   return api;
