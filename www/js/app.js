@@ -4239,6 +4239,7 @@
   APP_VERSION = 'v10.47';       // v10.47(O-1048): 케이 옷 4벌(네이비 정장·샴페인 새틴 블라우스·사파이어 차이나 칼라 드레스의 앱 안 파일 교체, 네이비 랩 원피스는 서버 묶음)을 새로 그린 그림으로 교체(이름 · 크기 그대로). 화면 · 동작 · 문구 변경 없음 · versionCode 191
   APP_VERSION = 'v10.50';       // v10.50(O-1059): 신상 10벌을 케이 옷장에 더해 60벌(정장·오피스 11 · 원피스 10 · 이브닝·파티 8 · 미니 원피스 13 · 캐주얼 7 · 유니폼·코스튬 11, 옷 목록은 서버에서 받는다) · 꽃무늬 원피스와 와인 새틴 슬립 원피스 인사 영상 교체 · 「▶ 전체보기」 60편 · versionCode 194 | v10.49(O-1057): 인사 영상을 새 몸으로 다시 만든 27벌에 맞춰 「전체보기」 자르기 표(GREET_TRIM)와 버건디 인사 영상(앱 안 파일)을 새 값으로 바꿈 | v10.48(O-1050): 케이 꾸미기 옷장 머리줄에 「▶ 전체보기」 — 옷 전부를 옷장 순서대로 옷마다 손 하트 인사 영상 한 편씩 이어서 본다(총 50편 · 앞뒤 정지 구간을 자르고 영상을 겹쳐 끊김 없이 · 묶음 건너뛰기 칩 · 와이파이가 아니면 받을 데이터 양을 먼저 묻는다 · 움직임 줄이기면 전신 그림 3초씩). 스위치 KFS_REEL · versionCode 192
   APP_VERSION = 'v10.52';       // v10.52(O-1078): 회의 녹음 일시정지 · 이어서 녹음 — 녹음 화면에 [일시정지] 구슬이 생기고(마이크가 꺼지고 그때까지가 파일로 저장된다), [이어서 녹음]으로 같은 회의를 이어 녹음하면 [녹음 끝]에서 한 파일 · 한 회의록으로 이어진다(재인코딩 없음). [녹음 끝]은 끝내기 전에 한 번 묻는다(10초 미만은 묻지 않음). 녹음 중 · 일시정지 중에도 회의자료를 붙이고, 일시정지 10 · 30 · 120분 뒤 조용한 알림. 스위치 REC_PAUSE · REC_ATTACH_LIVE('off' 면 v10.51 화면). 서버 · PC 변경 없음 · 새 권한 없음
+  APP_VERSION = 'v10.53';       // v10.53(O-1087): 케이 꾸미기 1판 — ① 오늘의 옷(PC가 새벽에 날씨·일정·요일·기념일로 정해 서버 줄에 적으면 앱이 그 옷을 따름 · 없으면 날짜 규칙 · 직접 고른 옷은 그날 유지 · 스위치 OUTFIT_TODAY server|date|off) ② 홈 케이 대문(인사 글 자리를 케이가 서 있는 카드로 · 스위치 HOME_DOOR big|low|off) ③ 순간 연출(작업 완료·건강 9칸을 다 채우면 손 하트 도장 1.8초 · 스위치 MOMENT_FX · 꾸미기 설정 「케이 순간 연출」) · 서버·SQL 변경 없음 · versionCode 197
   // (v10.51 이전 설명)        // v10.51(O-1065): 옷장 「전체보기」를 열기 전에 서버 옷 목록을 맞춘다 — 새로 올라온 옷의 옷장 사진을 아직 못 받았으면 받는 동안 잠깐(최대 8초) 기다린 뒤 열어, 앱을 켠 직후 곧바로 열면 50벌로 고정되던 것을 60벌 전부로 · 스위치 KFS_LIST_SYNC · versionCode 195
   // (v10.39 이전 설명)        // v10.39(O-0990): 케이 옷 2벌(더스티 핑크 보우 블라우스 · 샴페인 새틴 블라우스) 새 전신 — 옷장 사진 · 전신이 새 그림으로 바뀐다(앱 안 파일 교체, 표정 · 작은 얼굴 · 자세는 그대로). 화면 · 동작 · 문구 변경 없음 · versionCode 183
   // (v10.38 이전 설명)        // v10.38(O-1005): 케이 옷 레드 이브닝(10번) 새 그림 — 옷장 사진 · 표정 5 · 전신 · 작은 얼굴이 새 그림으로 바뀐다(앱 안 파일 교체). 화면 · 동작 · 문구 변경 없음 · versionCode 182
@@ -5251,6 +5252,8 @@
       var fresh = !!kBubbleKey || firstShow;       // 새 소식 → 그 표정을 잠깐
       kBubbleKey = key;
       if (window.KChar && KChar.setExpr && m && m.role === 'k') KChar.setExpr(mood.expr || 'neutral', fresh);
+      // O-1087 순간 연출: 채팅이 닫혀 있을 때 방금 온 케이의 「작업 완료」 소식이면 손 하트 도장(제한·끄기는 k-moment.js)
+      try { if (fresh && mood.kind === 'done' && m && m.role === 'k' && !m.notice && Date.now() - (m.ts || 0) < 120000 && window.KMoment) KMoment.fire('done'); } catch (e) {}
     }
   }
   window.addEventListener('resize', function () { if (chatUnseen > 0) renderKBubble(); });
@@ -6771,7 +6774,10 @@
   // O-1087 홈 케이 대문이 자세를 고를 때 읽는 값(읽기 전용): 안 읽은 케이 소식 수 · 한 줄 상태 종류(down 끊김 / work 만드는 중 / rec 녹음)
   window.SmartDoorState = function () {
     var s = null; try { s = window.SmartHomeSay ? window.SmartHomeSay() : null; } catch (e) {}
-    return { unseen: chatUnseen > 0 ? chatUnseen : 0, say: s ? (s.kind || '') : '' };
+    var busy = false, co = false;
+    try { busy = !!(isRecording || ofBusy()); } catch (e) {}              // 녹음 중 · 음성 통화 · 시작 인사 · 꾸미기 전신 인사
+    try { co = isOpen(chatView); } catch (e) {}
+    return { unseen: chatUnseen > 0 ? chatUnseen : 0, say: s ? (s.kind || '') : '', busy: busy, chatOpen: co };
   };
   var homeDownShown = false;
   function homeSayRepaint() {

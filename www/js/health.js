@@ -644,6 +644,7 @@
     var done = ''; try { done = localStorage.getItem(CHEER_KEY) || ''; } catch (e) {}
     if (done === ds) return;                                   // 오늘 이미 한 번 했다
     var view = $('healthView'); if (!view || !global.KScene) return;   // 띄울 수 없으면 「했다」고 적지 않는다(다음 기회에 뜨게)
+    try { if (global.KMoment) global.KMoment.fire('health'); } catch (e) {}   // O-1087 순간 연출(손 하트 도장 · 제한은 k-moment.js)
     var top = HEALTH_K_TOP === 'on' ? $('kscHealth') : null;
     if (top && top.classList.contains('hk-top')) {           // 고정 칸의 케이가 그 자리에서 웃는다(다른 케이가 갑자기 아래에 뜨지 않게)
       cheerOn = true; paintSay(false);
