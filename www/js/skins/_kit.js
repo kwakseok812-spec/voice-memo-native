@@ -274,7 +274,18 @@
           var mx = 0, hwp = 0, lim = y0 + Math.round((y1 - y0) * .42);
           for (var y4 = y0; y4 <= lim; y4++) { var v = sm(y4); if (v > mx) mx = v; else if (y4 > y0 + 3 && mx > 0 && v < mx * .82) break; }
           hwp = mx;
-          ok({ w: W, h: H, y0: y0 / ch, y1: (y1 + 1) / ch, cx: sn ? (sx / sn) / cw : .5, cut: row[ch - 1] > cw * .2, hw: hwp / cw, x0: xa / cw, x1: (xb + 1) / cw });
+          // 줄마다 케이 윤곽의 왼쪽·오른쪽 끝(그림 가로 대비 0~1). 투명 그림은 알파로, 사진(불투명)은 양옆 벽색과 다른 곳으로(수정 4: 왼쪽 글 칸을 몸 가장자리에 맞춘다)
+          var sl = [], sr = [], tn = 0; for (var i5 = 3; i5 < px.length; i5 += 4) if (px[i5] < 40) tn++;
+          var alphaMode = tn / (cw * ch) > .05;
+          for (var y5 = 0; y5 < ch; y5++) {
+            var mk = new Uint8Array(cw);
+            if (alphaMode) { for (var x5 = 0; x5 < cw; x5++) mk[x5] = px[(y5 * cw + x5) * 4 + 3] > 40 ? 1 : 0; }
+            else { var wa = [0, 0, 0], wb = [0, 0, 0]; for (var q = 0; q < 3; q++) for (var c5 = 0; c5 < 3; c5++) { wa[c5] += px[(y5 * cw + q) * 4 + c5] / 3; wb[c5] += px[(y5 * cw + cw - 1 - q) * 4 + c5] / 3; }
+              for (var x6 = 0; x6 < cw; x6++) { var tt = x6 / (cw - 1), ss = 0; for (var c6 = 0; c6 < 3; c6++) { var ee = wa[c6] + (wb[c6] - wa[c6]) * tt, df = px[(y5 * cw + x6) * 4 + c6] - ee; ss += df * df; } mk[x6] = Math.sqrt(ss) > 46 ? 1 : 0; } }
+            var l5 = -1, r5 = -1; for (var x7 = 1; x7 < cw - 1; x7++) if (mk[x7] && mk[x7 - 1] && mk[x7 + 1]) { if (l5 < 0) l5 = x7 - 1; r5 = x7 + 1; }
+            sl.push(l5 < 0 ? 1 : l5 / cw); sr.push(r5 < 0 ? 0 : (r5 + 1) / cw);
+          }
+          ok({ w: W, h: H, y0: y0 / ch, y1: (y1 + 1) / ch, cx: sn ? (sx / sn) / cw : .5, cut: row[ch - 1] > cw * .2, hw: hwp / cw, x0: xa / cw, x1: (xb + 1) / cw, sl: sl, sr: sr });
         } catch (e) { ok(null); }
       };
       im.onerror = function () { ok(null); };

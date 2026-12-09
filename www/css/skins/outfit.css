@@ -175,7 +175,7 @@ html[data-skinfab="basic"] .sk-home { --sk-tex:linear-gradient(135deg,rgba(255,2
 .sk-home .sk-wx { all:unset; box-sizing:border-box; display:grid; grid-template-columns:minmax(0,1fr); gap:1px; cursor:pointer; min-height:44px; max-width:100%; }
 .sk-home .sk-wx[hidden] { display:none; }
 .sk-home .sk-wx .sk-t { font-family:var(--sk-serif); font-size:calc(34px * var(--fsx,1)); line-height:1; font-weight:500; color:var(--sk-ink); }
-.sk-home .sk-wx .sk-c { font-size:calc(14px * var(--fsx,1)); font-weight:700; color:var(--sk-ink); }
+.sk-home .sk-wx .sk-c { word-break:keep-all; overflow-wrap:break-word; font-size:calc(14px * var(--fsx,1)); font-weight:700; color:var(--sk-ink); }
 .sk-home .sk-wx .sk-s { font-size:calc(12px * var(--fsx,1)); color:var(--sk-sub); line-height:1.4; word-break:keep-all; }
 .sk-home .sk-wx:focus-visible { outline:2px solid var(--sk-acc); outline-offset:3px; border-radius:6px; }
 
@@ -190,8 +190,9 @@ html[data-skinfab="basic"] .sk-home { --sk-tex:linear-gradient(135deg,rgba(255,2
 /* ---- 진행 중 메모(진짜 노드를 옮겨 온 것 — 안 보이면 자리도 없다) ---- */
 .sk-home .sk-prog { position:relative; flex:0 0 auto; }
 .sk-home .sk-prog:empty { display:none; }
-.sk-home .sk-prog #homeProgress { margin:0 22px 8px; max-height:34vh; overflow:auto; }
-.sk-home .sk-prog #homeProgress .sec-title { margin-top:0; min-height:36px; }
+.sk-home .sk-prog #homeProgress { margin:0 22px 8px; max-height:34vh; overflow:auto; background:rgba(var(--sk-surf-rgb),.94); border-radius:var(--sk-rb,10px); padding:0 10px 8px; }
+.sk-home .sk-prog #homeProgress .sec-title { margin-top:0; min-height:44px; }
+.sk-home .sk-alerts #homeProgress, .sk-home .sk-alerts #homeSay { text-wrap:pretty; word-break:keep-all; overflow-wrap:break-word; }
 .sk-home .sk-prog #historyList .card.item { padding:6px 10px; min-height:46px; }
 .sk-home .sk-prog #historyList .card.item .tx small { display:none; }
 
@@ -206,7 +207,7 @@ html[data-skinfab="basic"] .sk-home { --sk-tex:linear-gradient(135deg,rgba(255,2
 .sk-home .sk-rf:focus-visible { outline:2px solid var(--sk-acc); }
 .sk-home .sk-ic { width:22px; height:22px; flex:none; }
 .sk-home .sk-list { display:flex; flex-direction:column; margin-top:2px; }
-.sk-home .sk-ev { all:unset; box-sizing:border-box; display:grid; grid-template-columns:58px 1fr auto; align-items:center; gap:10px; min-height:44px; padding:5px 0; cursor:pointer; color:var(--sk-ink); }
+.sk-home .sk-ev { all:unset; box-sizing:border-box; display:grid; grid-template-columns:minmax(58px,max-content) minmax(0,1fr) auto; align-items:center; gap:10px; min-height:44px; padding:5px 0; cursor:pointer; color:var(--sk-ink); }
 .sk-home .sk-ev:focus-visible { outline:2px solid var(--sk-acc); outline-offset:-2px; border-radius:6px; }
 .sk-home .sk-ev .sk-et { font-family:var(--sk-serif); font-size:calc(19px * var(--fsx,1)); color:var(--sk-sub); font-weight:500; }
 .sk-home .sk-ev .sk-en b { display:block; font-size:calc(15.5px * var(--fsx,1)); font-weight:600; line-height:1.3; color:var(--sk-ink); word-break:keep-all; }
@@ -281,6 +282,7 @@ html[data-skinfab="basic"] .sk-home { --sk-tex:linear-gradient(135deg,rgba(255,2
 .sk-home.tt-wx .sk-wx { display:none; }
 .sk-home.tt-ev1 .sk-ev:nth-child(n+2) { display:none; }
 .sk-home.tt-date .sk-date { display:none; }
+.sk-home.tt-oc .sk-oc, .sk-home.tt-greet .sk-greet { display:none; }
 .sk-home .sk-sw { transition:none; }
 
 /* ---- 옷감(원단)마다 판 가장자리와 모서리 ---- */
@@ -315,6 +317,7 @@ html[data-skinfab="velvet"] .sk-home .sk-panel::before { display:none; }
   .sk-home .sk-left { width:46%; }
   .sk-home .sk-greet { width:auto; max-width:none; }
   .sk-home .sk-agrid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .sk-home .sk-foot { padding-right:76px; }   /* 가운데 녹음 단추가 판 오른쪽 끝을 덮는 자리 비움 */
 }
 
 /* 움직임 줄이기 */

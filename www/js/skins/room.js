@@ -8,7 +8,7 @@
   function $(id) { return doc.getElementById(id); }
   function U() { return w.Skin.util; }
   var M = null, chgOn = false;
-  var TIGHT = ['tt-why', 'tt-tip', 'tt-bub', 'tt-wx'];
+  var TIGHT = ['tt-why', 'tt-tip', 'tt-wx', 'tt-frame', 'tt-greet'];   // 자리가 모자라면 덜 중요한 것부터 접는다: 옷 이유 → 우산·체감 → 날씨 → 옷 액자 → 인사(다음 일정 말풍선은 끝까지 둔다)
 
   function curOutfit() { try { return (w.KChar && KChar.outfit) ? KChar.outfit() : null; } catch (e) { return null; } }
   function paint() {
@@ -54,8 +54,8 @@
       '<div class="rm-room">' +
         '<div class="rm-tint" aria-hidden="true"></div><div class="rm-vig" aria-hidden="true"></div>' +
         '<button type="button" class="rm-kay" data-act="kay" aria-label="케이 — 눌러서 대화하기"><img class="rm-fig" alt="" draggable="false"></button>' +
-        '<div class="rm-greet"><div class="rm-dt"></div><h1 class="rm-h1"></h1></div>' +
         '<div class="rm-left">' +
+          '<div class="rm-greet"><div class="rm-dt"></div><h1 class="rm-h1"></h1></div>' +
           '<button type="button" class="rm-frame" data-act="oc" hidden aria-label="오늘의 옷 — 눌러서 옷 바꾸기"><small>오늘의 옷</small><b><i class="rm-sw" aria-hidden="true"></i><span class="rm-on"></span></b><span class="rm-fw"></span></button>' +
           '<button type="button" class="rm-bub" data-act="bub" hidden></button>' +
           '<button type="button" class="rm-wx" data-act="wx" hidden aria-label="오늘 날씨 자세히 보기"><span class="rm-t"></span><span class="rm-c"></span><span class="rm-s"></span></button>' +
@@ -179,13 +179,28 @@
     M.placed = { left: left, top: top, w: wpx, h: hpx, y0px: top + a.y0 * hpx, R: R, W: W, lw: lw, headpx: a.hw ? a.hw * wpx : 0 };
   }
 
+  // 왼쪽 칸: 카드(옷 액자·말풍선·날씨)는 케이 몸 앞(lw)까지만, 맨 위 인사는 케이와 멀어서 더 넓게 쓴다(그림 윤곽 sl 로 잰 만큼, 8px 띄움)
+  function fitCol(H) {
+    var P = M.placed, A = M.alpha, lf = H.q('.rm-left'), g = H.q('.rm-greet'), kids = lf.children, lw = P ? P.lw : 0; if (!P || !lw) return;
+    for (var i = 0; i < kids.length; i++) if (kids[i] !== g) kids[i].style.maxWidth = lw + 'px';
+    g.style.width = 'max-content'; g.style.maxWidth = '';
+    var gw = Math.ceil(g.getBoundingClientRect().width), room = H.q('.rm-room').getBoundingClientRect(), lr = lf.getBoundingClientRect();
+    if (A && A.sl && gw > lw) {
+      var gr = g.getBoundingClientRect(), rows = A.sl.length, r0 = Math.max(0, Math.floor((gr.top - room.top - 2 - P.top) / P.h * rows)), r1 = Math.min(rows - 1, Math.ceil((gr.bottom - room.top + 2 - P.top) / P.h * rows)), e = 1e9;
+      for (var r = r0; r <= r1; r++) if (A.sl[r] < 1) e = Math.min(e, P.left + A.sl[r] * P.w);
+      var lim = e < 1e8 ? Math.round(e - 8 - (lr.left - room.left) - 4) : gw;
+      gw = Math.max(lw, Math.min(gw, lim));
+    } else gw = Math.min(gw, lw);
+    g.style.maxWidth = gw + 'px'; g.style.width = ''; if (gw > lw) lf.style.width = (gw + 8) + 'px';
+  }
+
   // 화면 높이에 맞춰 방 높이를 정하고, 왼쪽 글이 넘치면 한 가지씩 줄인다(옷 이유 → 우산·체감 → 말풍선 → 날씨).
   // 녹음 단추 · 문제 알림 줄 · 진행 중 메모는 어떤 단계에서도 줄이지 않는다
   function fitHome() {
     var H = M && M.home; if (!H) return; var el = H.el, W = el.clientWidth || w.innerWidth || 390, vh = w.innerHeight || 800, wide = W >= 700;
     var Rh = wide ? Math.min(560, Math.max(440, Math.round(vh * .5))) : Math.min(470, Math.max(390, Math.round(vh * .5)));
     if (el.style.getPropertyValue('--rm-r') !== Rh + 'px') el.style.setProperty('--rm-r', Rh + 'px');   // 방 높이는 알림이 있어도 그대로 — 알림은 방 밖(말하기 줄 아래)에 쌓인다
-    placeFig();
+    placeFig(); fitCol(H);
     var lf = H.q('.rm-left'), t = 0, on = {}, apply = function () { TIGHT.forEach(function (c) { el.classList.toggle(c, !!on[c]); }); };
     apply();
     for (var i = 0; i < TIGHT.length && lf.scrollHeight > lf.clientHeight + 2; i++) { on[TIGHT[i]] = 1; apply(); t++; }

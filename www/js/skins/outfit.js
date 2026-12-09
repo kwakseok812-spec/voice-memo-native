@@ -230,7 +230,7 @@
     var pose = f ? f.pose : 'guide', now = Date.now();
     if (pose !== M.pose && (!M.pose || now - M.poseAt >= POSE_GAP || now - M.born < 8000)) { M.pose = pose; M.poseAt = now; }
     var want = M.pose || 'guide', fg = figUrl(want), img = q('.sk-fig'), key = fg.u + '|' + (fg.ph ? 'p' : 'f');
-    if (fg.u && L.fig !== key) { L.fig = key; img.src = fg.u; img.classList.toggle('ph', fg.ph); var i2 = q('.sk-fig2'); if (i2) { i2.src = fg.u; i2.classList.toggle('ph', fg.ph); } }
+    if (fg.u && L.fig !== key) { L.fig = key; img.src = fg.u; img.classList.toggle('ph', fg.ph); M.alpha = null; M.figPh = !!fg.ph; if (!fg.ph) K.alphaOf(fg.u).then(function (a) { if (M && L.fig === key) { M.alpha = a; fitHome(); } }); var i2 = q('.sk-fig2'); if (i2) { i2.src = fg.u; i2.classList.toggle('ph', fg.ph); } }
     if (el.getAttribute('data-pose') !== want) el.setAttribute('data-pose', want);
     // 말풍선: 안 읽은 말(보고 자세) 또는 90분 안 일정(수첩 자세)
     var bub = q('.sk-bub'), btxt = '', kind = '';
@@ -305,7 +305,25 @@
   // 화면 높이에 맞춰 겉모습 홈의 높이를 정하고, 모자라면 아래 순서대로 한 가지씩 줄인다.
   //   날씨 체감·우산 → 바로가기 칩 → 천 조각 작게 → 옷 이유 → 일정 2건만 → 말풍선 → 날씨 → 일정 1건만 → 날짜 줄
   //   녹음 단추 · 문제 알림 줄(#homeSay) · 못 올린 녹음/진행 중 메모(#homeProgress)는 어떤 단계에서도 줄이지 않는다(가리지 않는다)
-  var TIGHT = ['tt-quick', 'tt-ev2', 'tt-ev1', 'tt-sub', 'tt-sw', 'tt-tip', 'tt-why', 'tt-bub', 'tt-wx', 'tt-date'];   // 앞 셋은 아래 일정 판을 줄여 무대를 넓히고, 뒤 여섯은 왼쪽 글을 줄인다(체감 줄 → 견본 → 우산 한 줄 → 옷 이유 → 말풍선 → 날씨 → 날짜 순)
+  var TIGHT = ['tt-quick', 'tt-ev2', 'tt-ev1', 'tt-why', 'tt-sub', 'tt-sw', 'tt-tip', 'tt-wx', 'tt-oc', 'tt-date', 'tt-greet', 'tt-bub'];   // 앞 셋은 아래 일정 판을 줄여 무대를 넓히고, 뒤 여섯은 왼쪽 글을 줄인다(체감 줄 → 견본 → 우산 한 줄 → 옷 이유 → 말풍선 → 날씨 → 날짜 순)
+  // 왼쪽 글 덩어리마다, 케이 몸(그림의 줄마다 윤곽 sl)에서 8px 이상 떨어지게 가로 폭을 정한다. 폭이 줄면 높이가 바뀌므로 몇 번 되풀이한다
+  function fitCols(H) {
+    var lf = H.q('.sk-left'), kay = H.q('.sk-kay'), img = H.q('.sk-fig'), A = M.alpha, kids = lf.children, i, it;
+    for (i = 0; i < kids.length; i++) kids[i].style.maxWidth = '';
+    if (!A || !A.sl || M.figPh || !img.naturalWidth || !kay.offsetParent) return;
+    for (it = 0; it < 3; it++) {
+      var kr = kay.getBoundingClientRect(), s = Math.min(kr.width / img.naturalWidth, kr.height / img.naturalHeight), iw = img.naturalWidth * s, ih = img.naturalHeight * s, il = kr.right - iw, itp = kr.bottom - ih, rows = A.sl.length, ch = false;
+      for (i = 0; i < kids.length; i++) {
+        var c = kids[i]; if (c.hidden || getComputedStyle(c).display === 'none') continue;
+        var r = c.getBoundingClientRect(); if (r.height < 1) continue;
+        var r0 = Math.max(0, Math.floor((r.top - 2 - itp) / ih * rows)), r1 = Math.min(rows - 1, Math.ceil((r.bottom + 2 - itp) / ih * rows)), e = 1e9;
+        for (var q2 = r0; q2 <= r1; q2++) if (A.sl[q2] < 1) e = Math.min(e, il + A.sl[q2] * iw);
+        var want = e < 1e8 ? Math.max(96, Math.round(e - 8 - r.left)) + 'px' : '';
+        if (c.style.maxWidth !== want) { c.style.maxWidth = want; ch = true; }
+      }
+      if (!ch) break;
+    }
+  }
   function fitHome() {
     var H = M && M.home; if (!H) return; var el = H.el;
     var top = el.getBoundingClientRect().top + (w.pageYOffset || 0), vh = w.innerHeight || doc.documentElement.clientHeight || 800;
@@ -313,7 +331,7 @@
     if (el.style.height !== h + 'px') el.style.height = h + 'px';
     var st = H.q('.sk-stage'), lf = H.q('.sk-left'), wide = (w.innerWidth || 390) >= 700, t = 0;
     var alE = H.q('.sk-alerts'), ah = (!wide && alE) ? Math.round(alE.offsetHeight) + 12 : (wide ? 0 : 12); if (el.style.getPropertyValue('--sk-ah') !== ah + 'px') el.style.setProperty('--sk-ah', ah + 'px');   // 케이 아래가 알림 줄·판 뒤로 들어가게(그림 아래 잘린 가장자리를 숨김)
-    var on = {}; var apply = function () { TIGHT.forEach(function (c) { el.classList.toggle(c, !!on[c]); }); };
+    var on = {}; var apply = function () { TIGHT.forEach(function (c) { el.classList.toggle(c, !!on[c]); }); fitCols(H); };
     if (!wide) {
       apply();
       var i = 0;

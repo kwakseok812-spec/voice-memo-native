@@ -74,6 +74,7 @@ section{animation:fade .28s ease}
 .brand{white-space:nowrap;min-width:0}
 .brand .ver-tag{margin-left:-2px;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.2;letter-spacing:0;color:var(--muted);background:var(--ic-bg);border:1px solid var(--glass-b);font-variant-numeric:tabular-nums;flex:none}
 .brand .ver-tag:empty{display:none}
+.brand .ver-tag.ver-off{display:none}
 .sheet-hint.kall{word-break:keep-all}   /* v9.97: 「이 폰의 시작 속도」 시트의 도움말 줄만 */
 .brand .ver-tag.tap{position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,background .12s ease}
 .brand .ver-tag.tap::after{content:'';position:absolute;inset:-10px -8px}   /* v9.97: 누를 자리를 알약보다 넓게 */
@@ -2674,7 +2675,7 @@ html.rec-v2.rec-chip .rec-indicator.paused{background-color:#F59E0B !important}
 .sk-dot{position:absolute;top:7px;right:calc(50% - 26px);width:8px;height:8px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 2px var(--bg0)}
 #kSetBtn{position:relative}
 #kSetBtn .sk-dot{top:2px;right:2px}
-.sk-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:8px 0 14px}
+.sk-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0 14px}
 .sk-card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:16px;background:var(--glass);border:2px solid var(--glass-b);cursor:pointer;min-height:44px;color:var(--text)}
 .sk-card.on{border-color:var(--p1);box-shadow:var(--glow-s)}
 .sk-card:active{transform:scale(.98)}

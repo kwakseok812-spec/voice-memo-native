@@ -7,7 +7,7 @@
   function $(id) { return doc.getElementById(id); }
   function U() { return w.Skin.util; }
   var M = null, chgOn = false;
-  var TIGHT = ['tt-why', 'tt-ev3', 'tt-rows', 'tt-wx', 'tt-ev2'];
+  var TIGHT = ['tt-why', 'tt-rows', 'tt-ev3', 'tt-ev2', 'tt-num', 'tt-wx', 'tt-look', 'tt-greet'];   // 자리가 모자라면 덜 중요한 것부터 접는다: 옷 이유 → 바로가기 → 나머지 일정 → 날짜 숫자 줄임 → 날씨 → 옷 이름
 
   function curOutfit() { try { return (w.KChar && KChar.outfit) ? KChar.outfit() : null; } catch (e) { return null; } }
   function paint() {
@@ -61,8 +61,8 @@
         '<section class="cv-cover">' +
           '<div class="cv-pic"><div class="cv-ext"></div><img class="cv-photo" alt="" draggable="false"></div>' +
           '<button type="button" class="cv-kay" data-act="kay" aria-label="케이 — 눌러서 대화하기"></button>' +
-          '<div class="cv-wd"></div><div class="cv-num"></div><div class="cv-mo"></div>' +
           '<div class="cv-left">' +
+            '<div class="cv-hd"><div class="cv-wd"></div><div class="cv-num"></div><div class="cv-mo"></div></div>' +
             '<h1 class="cv-greet"></h1>' +
             '<button type="button" class="cv-soon" data-act="bub" hidden></button>' +
             '<div class="cv-evs"></div>' +
@@ -121,16 +121,16 @@
     var H = M && M.home; if (!H) return; var el = H.el, q = H.q, L = H.last, m = K.model(M);
     var set = function (key, node, val, html) { if (L[key] === val) return; L[key] = val; if (html) node.innerHTML = val; else node.textContent = val; };
     set('wd', q('.cv-wd'), ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][new Date().getDay()]);
-    set('num', q('.cv-num'), String(m.day)); set('mo', q('.cv-mo'), m.mon + '월 · ' + m.wd + '요일 · ' + m.time);
+    set('num', q('.cv-num'), String(m.day)); set('mo', q('.cv-mo'), '<span>' + m.mon + '월 · ' + m.wd + '요일</span><span class="dot">·</span><span>' + m.time + '</span>', true);
     set('greet', q('.cv-greet'), m.greet, true);
     // 표지 사진: 전신 사진(없으면 상반신 그림)
     var url = K.fullbody(), full = !!url; if (!url) url = m.fig.u; var key = url + '|' + (full ? 'f' : 'b');
-    if (url && L.photo !== key) { L.photo = key; M.photoFull = full; var im = q('.cv-photo'); im.style.opacity = '0'; im.onload = function () { if (!M) return; M.nat = { w: im.naturalWidth, h: im.naturalHeight }; placePhoto(); im.style.opacity = ''; }; im.src = url; K.alphaOf(url).then(function (a) { if (M) { M.alpha = a; placePhoto(); } }); }
+    if (url && L.photo !== key) { L.photo = key; M.photoFull = full; var im = q('.cv-photo'); im.style.opacity = '0'; im.onload = function () { if (!M) return; M.nat = { w: im.naturalWidth, h: im.naturalHeight }; placePhoto(); im.style.opacity = ''; }; im.src = url; K.alphaOf(url).then(function (a) { if (M) { M.alpha = a; fitHome(); } }); }
     // 곧 N분 뒤(90분 안 일정이 있을 때) — 안 읽은 말이 있으면 그 말
     var soon = q('.cv-soon'), ev = m.ev, shtml = '';
     if (m.bubKind === 'unread') shtml = '<small>케이의 말</small>' + m.bub;
     else if (ev && ev.mins >= 0 && ev.mins <= 90) shtml = '<small>곧 · ' + (ev.mins > 0 ? ev.mins + '분 뒤' : '지금') + '</small><b>' + esc(ev.start || '') + '</b><span>' + esc(ev.title || '') + '</span>' + (ev.place ? '<u>' + esc(ev.place) + '</u>' : '');
-    soon.hidden = !shtml; set('soon', soon, shtml, true); M.bubKind = m.bubKind;
+    soon.hidden = !shtml; soon.classList.toggle('say', m.bubKind === 'unread'); set('soon', soon, shtml, true); M.bubKind = m.bubKind;
     // 이어지는 일정 2건(곧 줄에 나온 것 다음)
     var lst = m.lst, evs = '';
     if (lst && lst.items && lst.items.length) { var its = lst.items.filter(function (e) { return !(ev && e.title === ev.title && e.start === ev.start); }).slice(0, 2); evs = its.map(function (e) { return '<button type="button" class="cv-e" data-ev="' + e.i + '"><b>' + (e.allDay ? '종일' : esc(e.start)) + '</b><span>' + esc(e.title) + '</span></button>'; }).join(''); }
@@ -177,6 +177,59 @@
     M.placed = { left: left, top: top, w: pw, h: ph, W: W, C: C };
   }
 
+  // 왼쪽 글 칸: 위에서 아래로 쌓는 흐름이라 글자가 커져도 서로 겹치지 않는다. 자리가 모자라면 TIGHT 순서로 접고,
+  // 칸 폭은 케이 몸 왼쪽 가장자리에서 8px 이상 떨어지게 재서 맞춘다(그림의 줄마다 윤곽 — _kit alphaOf 의 sl).
+  function tighten(el, lf) {
+    var on = {}, t = 0, apply = function () { TIGHT.forEach(function (c) { el.classList.toggle(c, !!on[c]); }); }; apply();
+    for (var i = 0; i < TIGHT.length && lf.scrollHeight > lf.clientHeight + 2; i++) { on[TIGHT[i]] = 1; apply(); t++; }
+    return t;
+  }
+  function edgeAt(P, A, yt, yb) {
+    var rows = A.sl.length, r0 = Math.max(0, Math.floor((yt - P.top) / P.h * rows)), r1 = Math.min(rows - 1, Math.ceil((yb - P.top) / P.h * rows)), m = 1e9;
+    for (var r = r0; r <= r1; r++) if (A.sl[r] < 1) m = Math.min(m, P.left + A.sl[r] * P.w);
+    return m;
+  }
+  function safeWidth(cov, lf, base) {
+    var P = M.placed, A = M.alpha; if (!P || !A || !A.sl) return base;
+    var cr = cov.getBoundingClientRect(), x0 = lf.getBoundingClientRect().left - cr.left, lim = base, kids = lf.children;
+    for (var i = 0; i < kids.length; i++) {
+      var b = kids[i]; if (b.classList.contains('cv-look') || b.classList.contains('cv-hd') || getComputedStyle(b).display === 'none') continue;
+      var r = b.getBoundingClientRect(); if (r.height < 1) continue;
+      var e = edgeAt(P, A, r.top - cr.top - 2, r.bottom - cr.top + 2); if (e < 1e8) lim = Math.min(lim, Math.round(e - 8 - x0 - 6));
+    }
+    return Math.max(90, lim);
+  }
+  // 칸 폭(글이 들어가는 안쪽 폭 cw). 날짜 머리줄은 칸보다 넓어도 되므로(케이와 멀다) 칸 상자는 그만큼 넓힌다
+  function setCol(lf, cw) {
+    var hd = lf.querySelector('.cv-hd'), kids = lf.children;
+    for (var i = 0; i < kids.length; i++) if (kids[i] !== hd && !kids[i].classList.contains('cv-look')) kids[i].style.maxWidth = cw + 'px';
+    lf.style.width = (cw + 6) + 'px'; var hw = hd ? Math.ceil(hd.getBoundingClientRect().width) : 0;
+    if (hw > cw) lf.style.width = (hw + 6) + 'px';
+  }
+  // 「케이의 말」 큰 글: 칸이 좁아도 3줄 안에 들게 글자를 한 단계씩 줄인다(원래 크기의 74%까지). 그래도 넘치면 CSS 가 3줄에서 말줄임표로 자른다
+  function fitSay(lf) {
+    var b = lf.querySelector('.cv-soon.say b'); if (!b) return; b.style.fontSize = '';
+    var fs0 = parseFloat(getComputedStyle(b).fontSize) || 19;
+    for (var k = 1; k >= .74; k -= .065) { b.style.fontSize = (fs0 * k).toFixed(1) + 'px'; if (b.scrollHeight <= fs0 * k * 1.25 * 3 + 3) break; }
+  }
+  // 글자가 칸보다 넓으면 원래 크기의 74%까지 줄여 맞춘다. whole=true 면 한 줄 전체, 아니면 가장 긴 낱말(줄바꿈 뒤에도 남는 폭) 기준
+  function textW(n, whole) {
+    var w0 = n.style.width, s0 = n.style.whiteSpace, m0 = n.style.maxWidth; n.style.maxWidth = 'none'; n.style.width = whole ? 'max-content' : 'min-content'; if (whole) n.style.whiteSpace = 'nowrap';
+    var r = n.getBoundingClientRect().width; n.style.width = w0; n.style.whiteSpace = s0; n.style.maxWidth = m0; return r;
+  }
+  function fitText(n, lim, whole) {
+    n.style.fontSize = ''; var fs0 = parseFloat(getComputedStyle(n).fontSize) || 13;
+    for (var k = 1; k >= .7 && textW(n, whole) > lim + .5; k -= .06) n.style.fontSize = (fs0 * k).toFixed(1) + 'px';
+    return textW(n, whole) <= lim + .5;
+  }
+  // 날짜 줄(12월 · 수요일 · 08:12): 한 줄에 들면 한 줄, 아니면 줄여서 한 줄, 그래도 안 들면 「수요일」 뒤에서 줄을 바꾼다
+  function fitMo(hd) {
+    var mo = hd.querySelector('.cv-mo'); if (!mo) return; mo.classList.remove('wrap'); mo.style.whiteSpace = ''; mo.style.fontSize = '';
+    var lim = parseFloat(hd.style.maxWidth); if (!lim) return;
+    if (fitText(mo, lim, true)) mo.style.whiteSpace = 'nowrap'; else { mo.style.fontSize = ''; fitText(mo, lim, false); }
+    mo.classList.toggle('wrap', mo.getBoundingClientRect().height > (parseFloat(getComputedStyle(mo).fontSize) || 13) * 2.2);   // 줄이 바뀌면 줄 맨 앞의 점(·)은 뺀다
+  }
+  function fitGreet(lf, cw) { var g = lf.querySelector('.cv-greet'); if (g && g.offsetParent) fitText(g, cw, false); }
   function fitHome() {
     var H = M && M.home; if (!H) return; var el = H.el, vh = w.innerHeight || 800;
     var top = el.getBoundingClientRect().top + (w.pageYOffset || 0), h = Math.max(480, Math.round(vh - top));
@@ -184,10 +237,30 @@
     var cov = H.q('.cv-cover'), dock = H.q('.cv-dock'), ch = Math.max(360, h - dock.offsetHeight);
     var alE = H.q('.cv-alerts'), ah = alE ? Math.round(alE.offsetHeight) : 0; el.style.setProperty('--cv-ah', ah + 'px');
     if (cov.style.height !== ch + 'px') cov.style.height = ch + 'px';
-    var lf = H.q('.cv-left'), on = {}, t = 0, apply = function () { TIGHT.forEach(function (c) { el.classList.toggle(c, !!on[c]); }); }; apply();
-    for (var i = 0; i < TIGHT.length && lf.scrollHeight > lf.clientHeight + 2; i++) { on[TIGHT[i]] = 1; apply(); t++; }
-    if (el.getAttribute('data-tight') !== String(t)) el.setAttribute('data-tight', String(t));
     placePhoto();
+    var lf = H.q('.cv-left'), lk = H.q('.cv-look'), W = cov.clientWidth, base = Math.round(W * (W >= 700 ? .34 : .40)) - 6, cw0 = base, t = 0;
+    var hd = H.q('.cv-hd'), pass = function () {
+      lk.style.maxWidth = '';
+      for (var it = 0; it < 3; it++) {
+        setCol(lf, cw0); fitSay(lf); fitGreet(lf, cw0); t = tighten(el, lf);
+        var nw = safeWidth(cov, lf, base); if (nw === cw0) break; cw0 = nw;
+      }
+      setCol(lf, cw0); fitSay(lf); fitGreet(lf, cw0); t = tighten(el, lf);
+      for (var hi = 0; hi < 2; hi++) {          // 머리줄(날짜·요일) 폭도 케이 윤곽에 맞춘다 — 줄이 바뀌면 높이가 달라지므로 두 번
+        hd.style.maxWidth = '';
+        if (M.placed && M.alpha && M.alpha.sl) { var cr0 = cov.getBoundingClientRect(), hr = hd.getBoundingClientRect(), eh = edgeAt(M.placed, M.alpha, hr.top - cr0.top - 2, hr.bottom - cr0.top + 2); if (eh < 1e8) hd.style.maxWidth = Math.max(96, Math.round(eh - 8 - (lf.getBoundingClientRect().left - cr0.left) - 6)) + 'px'; }
+        fitMo(hd); setCol(lf, cw0);
+      }
+      // 맨 아래 「오늘의 옷」은 다리 쪽이라 몸이 오른쪽으로 비켜 있다 — 자기 자리의 윤곽에 맞춘다(칸 폭 이하로)
+      var P = M.placed, A = M.alpha;
+      if (P && A && A.sl && lk.offsetParent) {
+        var cr = cov.getBoundingClientRect(), lr = lk.getBoundingClientRect(), e = edgeAt(P, A, lr.top - cr.top - 2, lr.bottom - cr.top + 2), x0 = lf.getBoundingClientRect().left - cr.left;
+        if (e < 1e8) { lk.style.maxWidth = Math.max(90, Math.min(cw0, Math.round(e - 8 - x0 - 6))) + 'px'; t = tighten(el, lf); }
+      }
+    }, sig = function () { return [hd.style.maxWidth, lk.style.maxWidth, lf.style.width, el.className, (hd.querySelector('.cv-mo') || {}).style.fontSize].join('|'); };
+    // 한 번 맞추면 줄 높이가 달라져 앞에서 잰 것이 어긋날 수 있다 — 더 안 변할 때까지(최대 3번) 되풀이
+    for (var ps = 0, sg = ''; ps < 3 && sig() !== sg; ps++) { sg = sig(); pass(); }
+    if (el.getAttribute('data-tight') !== String(t)) el.setAttribute('data-tight', String(t));
   }
 
   function ok() {

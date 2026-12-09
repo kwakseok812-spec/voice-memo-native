@@ -4241,6 +4241,7 @@
   APP_VERSION = 'v10.50';       // v10.50(O-1059): 신상 10벌을 케이 옷장에 더해 60벌(정장·오피스 11 · 원피스 10 · 이브닝·파티 8 · 미니 원피스 13 · 캐주얼 7 · 유니폼·코스튬 11, 옷 목록은 서버에서 받는다) · 꽃무늬 원피스와 와인 새틴 슬립 원피스 인사 영상 교체 · 「▶ 전체보기」 60편 · versionCode 194 | v10.49(O-1057): 인사 영상을 새 몸으로 다시 만든 27벌에 맞춰 「전체보기」 자르기 표(GREET_TRIM)와 버건디 인사 영상(앱 안 파일)을 새 값으로 바꿈 | v10.48(O-1050): 케이 꾸미기 옷장 머리줄에 「▶ 전체보기」 — 옷 전부를 옷장 순서대로 옷마다 손 하트 인사 영상 한 편씩 이어서 본다(총 50편 · 앞뒤 정지 구간을 자르고 영상을 겹쳐 끊김 없이 · 묶음 건너뛰기 칩 · 와이파이가 아니면 받을 데이터 양을 먼저 묻는다 · 움직임 줄이기면 전신 그림 3초씩). 스위치 KFS_REEL · versionCode 192
   APP_VERSION = 'v10.52';       // v10.52(O-1078): 회의 녹음 일시정지 · 이어서 녹음 — 녹음 화면에 [일시정지] 구슬이 생기고(마이크가 꺼지고 그때까지가 파일로 저장된다), [이어서 녹음]으로 같은 회의를 이어 녹음하면 [녹음 끝]에서 한 파일 · 한 회의록으로 이어진다(재인코딩 없음). [녹음 끝]은 끝내기 전에 한 번 묻는다(10초 미만은 묻지 않음). 녹음 중 · 일시정지 중에도 회의자료를 붙이고, 일시정지 10 · 30 · 120분 뒤 조용한 알림. 스위치 REC_PAUSE · REC_ATTACH_LIVE('off' 면 v10.51 화면). 서버 · PC 변경 없음 · 새 권한 없음
   APP_VERSION = 'v10.55';       // v10.55(O-1096 배포 2): 겉모습 「케이의 방」·「화보」 추가(꾸미기 > 겉모습, 두 겉모습은 어두운 화면 설정이어도 밝게 보임 · 저장된 낮밤 값은 그대로 · 스위치 SKIN_A·SKIN_C) · 오늘의 옷 겉모습의 흰·검정 옷 색과 몇 가지 다듬기 · 서버·SQL 변경 없음 · versionCode 199
+  APP_VERSION = 'v10.56';       // v10.56(O-1096 수정 4): 글씨 겹침 구조 수정 — 겉모습 3종 왼쪽 글을 흐름 배치로, 케이 몸 윤곽에서 8px 띄워 폭 맞춤, 줄일 순서(옷 이유→바로가기→나머지 일정→날씨→인사→다음 일정), 긴 제목 2줄·말줄임, 글자 크기(가가) 따르기, 머리줄 버전 알약 감춤, 고르기 카드 2열
   // (v10.54 이전 설명)        v10.54(O-1087 수정): 설정 「케이 순간 연출」 스위치가 켜져 있어도 꺼진 모양으로 보이던 것을 고침(css/k-moment.css 에 켜짐 모양 규칙 추가). 앱 동작은 그대로
   // (v10.53 이전 설명)        v10.53(O-1087): 케이 꾸미기 1판 — ① 오늘의 옷(PC가 새벽에 날씨·일정·요일·기념일로 정해 서버 줄에 적으면 앱이 그 옷을 따름 · 없으면 날짜 규칙 · 직접 고른 옷은 그날 유지 · 스위치 OUTFIT_TODAY server|date|off) ② 홈 케이 대문(인사 글 자리를 케이가 서 있는 카드로 · 스위치 HOME_DOOR big|low|off) ③ 순간 연출(작업 완료·건강 9칸을 다 채우면 손 하트 도장 1.8초 · 스위치 MOMENT_FX · 꾸미기 설정 「케이 순간 연출」) · 서버·SQL 변경 없음 · versionCode 197
   // (v10.51 이전 설명)        // v10.51(O-1065): 옷장 「전체보기」를 열기 전에 서버 옷 목록을 맞춘다 — 새로 올라온 옷의 옷장 사진을 아직 못 받았으면 받는 동안 잠깐(최대 8초) 기다린 뒤 열어, 앱을 켠 직후 곧바로 열면 50벌로 고정되던 것을 60벌 전부로 · 스위치 KFS_LIST_SYNC · versionCode 195
@@ -11526,6 +11527,19 @@
       _vt2.addEventListener('click', function (ev) { try { ev.stopPropagation(); openBootSheet(); } catch (e) {} });
       _vt2.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); try { openBootSheet(); } catch (e) {} } });
     }
+  } catch (e) {}
+  // v10.56(O-1096 수정 4): 글자가 커져 맨 위 줄이 모자라면 버전 알약부터 감춘다(버튼 밑으로 깔리지 않게). 기본 크기에서는 일어나지 않는다
+  try {
+    var _tb = document.querySelector('.topbar'), _vt3 = $('appVerTop'), _fitTop = function () {
+      try {
+        if (!_tb || !_vt3) return; _vt3.style.visibility = ''; _vt3.classList.remove('ver-off');
+        var br = _tb.querySelector('.brand'), tr = _tb.querySelector('.top-right'); if (!br || !tr) return;
+        if (_vt3.getBoundingClientRect().right > tr.getBoundingClientRect().left - 4) _vt3.classList.add('ver-off');
+      } catch (e) {}
+    };
+    window.addEventListener('resize', _fitTop); window.addEventListener('load', _fitTop); setTimeout(_fitTop, 300); setTimeout(_fitTop, 1500); setTimeout(_fitTop, 4000); setTimeout(_fitTop, 9000); window.addEventListener('orientationchange', _fitTop); window.addEventListener('pageshow', _fitTop);
+    if (window.MutationObserver) { new MutationObserver(_fitTop).observe(document.documentElement, { attributes: true, attributeFilter: ['data-fs', 'class'] }); if (_vt3) new MutationObserver(_fitTop).observe(_vt3, { childList: true, characterData: true, subtree: true }); }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(_fitTop);
   } catch (e) {}
 
   /* (O-0129) 홈 「오늘 한눈에」 카드(today-card.js)가 쓰는 창구 — 화면 이동·시트·초안만 넘긴다(데이터 쓰기 없음). */
