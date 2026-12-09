@@ -92,7 +92,7 @@
         var p; try { p = v.play(); } catch (e) { p = null; }
         var showFrame = function () {
           if (S.playing !== c) return;
-          if (v.requestVideoFrameCallback) { try { v.requestVideoFrameCallback(function () { begin(); }); } catch (e) { begin(); } after(begin, 400); }
+          if (v.requestVideoFrameCallback) { try { v.requestVideoFrameCallback(function () { begin(); }); } catch (e) { begin(); } after(function () { if (v.readyState >= 2 && v.currentTime > 0) begin(); }, 400); }
           else begin();
         };
         if (p && p.then) p.then(showFrame, function () { S.bad[c.id] = 1; abort('playfail'); }); else showFrame();
@@ -177,6 +177,10 @@
 
     // 첫 영상은 미리 준비(머리 누름이 가장 흔하다) — 소리 없음·화면에는 안 보임
     var first = ofZone('head')[0]; if (first && sw('FX')) after(function () { setSrc(first); }, 600);
+    // 나머지 영상도 홈이 뜬 뒤 미리 받아 둠(숨은 video, 화면에 안 보임)
+    var warm = [];
+    if (sw('FX')) after(function () { clips.forEach(function (c) { if (first && c.id === first.id) return; try { var x = document.createElement('video'); x.muted = true; x.preload = 'auto'; x.setAttribute('playsinline', ''); x.src = c.url; x.load(); warm.push(x); } catch (e) {} }); }, 2500);
+    undo.push(function () { warm.forEach(function (x) { try { x.removeAttribute('src'); x.load(); } catch (e) {} }); warm = []; });
 
     var api = {
       tap: tap, abort: abort, idleNow: idleTick, sync: syncBreath, force: function (id) { var c = byId(id); return c ? play(c, 'test') : false; }, playing: function () { return S.playing ? S.playing.id : ''; }, state: function () { return { playing: S.playing ? S.playing.id : '', bad: Object.keys(S.bad), taps: S.taps.length, vis: S.vis, src: S.srcId, clips: clips.map(function (c) { return c.id; }) }; },
