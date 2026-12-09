@@ -44,13 +44,16 @@
   function calm() { try { return !(w.KChar && KChar.motionOn && KChar.motionOn()) || (w.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return true; } }
 
   /* ---------- 아래에 잠깐 뜨는 한 줄(알림 · 5초 되돌리기) ---------- */
-  function bar(msg, btnLabel, onBtn, ms) {
+  function bar(msg, btnLabel, onBtn, ms, above) {
     clearTimeout(undoT);
     if (!barEl) { barEl = doc.createElement('div'); barEl.id = 'skBar'; barEl.className = 'sk-bar'; barEl.setAttribute('role', 'status'); doc.body.appendChild(barEl); }
     barEl.innerHTML = '<span class="sk-bar-tx">' + esc(msg) + '</span>' + (btnLabel ? '<button type="button" class="sk-bar-btn">' + esc(btnLabel) + '</button>' : '');
     var b = barEl.querySelector('.sk-bar-btn');
     if (b) b.addEventListener('click', function () { barClose(); try { onBtn && onBtn(); } catch (e) {} });
     barEl.classList.add('on');
+    if (above) {      // 단추 판(케이에게 말하기·회의 녹음) 바로 위에 띄운다 — 그 단추를 가리지 않게
+      try { var dk = doc.querySelector('.ky-deck'), r = dk && dk.getBoundingClientRect(); if (r && r.height > 0 && r.top > 70 && r.top < (w.innerHeight || 800)) barEl.style.bottom = Math.round((w.innerHeight || 800) - r.top + 10) + 'px'; } catch (e) {}
+    }
     undoT = setTimeout(barClose, ms || 5000);
   }
   function barClose() { clearTimeout(undoT); if (barEl) { var e = barEl; barEl = null; e.parentNode && e.parentNode.removeChild(e); } }
@@ -189,9 +192,23 @@
         var on = (c.id === 'now' && !now) || c.id === now;
         return '<button type="button" class="sk-card' + (on ? ' on' : '') + (c.bad ? ' bad' : '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-skin-pick="' + c.id + '"' + (c.bad ? ' disabled' : '') + '>' +
           '<span class="sk-pv"><img alt="" loading="lazy" draggable="false" src="' + esc(previewUrl(c.id)) + '"></span>' +
-          '<span class="sk-nm"><b>' + esc(c.name) + '</b><small>' + (c.bad ? '준비 중' : [on ? '<span class="sk-nb">지금 쓰는 중</span>' : '', c.light ? '<span class="sk-nb">밝은 화면만</span>' : ''].filter(Boolean).join(' · ')) + '</small></span></button>';
+          '<span class="sk-nm"><b>' + esc(c.name) + '</b><small>' + (c.bad ? '준비 중' : [on ? '<span class="sk-nb">지금 쓰는 중</span>' : '', c.light ? '<span class="sk-nb">밝은 화면만</span>' : ''].filter(Boolean).join('<span class="sk-sep"> · </span>')) + '</small></span></button>';
       }).join('') + '</div>' +
       '<button type="button" class="btn ghost sk-gohome" data-skin-home>홈에서 보기</button>';
+    sepFix(pane);
+  }
+  // 부제가 두 줄로 꺾이면 줄 끝에 가운뎃점이 남지 않게: 점을 감추고 둘째 말을 아래 줄로 둔다(한 줄이면 「지금 쓰는 중 · 밝은 화면만」 그대로) — 카드 5장 공통
+  function sepFix(pane) {
+    var run = function () {
+      var l = pane.querySelectorAll('.sk-nm small');
+      for (var i = 0; i < l.length; i++) {
+        var sm = l[i], sp = sm.querySelector('.sk-sep'); if (!sp) continue; sm.classList.remove('sk-wrap');
+        var n = sm.querySelectorAll('.sk-nb'); if (n.length < 2 || !n[0].offsetParent) continue;
+        if (n[1].getBoundingClientRect().top > n[0].getBoundingClientRect().bottom - 2) sm.classList.add('sk-wrap');
+      }
+    };
+    try { w.requestAnimationFrame(run); } catch (e) { run(); }
+    if (!pane.__skSep) { pane.__skSep = 1; try { if (w.ResizeObserver) new ResizeObserver(function () { run(); }).observe(pane); else w.addEventListener('resize', run); } catch (e) {} }
   }
   function paneOpen() { paneDraw(); seen(); }
   function paneClick(ev) {
@@ -274,15 +291,14 @@
     }
     set(id, { quiet: true, boot: true });
   }
-  /* O-1130 시험판: 설치(업데이트) 뒤 처음 한 번은 「케이와 함께」가 자동으로 뜨고, 「돌아가기」 줄을 10초 보여 준다(꺼진 채로 드리지 않기 위해). 그 뒤로는 고르기에서 왔다 갔다 — 같은 판에서는 다시 바꾸지 않는다. */
+  /* O-1130 시험판: 이 기기에서 평생 한 번만, 「케이와 함께」가 자동으로 뜨고 「돌아가기」 줄을 10초 보여 준다(꺼진 채로 드리지 않기 위해). 앱 번호와 무관한 저장 값이라 다음 판에서도 다시 바꾸지 않는다. 그 뒤로는 고르기에서 왔다 갔다. */
   function autoKay() {
     try {
       if (!usable('kay') || U.pcLayout()) return;
-      var bd = build(); if (lsGet(LS_KAYAUTO) === bd) return;
-      var prev = cur ? cur.id : (lsGet(LS) || ''); if (prev === 'kay') { lsSet(LS_KAYAUTO, bd); return; }
-      lsSet(LS_KAYAUTO, bd);
+      if (lsGet(LS_KAYAUTO)) return;
+      var prev = cur ? cur.id : (lsGet(LS) || ''); lsSet(LS_KAYAUTO, '1'); if (prev === 'kay') return;
       set('kay', { quiet: true }).then(function (ok) {
-        if (ok) bar('새 모습이에요', prev ? '이전 모습으로 돌아가기' : '지금 디자인으로 돌아가기', function () { set(prev || 'now', { quiet: true }); }, 10000);
+        if (ok) bar('새 모습이에요', prev ? '이전 모습으로 돌아가기' : '지금 디자인으로 돌아가기', function () { set(prev || 'now', { quiet: true }); }, 10000, true);
       });
     } catch (e) {}
   }

@@ -25,7 +25,7 @@
        __skinB 는 앱 번호가 바뀌면 같이 바뀌어 감시 횟수를 새로 센다. */
     try {
       var _skB = localStorage.getItem('smart_skin_build') || '0', _sk = localStorage.getItem('smart_skin'); window.__skinB = _skB;   /* 판 번호는 js/skin-core.js 가 화면의 앱 번호(APP_VERSION)에서 읽어 'smart_skin_build' 에 적어 둔다 — 여기에 번호를 적지 않는다 */
-      if (_sk === 'outfit' || _sk === 'room' || _sk === 'cover') {
+      if (_sk === 'outfit' || _sk === 'room' || _sk === 'cover' || _sk === 'kay') {
         var _skT = null; try { _skT = JSON.parse(localStorage.getItem('smart_skin_try') || 'null'); } catch (e) {}
         var _skN = (_skT && _skT.id === _sk && _skT.b === _skB) ? (_skT.n || 1) + 1 : 1;
         if (_skN >= 2) { localStorage.removeItem('smart_skin'); localStorage.removeItem('smart_skin_try'); localStorage.setItem('smart_skin_fell', _sk); }

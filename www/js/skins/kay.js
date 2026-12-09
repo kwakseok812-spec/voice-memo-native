@@ -197,7 +197,11 @@
     var o = (M.over && M.over.until > Date.now()) ? M.over : null, t = o ? o.text : I.t, s = o ? '' : I.s, kind = o ? 'say' : I.kind, key = kind + '|' + t + '|' + s;
     M.bubKind = I.kind;
     if (L.bubk === key) return; L.bubk = key;
+    // 반응 글로 바뀌어도 말풍선 높이는 그대로(글은 세로 가운데) — 높이가 줄면 장면이 위로 밀려 올라가고 커져 보인다
+    if (o && !M.lockH) { M.lockH = parseFloat(getComputedStyle(b).height) || b.offsetHeight; b.style.minHeight = M.lockH + 'px'; }
     var bt = H.q('.ky-bt'), bs = H.q('.ky-bs'); bt.textContent = t; bs.textContent = s; bs.hidden = !s;
+    if (!o && M.lockH) { M.lockH = 0; b.style.minHeight = ''; }
+    if (!o) L.infok = kind + '|' + t + '|' + s;
     b.classList.toggle('over', !!o); b.setAttribute('data-kind', kind);
     if (o && !U().calm()) { b.classList.remove('swap'); void b.offsetWidth; b.classList.add('swap'); }
   }
@@ -216,7 +220,7 @@
     set('more', q('.ky-mtx'), parts.join(' · '));
     el.classList.toggle('has-prog', m.progOn); el.classList.toggle('has-say', m.sayOn);
     paintAll();
-    var sig = [L.dt, L.greet, L.oname, L.why, L.wxb, L.wxs, L.bubk, m.sayOn ? 'S' : '', m.progOn ? 'P' : '', L.more].join('|'); if (L.sig !== sig) { L.sig = sig; fitHome(); }
+    var sig = [L.dt, L.greet, L.oname, L.why, L.wxb, L.wxs, L.infok, m.sayOn ? 'S' : '', m.progOn ? 'P' : '', L.more].join('|'); if (L.sig !== sig) { L.sig = sig; fitHome(); }
   }
   // 아래쪽 모두 보기(지금 홈의 보이는 단추를 자동으로 모은다)
   function paintAll() {
@@ -245,16 +249,37 @@
     // 말풍선 꼬리: 접은 화면에서는 머리 가로 위치를 가리킨다(장식 — 틀려도 글을 가리지 않는다)
     var b = H.q('.ky-bub'), br = b.getBoundingClientRect(), sr = st.getBoundingClientRect();
     if (!wide && br.width) { var hx = sr.left + left + cx * Dw - br.left; hx = Math.max(26, Math.min(br.width - 26, hx)); b.style.setProperty('--ky-tail', Math.round(hx) + 'px'); }
+    try { edgeGrad(H); } catch (e) {}
     if (w.SkinAlive && M.alv && M.alv.sync) M.alv.sync();
+  }
+  // 장면 칸 바탕: 그림 좌우 가장자리(칸의 왼쪽·오른쪽 끝이 닿는 자리)의 색을 세로로 뽑아 그라데이션으로 깐다 — 스튜디오 벽·바닥이 칸 끝(그림 위·아래 빈 곳 포함)까지 이어져 네모 판으로 안 보이게
+  function edgeGrad(H) {
+    var g = M.geom, im = H.still; if (!g || !im.naturalWidth) return;
+    var CW = 120, CH = 64, c = M.cv || (M.cv = doc.createElement('canvas')); c.width = CW; c.height = CH; var x = c.getContext('2d'); x.drawImage(im, 0, 0, CW, CH);
+    var cl = function (v) { return Math.max(0, Math.min(CW - 2, Math.round(v * CW))); };
+    var xl = cl((6 - g.left) / g.Dw), xr = cl((g.Ws - 6 - g.left) / g.Dw), st = [];
+    for (var i = 0; i < CH; i += 4) {
+      var a = [0, 0, 0], n = 0;
+      [xl, xr].forEach(function (cx) { var d = x.getImageData(cx, i, 2, 4).data; for (var k = 0; k < d.length; k += 4) { a[0] += d[k]; a[1] += d[k + 1]; a[2] += d[k + 2]; n++; } });
+      st.push(K.r2h([a[0] / n, a[1] / n, a[2] / n]));
+    }
+    var N = st.length, parts = [st[0] + ' 0'];
+    st.forEach(function (hx, j) { parts.push(hx + ' ' + (g.top + (j + .5) / N * g.Dh).toFixed(1) + 'px'); });
+    parts.push(st[N - 1] + ' 100%');
+    H.stage.style.setProperty('--ky-grad', 'linear-gradient(to bottom,' + parts.join(',') + ')');
   }
 
   // 알약 줄: 모자라면 ① 옷 이유 통째로 숨김 → ② 날씨 덧붙임(체감) 통째로 숨김 → ③ 두 줄로 내림 → ④ 그래도 한 알약이 넘으면 날씨 알약 숨김 → ⑤ 옷 이름만 말줄임. 반쯤 잘린 덧붙임은 없다.
+  // 글이 칸보다 길어 말줄임(…)이 붙었는가 — 글 자체의 폭을 재서 칸 폭과 견준다(scrollWidth 는 정수로 반올림되어 1px 짧은 경우를 놓친다)
+  function clipped(e) {
+    try { var r = doc.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.3; } catch (x) { return e.scrollWidth > e.clientWidth; }
+  }
   function fitPills(H) {
     var el = H.el, pl = H.q('.ky-pills'); ['pw-why', 'pw-feel', 'pw-wrap', 'pw-wx'].forEach(function (c) { el.classList.remove(c); });
     if (pl.hidden) return;
     var over = function () {
       if (pl.scrollWidth > pl.clientWidth + 1) return true;
-      var l = pl.querySelectorAll('.ky-on,.ky-why,.ky-wc,.ky-wf'); for (var i = 0; i < l.length; i++) { var e = l[i]; if (e.offsetParent && e.scrollWidth > e.clientWidth + 1) return true; }
+      var l = pl.querySelectorAll('.ky-on,.ky-why,.ky-wc,.ky-wf'); for (var i = 0; i < l.length; i++) { var e = l[i]; if (e.offsetParent && clipped(e)) return true; }
       return false;
     };
     if (!over()) return;
@@ -303,6 +328,7 @@
     repaint: function () { if (M && M.home) paintHome(); },
     state: function () { return M ? { home: !!M.home, geom: M.geom || null, bg: M.bg || '', bubKind: M.bubKind, info: M.info || null, alive: M.alv ? M.alv.state() : null, scene: M.scene ? { url: M.scene.url, full: M.scene.full, cfg: !!M.scene.cfg } : null, tight: M.home ? M.home.el.getAttribute('data-tight') : '' } : null; },
     force: function (id) { return M && M.alv && M.alv.force ? M.alv.force(id) : false; },   // 시험 전용
-    tap: function (zone) { return M && M.alv ? M.alv.tap(zone) : 'none'; }
+    tap: function (zone) { return M && M.alv ? M.alv.tap(zone) : 'none'; },
+    idle: function () { return M && M.alv && M.alv.idleNow ? M.alv.idleNow() : null; }      // 시험 전용
   };
 })(window);

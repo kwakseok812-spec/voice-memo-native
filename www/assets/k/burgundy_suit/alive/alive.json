@@ -10,7 +10,7 @@
    "ask":   { "day": "말씀하실 일 있으세요?" }
  },
  "clips": [
-  { "id": "bow",  "file": "../bow.mp4",  "frames": 101, "back": 95, "dx": 0, "dy": 0, "zone": "head" },
-  { "id": "bow2", "file": "../bow2.mp4", "frames": 105, "back": 99, "dx": 0, "dy": 0, "zone": "body", "idle": true }
+  { "id": "bow",  "file": "../bow.mp4",  "frames": 101, "back": 101, "dx": 0, "dy": 0, "zone": ["head", "body"], "idle": true },
+  { "id": "bow2", "file": "../bow2.mp4", "frames": 105, "back": 105, "dx": 0, "dy": 0, "zone": "third" }
  ]
 }

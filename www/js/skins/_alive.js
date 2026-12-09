@@ -11,7 +11,7 @@
       THIRD_MS = 30000,       // 「30초 안에 세 번째」
       RAPID_N = 5, RAPID_MS = 4000,   // 빠른 연타
       IDLE_AFTER = 120000, IDLE_GAP = 600000, IDLE_TICK = 15000,   // 한가할 때 스스로 움직임: 2분 넘게 아무 일 없고, 10분에 한 번 이하
-      FADE_MS = 260, START_WAIT = 1600, MOVE_PX = 10, TAP_MS = 700;
+      FADE_MS = 400, START_WAIT = 1600, MOVE_PX = 10, TAP_MS = 700;
   var HIS = [];               // 시험용 기록(메모리에만, 서버 0)
 
   function now() { try { return w.performance.now(); } catch (e) { return Date.now(); } }   // 단조 시계(기기 시각이 바뀌어도 쉬는 시간·30초 판정이 흔들리지 않게)
@@ -27,7 +27,7 @@
       var c = { raw: j, outfit: j.outfit || '', fps: fps, w: (j.ratio && j.ratio[0]) || 720, h: (j.ratio && j.ratio[1]) || 1280, still: j.still ? new URL(j.still, base).href : '', geo: j.geometry || {}, says: j.says || {}, clips: [] };
       (j.clips || []).forEach(function (k) {
         if (!k || !k.id || !k.file) return;
-        c.clips.push({ id: k.id, url: new URL(k.file, base).href, frames: k.frames || 0, back: k.back || k.frames || 0, dx: +k.dx || 0, dy: +k.dy || 0, zone: k.zone || 'body', idle: !!k.idle, say: k.say || '' });
+        c.clips.push({ id: k.id, url: new URL(k.file, base).href, frames: k.frames || 0, back: k.back || k.frames || 0, dx: +k.dx || 0, dy: +k.dy || 0, zone: [].concat(k.zone || 'body'), idle: !!k.idle, say: k.say || '' });
       });
       return c;
     }).catch(function () { return null; });
@@ -37,7 +37,7 @@
      o = { ctx, stage, media, still, vid, cfg, blocked():'' 또는 이유, zoneAt(x,y):'head'|'body'|'hands'|'', k():그림 배율(화면 px / 원본 px), say(text,ms), pulse(), scroll(), visible():장면이 보이는가 } */
   function create(o) {
     var cfg = o.cfg, v = o.vid, media = o.media, stage = o.stage, ctx = o.ctx;
-    var S = { playing: null, taps: [], lastEnd: -1e9, lastTap: -1e9, lastIdle: -1e9, bodyIx: 0, idleIx: 0, bad: {}, vis: true, destroyed: false, pend: null, srcId: '' };
+    var S = { playing: null, taps: [], lastEnd: -1e9, lastTap: now(), lastIdle: -1e9,   /* lastTap: 만든 때부터 2분을 센다(처음부터 한가한 것으로 치지 않는다) */ bodyIx: 0, idleIx: 0, bad: {}, vis: true, destroyed: false, pend: null, srcId: '' };
     var timers = [], undo = [];
     function lon(t, ev, fn) { t.addEventListener(ev, fn); undo.push(function () { t.removeEventListener(ev, fn); }); }
     var ctx0 = ctx; ctx = { on: function (t, ev, fn) { lon(t, ev, fn); }, done: function (fn) { undo.push(fn); } };
@@ -47,7 +47,7 @@
     var clips = (cfg && cfg.clips) || [];
     function byId(id) { for (var i = 0; i < clips.length; i++) if (clips[i].id === id) return clips[i]; return null; }
     function ok(c) { return c && !S.bad[c.id]; }
-    function ofZone(z) { return clips.filter(function (c) { return c.zone === z && ok(c); }); }
+    function ofZone(z) { return clips.filter(function (c) { return c.zone.indexOf(z) >= 0 && ok(c); }); }
     function fallback() { return ofZone('head')[0] || ofZone('third')[0] || null; }       // 몸 반응 영상이 하나도 안 남으면 손 흔들기
 
     function say(zoneKey, text) { try { o.say(text, 3600); } catch (e) {} HIS.push({ t: now(), say: zoneKey }); }
@@ -179,7 +179,7 @@
     var first = ofZone('head')[0]; if (first && sw('FX')) after(function () { setSrc(first); }, 600);
 
     var api = {
-      tap: tap, abort: abort, sync: syncBreath, force: function (id) { var c = byId(id); return c ? play(c, 'test') : false; }, playing: function () { return S.playing ? S.playing.id : ''; }, state: function () { return { playing: S.playing ? S.playing.id : '', bad: Object.keys(S.bad), taps: S.taps.length, vis: S.vis, src: S.srcId, clips: clips.map(function (c) { return c.id; }) }; },
+      tap: tap, abort: abort, idleNow: idleTick, sync: syncBreath, force: function (id) { var c = byId(id); return c ? play(c, 'test') : false; }, playing: function () { return S.playing ? S.playing.id : ''; }, state: function () { return { playing: S.playing ? S.playing.id : '', bad: Object.keys(S.bad), taps: S.taps.length, vis: S.vis, src: S.srcId, clips: clips.map(function (c) { return c.id; }) }; },
       destroy: function () {
         S.destroyed = true; undo.forEach(function (f) { try { f(); } catch (e) {} }); undo = []; timers.forEach(clearTimeout); if (S.watch) clearInterval(S.watch); if (S.pend) clearTimeout(S.pend);
         try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} v.classList.remove('on'); media.classList.remove('rx', 'breath'); stage.classList.remove('dn');
