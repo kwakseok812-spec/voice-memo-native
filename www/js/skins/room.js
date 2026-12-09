@@ -109,7 +109,7 @@
     var H = M && M.home; if (!H) return; var el = H.el, q = H.q, L = H.last, m = K.model(M);
     var set = function (key, node, val, html) { if (L[key] === val) return; L[key] = val; if (html) node.innerHTML = val; else node.textContent = val; };
     var lt = phaseOf(); if (el.getAttribute('data-lt') !== lt) el.setAttribute('data-lt', lt);
-    set('date', q('.rm-dt'), '<span>' + m.mon + '월 ' + m.day + '일 ' + m.wd + '요일</span> <span class="nb">· ' + m.time + '</span>', true); set('greet', q('.rm-h1'), m.greet, true);
+    set('date', q('.rm-dt'), '<span>' + m.mon + '월 ' + m.day + '일 ' + m.wd + '요일</span> <span class="nb"><span class="dot">·</span> ' + m.time + '</span>', true); set('greet', q('.rm-h1'), m.greet, true);
     var fr = q('.rm-frame'); fr.hidden = !m.outfit;
     if (m.outfit) { set('oname', q('.rm-on'), m.outfit.name); set('why', q('.rm-fw'), m.why); q('.rm-fw').hidden = !m.why; }
     // 케이 그림(자세) — 그림 크기가 자세마다 달라서 투명 영역을 재서 자리를 잡는다
@@ -196,11 +196,18 @@
 
   // 화면 높이에 맞춰 방 높이를 정하고, 왼쪽 글이 넘치면 한 가지씩 줄인다(옷 이유 → 우산·체감 → 말풍선 → 날씨).
   // 녹음 단추 · 문제 알림 줄 · 진행 중 메모는 어떤 단계에서도 줄이지 않는다
+  // 날짜 줄이 두 줄로 넘어가면 둘째 줄 맨 앞의 가운뎃점(·)을 뺀다(한 줄일 때는 「… 수요일 · 08:12」 그대로)
+  function fixDate(H) {
+    var d = H.q('.rm-dt'); if (!d) return; d.classList.remove('wrap');
+    var a = d.children[0], b = d.children[1]; if (!a || !b) return;
+    var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); if (ra.height < 1 || rb.height < 1) return;
+    if (rb.top >= ra.bottom - 2) d.classList.add('wrap');
+  }
   function fitHome() {
     var H = M && M.home; if (!H) return; var el = H.el, W = el.clientWidth || w.innerWidth || 390, vh = w.innerHeight || 800, wide = W >= 700;
     var Rh = wide ? Math.min(560, Math.max(440, Math.round(vh * .5))) : Math.min(470, Math.max(390, Math.round(vh * .5)));
     if (el.style.getPropertyValue('--rm-r') !== Rh + 'px') el.style.setProperty('--rm-r', Rh + 'px');   // 방 높이는 알림이 있어도 그대로 — 알림은 방 밖(말하기 줄 아래)에 쌓인다
-    placeFig(); fitCol(H);
+    placeFig(); fitCol(H); fixDate(H);
     var lf = H.q('.rm-left'), t = 0, on = {}, apply = function () { TIGHT.forEach(function (c) { el.classList.toggle(c, !!on[c]); }); };
     apply();
     for (var i = 0; i < TIGHT.length && lf.scrollHeight > lf.clientHeight + 2; i++) { on[TIGHT[i]] = 1; apply(); t++; }

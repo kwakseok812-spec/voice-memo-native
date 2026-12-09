@@ -38,6 +38,8 @@ html[data-skin="room"] .btn:not(.ghost){ background:var(--sk-acc); color:var(--s
 .rm-greet { flex:none; width:max-content; }
 .rm-greet .rm-dt { font-size:calc(12.5px * var(--fsx,1)); font-weight:700; color:var(--rm-mut); }
 .rm-greet .rm-dt .nb { white-space:nowrap; }
+.rm-greet .rm-dt.wrap .dot { display:none; }
+.rm-greet .rm-dt.wrap .nb { display:block; }
 .rm-h1 { margin:5px 0 0; font-size:calc(22px * var(--fsx,1)); line-height:1.3; font-weight:800; letter-spacing:-.5px; color:var(--rm-ink); font-family:"Batang","Noto Serif KR","Nanum Myeongjo",serif; }
 .rm-h1 em { font-style:normal; color:var(--rm-acc); }
 .rm-left { position:absolute; left:16px; padding:4px; box-sizing:border-box; top:14px; bottom:14px; width:46%; z-index:4; display:flex; flex-direction:column; align-items:flex-start; gap:10px; pointer-events:none; overflow:hidden; }
@@ -55,7 +57,7 @@ html[data-skin="room"] .btn:not(.ghost){ background:var(--sk-acc); color:var(--s
 .rm-wx .rm-t { display:block; font-size:calc(21px * var(--fsx,1)); font-weight:800; line-height:1.1; font-family:"Batang","Noto Serif KR",serif; }
 .rm-wx .rm-c { display:block; font-size:calc(12.5px * var(--fsx,1)); font-weight:700; color:var(--rm-mut); }
 .rm-wx .rm-s { display:block; font-size:calc(11.5px * var(--fsx,1)); font-weight:600; color:var(--rm-mut); line-height:1.35; }
-.rm-bub { all:unset; box-sizing:border-box; flex:none; position:relative; max-width:100%; padding:8px 12px; border-radius:14px 14px 4px 14px; background:rgba(255,252,248,.94); color:#2f2022; font-size:calc(12.8px * var(--fsx,1)); font-weight:700; line-height:1.38; box-shadow:0 6px 16px rgba(80,40,34,.2); cursor:pointer; min-height:44px; }
+.rm-bub { all:unset; box-sizing:border-box; flex:none; position:relative; max-width:100%; padding:8px 12px; border-radius:14px 14px 4px 14px; background:rgba(255,252,248,.94); color:#2f2022; font-size:calc(12.8px * var(--fsx,1)); font-weight:700; line-height:1.38; box-shadow:0 6px 16px rgba(80,40,34,.2); cursor:pointer; min-height:44px; word-break:keep-all; overflow-wrap:break-word; }
 .rm-bub[hidden] { display:none; }
 .rm-bub small { display:block; font-size:calc(11px * var(--fsx,1)); font-weight:700; color:#6a5250; }
 .rm-bub:after { content:""; position:absolute; right:-6px; bottom:9px; border:6px solid transparent; border-left-color:rgba(255,252,248,.94); border-right:0; }

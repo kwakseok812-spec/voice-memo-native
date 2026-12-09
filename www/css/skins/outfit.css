@@ -161,6 +161,8 @@ html[data-skinfab="velvet"] .sk-home { --sk-tex:radial-gradient(rgba(255,255,255
 html[data-skinfab="basic"] .sk-home { --sk-tex:linear-gradient(135deg,rgba(255,255,255,.28),transparent 55%); }
 .sk-home .sk-on { font-size:calc(17px * var(--fsx,1)); font-weight:700; line-height:1.25; color:var(--sk-ink); word-break:keep-all; overflow-wrap:break-word; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 .sk-home .sk-date .nb { white-space:nowrap; }
+.sk-home .sk-date.wrap .dot { display:none; }
+.sk-home .sk-date.wrap .nb { display:block; }
 .sk-home .sk-why { font-size:calc(12.5px * var(--fsx,1)); color:var(--sk-sub); line-height:1.4; word-break:keep-all; }
 .sk-home .sk-why[hidden] { display:none; }
 
