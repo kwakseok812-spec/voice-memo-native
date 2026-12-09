@@ -175,7 +175,7 @@
     // 왼쪽 카드 줄은 케이 몸통(머리 가운데 ± 머리 폭)을 넘지 않게 — 팔·손이 카드 뒤로 들어가는 것은 괜찮다
     var lw = Math.round(W * .46);
     if (!ph && a.hw) { var tl = left + a.cx * wpx - SHOULDER * a.hw * wpx; lw = Math.round(Math.max(120, Math.min(W * .46, tl - 20 - 6))); }
-    var lf = H.q('.rm-left'); if (lf && lf.style.width !== lw + 'px') lf.style.width = lw + 'px';
+    var lf = H.q('.rm-left'); if (lf && lf.style.width !== (lw + 8) + 'px') lf.style.width = (lw + 8) + 'px';   // 안쪽 여백 4px씩(카드 테두리 그림자가 잘리지 않게)
     M.placed = { left: left, top: top, w: wpx, h: hpx, y0px: top + a.y0 * hpx, R: R, W: W, lw: lw, headpx: a.hw ? a.hw * wpx : 0 };
   }
 

@@ -86,6 +86,13 @@
     if (tc) h.move(tc, q('.cv-more'));
     h.move(rec, q('.cv-recw'));
     var H = M.home = { el: el, q: q, h: h, ctx: ctx, last: {} };
+    // 진행 중인 메모 판: 화보에서는 접힌 채로 시작. 머리줄을 누르면 여기서만 펼침·접힘(앱의 저장값은 안 건드림 — 앱 쪽 누름 처리로 안 넘긴다)
+    var pfSet = function (f) { el.classList.toggle('cv-pf', f); var ph = $('homeProgHead'); if (ph) ph.setAttribute('aria-expanded', f ? 'false' : 'true'); fitHome(); };
+    el.classList.add('cv-pf');
+    h.on(el, 'click', function (ev) { var t = ev.target; if (t && t.closest && t.closest('#homeProgHead')) { ev.stopPropagation(); ev.preventDefault(); pfSet(!el.classList.contains('cv-pf')); } }, true);
+    var phd = $('homeProgHead'); if (phd) h.observe(phd, { attributes: true, attributeFilter: ['aria-expanded'] }, function () { var want = el.classList.contains('cv-pf') ? 'false' : 'true'; if (phd.getAttribute('aria-expanded') !== want) phd.setAttribute('aria-expanded', want); });
+    if (phd) phd.setAttribute('aria-expanded', 'false');
+    if (phd) h.done(function () { var pf = false; try { pf = localStorage.getItem('smart_prog_fold') === '1'; } catch (e) {} phd.setAttribute('aria-expanded', pf ? 'false' : 'true'); });   // 끌 때 머리줄 표시를 앱의 저장값대로 되돌림
     var opt = { toggleAll: function () { setToc(!M.toc); }, closeAll: function () { if (M.toc) setToc(false); } };
     h.on(el, 'click', function (ev) {
       var t = ev.target, b;

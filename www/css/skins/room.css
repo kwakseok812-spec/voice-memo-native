@@ -39,10 +39,11 @@ html[data-skin="room"] .btn:not(.ghost){ background:var(--sk-acc); color:var(--s
 .rm-greet .rm-dt { font-size:12.5px; font-weight:700; color:var(--rm-mut); }
 .rm-h1 { margin:5px 0 0; font-size:22px; line-height:1.3; font-weight:800; letter-spacing:-.5px; color:var(--rm-ink); font-family:"Batang","Noto Serif KR","Nanum Myeongjo",serif; }
 .rm-h1 em { font-style:normal; color:var(--rm-acc); }
-.rm-left { position:absolute; left:20px; top:96px; bottom:14px; width:46%; z-index:4; display:flex; flex-direction:column; align-items:flex-start; gap:10px; pointer-events:none; overflow:hidden; }
+.rm-left { position:absolute; left:16px; padding:4px; box-sizing:border-box; top:96px; bottom:14px; width:46%; z-index:4; display:flex; flex-direction:column; align-items:flex-start; gap:10px; pointer-events:none; overflow:hidden; }
 .rm-left > * { pointer-events:auto; }
-.rm-frame { all:unset; box-sizing:border-box; flex:none; width:132px; padding:7px 9px 8px; border-radius:6px; cursor:pointer; background:linear-gradient(#fffaf4,#f1e3d6); box-shadow:0 5px 12px rgba(60,30,24,.28),0 0 0 3px #b98a62,0 0 0 4px rgba(60,30,20,.25); color:#3a2829; min-height:44px; }
+.rm-frame { all:unset; box-sizing:border-box; flex:none; width:min(132px,100%); padding:7px 9px 8px; border-radius:6px; cursor:pointer; background:linear-gradient(#fffaf4,#f1e3d6); box-shadow:0 5px 12px rgba(60,30,24,.28),0 0 0 3px #b98a62,0 0 0 4px rgba(60,30,20,.25); color:#3a2829; min-height:44px; }
 .rm-frame[hidden] { display:none; }
+.rm-frame b, .rm-frame .rm-fw { word-break:keep-all; overflow-wrap:break-word; }
 .rm-frame small { display:block; font-size:10.5px; font-weight:700; color:#6a5250; }
 .rm-frame b { display:block; font-size:13.5px; line-height:1.25; }
 .rm-frame .rm-sw { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--rm-acc); margin-right:5px; vertical-align:-1px; }
@@ -71,7 +72,8 @@ html.k-calm .rm-fig, html[data-motion="off"] .rm-fig { animation:none !important
 .rm-say, .rm-prog { display:none; }
 .rm-home.has-say .rm-say, .rm-home.has-prog .rm-prog { display:block; }
 .rm-say #homeSay:not(.ksay-on) { display:none; }
-.rm-prog #homeProgress { max-height:34vh; overflow:auto; }
+.rm-prog #homeProgress { max-height:34vh; overflow:auto; padding:2px 14px 10px; }
+.rm-alerts #homeProgress .sec-title { margin-top:8px; }
 .rm-alerts #homeSay, .rm-alerts #homeProgress { margin:0; background:var(--rm-glass); border:1px solid var(--rm-glass-b); border-radius:14px; box-shadow:0 6px 16px rgba(20,10,10,.28); }
 .rm-alerts #homeSay { padding:8px 12px; color:var(--rm-ink); }
 

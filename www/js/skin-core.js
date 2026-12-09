@@ -186,7 +186,7 @@
         var on = (c.id === 'now' && !now) || c.id === now;
         return '<button type="button" class="sk-card' + (on ? ' on' : '') + (c.bad ? ' bad' : '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-skin-pick="' + c.id + '"' + (c.bad ? ' disabled' : '') + '>' +
           '<span class="sk-pv"><img alt="" loading="lazy" draggable="false" src="' + esc(previewUrl(c.id)) + '"></span>' +
-          '<span class="sk-nm"><b>' + esc(c.name) + '</b><small>' + (c.bad ? '준비 중' : [on ? '지금 쓰는 중' : '', c.light ? '밝은 화면만' : ''].filter(Boolean).join(' · ')) + '</small></span></button>';
+          '<span class="sk-nm"><b>' + esc(c.name) + '</b><small>' + (c.bad ? '준비 중' : [on ? '<span class="sk-nb">지금 쓰는 중</span>' : '', c.light ? '<span class="sk-nb">밝은 화면만</span>' : ''].filter(Boolean).join(' · ')) + '</small></span></button>';
       }).join('') + '</div>' +
       '<button type="button" class="btn ghost sk-gohome" data-skin-home>홈에서 보기</button>';
   }
