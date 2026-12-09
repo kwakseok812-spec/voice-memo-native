@@ -7,7 +7,7 @@
   function $(id) { return doc.getElementById(id); }
   function U() { return w.Skin.util; }
   var M = null, chgOn = false;
-  var TIGHT = ['tt-why', 'tt-rows', 'tt-ev3', 'tt-ev2', 'tt-num', 'tt-wx', 'tt-look', 'tt-greet'];   // 자리가 모자라면 덜 중요한 것부터 접는다: 옷 이유 → 바로가기 → 나머지 일정 → 날짜 숫자 줄임 → 날씨 → 옷 이름
+  var TIGHT = ['tt-why', 'tt-ev3', 'tt-rows', 'tt-ev2', 'tt-num', 'tt-wx', 'tt-look', 'tt-greet'];   // 자리가 모자라면 덜 중요한 것부터 접는다: 옷 이유 → 나머지 일정(전에 숨기던 것) → 바로가기 → 날짜 숫자 줄임 → 날씨 → 옷 이름
 
   function curOutfit() { try { return (w.KChar && KChar.outfit) ? KChar.outfit() : null; } catch (e) { return null; } }
   function paint() {

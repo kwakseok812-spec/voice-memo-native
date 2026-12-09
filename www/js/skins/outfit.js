@@ -220,8 +220,8 @@
     var f = null; try { f = (w.KDoor && KDoor.facts) ? KDoor.facts() : null; } catch (e) { f = null; }
     var set = function (key, node, val, html) { if (L[key] === val) return; L[key] = val; if (html) node.innerHTML = val; else node.textContent = val; };
     // 인사 · 날짜
-    var d = new Date(), dl = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WD[d.getDay()] + '요일 · ' + two(d.getHours()) + ':' + two(d.getMinutes());
-    set('date', q('.sk-date'), dl);
+    var d = new Date(), dl = '<span>' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WD[d.getDay()] + '요일</span> <span class="nb">· ' + two(d.getHours()) + ':' + two(d.getMinutes()) + '</span>';
+    set('date', q('.sk-date'), dl, true);   // 「· 08:12」는 한 덩어리 — 줄이 넘어가도 점이 줄 끝에 혼자 남지 않는다
     set('greet', q('.sk-h1'), f ? f.greet : ($('homeGreet') ? $('homeGreet').innerHTML : '안녕하세요, <em>대표님</em>'), true);
     // 오늘의 옷
     var o = f && f.outfit; var oc = q('.sk-oc');
@@ -305,7 +305,7 @@
   // 화면 높이에 맞춰 겉모습 홈의 높이를 정하고, 모자라면 아래 순서대로 한 가지씩 줄인다.
   //   날씨 체감·우산 → 바로가기 칩 → 천 조각 작게 → 옷 이유 → 일정 2건만 → 말풍선 → 날씨 → 일정 1건만 → 날짜 줄
   //   녹음 단추 · 문제 알림 줄(#homeSay) · 못 올린 녹음/진행 중 메모(#homeProgress)는 어떤 단계에서도 줄이지 않는다(가리지 않는다)
-  var TIGHT = ['tt-quick', 'tt-ev2', 'tt-ev1', 'tt-why', 'tt-sub', 'tt-sw', 'tt-tip', 'tt-wx', 'tt-oc', 'tt-date', 'tt-greet', 'tt-bub'];   // 앞 셋은 아래 일정 판을 줄여 무대를 넓히고, 뒤 여섯은 왼쪽 글을 줄인다(체감 줄 → 견본 → 우산 한 줄 → 옷 이유 → 말풍선 → 날씨 → 날짜 순)
+  var TIGHT = ['tt-quick', 'tt-ev2', 'tt-ev1', 'tt-sws', 'tt-sub', 'tt-tip', 'tt-why', 'tt-sw', 'tt-wx', 'tt-date', 'tt-oc', 'tt-greet', 'tt-bub'];   // 앞 셋은 아래 일정 판을 줄여 무대를 넓히고, 뒤 여섯은 왼쪽 글을 줄인다(견본 작게 → 체감 줄 → 우산 한 줄 → 옷 이유 → 견본 숨김 → 날씨 → 날짜 → 옷 이름 → 인사 → 말풍선 순: 옷 이름은 날씨보다 오래 남긴다)
   // 왼쪽 글 덩어리마다, 케이 몸(그림의 줄마다 윤곽 sl)에서 8px 이상 떨어지게 가로 폭을 정한다. 폭이 줄면 높이가 바뀌므로 몇 번 되풀이한다
   function fitCols(H) {
     var lf = H.q('.sk-left'), kay = H.q('.sk-kay'), img = H.q('.sk-fig'), A = M.alpha, kids = lf.children, i, it;

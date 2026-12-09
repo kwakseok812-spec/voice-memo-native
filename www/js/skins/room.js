@@ -109,7 +109,7 @@
     var H = M && M.home; if (!H) return; var el = H.el, q = H.q, L = H.last, m = K.model(M);
     var set = function (key, node, val, html) { if (L[key] === val) return; L[key] = val; if (html) node.innerHTML = val; else node.textContent = val; };
     var lt = phaseOf(); if (el.getAttribute('data-lt') !== lt) el.setAttribute('data-lt', lt);
-    set('date', q('.rm-dt'), m.dateLine); set('greet', q('.rm-h1'), m.greet, true);
+    set('date', q('.rm-dt'), '<span>' + m.mon + '월 ' + m.day + '일 ' + m.wd + '요일</span> <span class="nb">· ' + m.time + '</span>', true); set('greet', q('.rm-h1'), m.greet, true);
     var fr = q('.rm-frame'); fr.hidden = !m.outfit;
     if (m.outfit) { set('oname', q('.rm-on'), m.outfit.name); set('why', q('.rm-fw'), m.why); q('.rm-fw').hidden = !m.why; }
     // 케이 그림(자세) — 그림 크기가 자세마다 달라서 투명 영역을 재서 자리를 잡는다
