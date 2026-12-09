@@ -2690,8 +2690,8 @@ html.rec-v2.rec-chip .rec-indicator.paused{background-color:#F59E0B !important}
 .sk-card .sk-nb{white-space:nowrap}
 
 .sk-gohome{margin-top:4px}
-.sk-bar{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10000;display:flex;align-items:center;gap:12px;max-width:92%;padding:6px 8px 6px 16px;border-radius:16px;background:rgba(10,14,30,.94);color:#fff;font-size:14.5px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:skBarIn .22s ease both}
-.sk-bar-btn{border:0;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-weight:800;min-height:44px;padding:0 16px;border-radius:12px;cursor:pointer}
+.sk-bar{width:max-content;word-break:keep-all;overflow-wrap:break-word;position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10000;display:flex;align-items:center;gap:12px;max-width:92%;padding:6px 8px 6px 16px;border-radius:16px;background:rgba(10,14,30,.94);color:#fff;font-size:14.5px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:skBarIn .22s ease both}
+.sk-bar-btn{white-space:nowrap;border:0;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-weight:800;min-height:44px;padding:0 16px;border-radius:12px;cursor:pointer}
 .sk-bar-btn:focus-visible{outline:2px solid #fff}
 @keyframes skBarIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.sk-bar{animation:none}}

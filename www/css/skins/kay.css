@@ -1,0 +1,163 @@
+/* O-1130 겉모습 「케이와 함께」(kay) — 밝은 쪽 고정. 홈 바탕색(--ky-bg)은 js/skins/kay.js 가 장면 그림의 스튜디오 배경에서 뽑아 html 에 적는다.
+ * html[data-skin="kay"] 아래에서만 먹는다(끄면 이 파일을 통째로 떼어 낸다). styles.css 의 옛 규칙은 바꾸지 않았다. */
+html[data-skin="kay"] {
+  --ky-bg:#dccdd1; --ky-plate:#faf4f1; --ky-ink:#2a1019; --ky-mut:#5d4650; --ky-acc:#8e2f54; --ky-on:#fff;
+  --page-bg:var(--ky-bg); --bg0:var(--ky-bg); --bg1:var(--sk-l-surf2,#efe1dc);
+  --orb-o:0; --grid-o:0; --frame-b:var(--sk-l-line,rgba(122,42,70,.22));
+  --text:var(--ky-ink); --muted:var(--ky-mut); --dim:var(--ky-mut);
+  --p1:var(--ky-acc); --p2:var(--ky-acc); --cyan:var(--ky-acc);
+  --glass:var(--sk-l-surf,#fbf5f0); --glass2:var(--sk-l-surf2,#efe1dc);
+  --glass-b:var(--sk-l-line,rgba(122,42,70,.22)); --glass-b2:var(--sk-l-line,rgba(122,42,70,.22));
+  --card-sh:0 6px 20px rgba(40,20,20,.08); --ic-bg:var(--sk-l-soft,#ead0d8);
+  --in-bg:var(--sk-l-surf,#fbf5f0); --sw-off:var(--sk-l-line,rgba(122,42,70,.22));
+  --ring-c:var(--sk-l-line,rgba(122,42,70,.22)); --focus:var(--sk-l-line,rgba(122,42,70,.22));
+  --glow:0 8px 20px rgba(40,10,20,.22); --glow-s:0 4px 12px rgba(40,10,20,.18);
+  --blur:0px; --blur-s:0px; --blur-orb:0px;
+  --rec:var(--sk-l-rec,#b4233c);
+  --sk-bg:var(--ky-bg); --sk-surf:var(--sk-l-surf,#fbf5f0); --sk-surf2:var(--sk-l-surf2,#efe1dc); --sk-ink:var(--ky-ink); --sk-sub:var(--ky-mut);
+  --sk-acc:var(--ky-acc); --sk-on:var(--ky-on); --sk-soft:var(--sk-l-soft,#ead0d8); --sk-line:var(--sk-l-line,rgba(122,42,70,.22));
+  --sk-acc-rgb:var(--sk-l-acc-rgb,122,42,70); --sk-surf-rgb:var(--sk-l-surf-rgb,251,245,240);
+}
+html[data-skin="kay"] body { background:var(--ky-bg); }
+html[data-skin="kay"] .bg-layer { background:var(--ky-bg); }
+html[data-skin="kay"] .bg-layer .orb, html[data-skin="kay"] .bg-layer .grid { display:none }
+html[data-skin="kay"] .brand .mark { background:var(--ky-acc); color:var(--ky-on); box-shadow:none }
+html[data-skin="kay"] .toast { background:var(--ky-ink); color:var(--ky-bg) }
+html[data-skin="kay"] .btn:not(.ghost){ background:var(--ky-acc); color:var(--ky-on); box-shadow:none }
+
+/* ============ 홈 틀: 진짜 홈의 안쪽을 숨기고 겉모습 홈을 올린다(옮긴 노드는 #skinHome 안으로 가 있다) ============ */
+html[data-skinhome="on"] #homeView:not([style*="display: none"]):not([style*="display:none"]) { display:block !important; grid-template-columns:none !important; }
+html[data-skinhome="on"] #homeView > *:not(#skinHome):not(#banner) { display:none !important; }
+
+/* ============ 첫 화면: 세로 한 줄 흐름(글은 좌표에 얹지 않는다) · 장면 칸만 남은 높이를 받는다 ============ */
+.ky-home { position:relative; margin:0 -22px; color:var(--ky-ink); font-family:inherit; overflow-x:hidden; }
+.ky-home, .ky-home button { word-break:keep-all; overflow-wrap:break-word; }
+.ky-first { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto minmax(240px,1fr) auto auto auto; min-height:var(--ky-h,640px); }
+.ky-hd { padding:6px 22px 0; min-width:0; }
+.ky-dt { font-size:calc(12.5px * var(--fsx,1)); font-weight:700; color:var(--ky-mut); }
+.ky-dt .nb { white-space:nowrap; }
+.ky-dt.wrap .dot { display:none; }
+.ky-dt.wrap .nb { display:block; }
+.ky-h1 { margin:3px 0 0; font-size:calc(22px * var(--fsx,1)); line-height:1.3; font-weight:800; letter-spacing:-.5px; color:var(--ky-ink); font-family:"Batang","Noto Serif KR","Nanum Myeongjo",serif; }
+.ky-h1 br { display:none; }
+.ky-h1 em { font-style:normal; color:var(--ky-acc); }
+.ky-pills { display:flex; flex-wrap:nowrap; gap:8px; padding:8px 22px 0; min-width:0; }
+.ky-pills[hidden] { display:none; }
+.ky-pill { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 14px; border-radius:22px; cursor:pointer; background:rgba(255,255,255,.62); border:1px solid rgba(var(--sk-acc-rgb),.18); color:var(--ky-ink); font-size:calc(13px * var(--fsx,1)); font-weight:800; min-width:0; max-width:100%; }
+.ky-pill[hidden] { display:none; }
+.ky-look { flex:0 1 auto; max-width:100%; }
+.ky-wx { flex:none; }
+.ky-wx span em { font-style:normal; white-space:nowrap; }
+.ky-pill .ky-on { min-width:2.2em; }
+.ky-home.pw-why .ky-why, .ky-home.pw-feel .ky-wf { display:none; }
+.ky-home.pw-wrap .ky-pills { flex-wrap:wrap; }
+.ky-home.pw-wx .ky-wx { display:none; }
+.ky-pill .ky-on { flex:0 1 auto; }
+.ky-look .ky-why { flex:none; }
+.ky-pill .ky-sw { flex:none; width:10px; height:10px; border-radius:50%; background:var(--ky-acc); }
+.ky-pill .ky-on, .ky-pill .ky-why, .ky-pill span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ky-pill .ky-why { font-size:calc(11.5px * var(--fsx,1)); font-weight:700; color:var(--ky-mut); }
+.ky-pill .ky-why[hidden] { display:none; }
+.ky-wx b { font-size:calc(15px * var(--fsx,1)); font-weight:800; flex:none; }
+.ky-wx span { font-size:calc(12px * var(--fsx,1)); font-weight:700; color:var(--ky-mut); }
+.ky-pill, .ky-pill * { white-space:nowrap; }
+.ky-pill:active, .ky-talk:active, .ky-morebar:active, .ky-bub:active, .ky-tl:active { transform:scale(.98); }
+.ky-pill:focus-visible, .ky-talk:focus-visible, .ky-bub:focus-visible, .ky-morebar:focus-visible, .ky-tl:focus-visible, .ky-stage:focus-visible { outline:3px solid var(--ky-acc); outline-offset:2px; }
+
+/* 말풍선: 케이가 하는 말 하나 */
+.ky-bub { all:unset; box-sizing:border-box; display:block; position:relative; z-index:2; margin:12px 22px 0; padding:9px 14px 10px; min-height:44px; border-radius:16px; background:#fffaf6; color:#2f2022; cursor:pointer; box-shadow:0 5px 14px rgba(80,40,50,.16),0 0 0 1px rgba(var(--sk-acc-rgb),.10); min-width:0; }
+.ky-bub:after { content:""; position:absolute; left:var(--ky-tail,50%); bottom:-6px; width:12px; height:12px; margin-left:-6px; background:#fffaf6; transform:rotate(45deg); box-shadow:2px 2px 3px rgba(80,40,50,.08); border-radius:0 0 3px 0; }
+.ky-bt { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:calc(15px * var(--fsx,1)); line-height:1.35; font-weight:800; font-family:"Batang","Noto Serif KR",serif; }
+.ky-bs { display:block; margin-top:2px; font-size:calc(12px * var(--fsx,1)); font-weight:700; color:#5d4650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ky-bs[hidden] { display:none; }
+.ky-bub.over .ky-bt { color:var(--ky-acc); }
+.ky-bub.swap { animation:kySwap .22s ease-out; }
+@keyframes kySwap { from { transform:scale(.97); opacity:.55; } to { transform:none; opacity:1; } }
+
+/* ============ 장면: 스튜디오 배경째의 그림·영상. 가장자리는 서서히 사라진다 ============ */
+.ky-scene { position:relative; min-height:240px; margin-top:-2px; }
+.ky-stage { position:absolute; inset:0; overflow:hidden; background:var(--ky-bg); touch-action:pan-y; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; cursor:pointer; outline:none; --ky-ft:28px; --ky-fb:0px; --ky-fx:6%;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--ky-ft),#000 calc(100% - var(--ky-fb)),transparent 100%); mask-image:linear-gradient(to bottom,transparent 0,#000 var(--ky-ft),#000 calc(100% - var(--ky-fb)),transparent 100%); }
+.ky-st2 { position:absolute; inset:0; transition:transform .12s ease-out;
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 var(--ky-fx),#000 calc(100% - var(--ky-fx)),transparent 100%); mask-image:linear-gradient(to right,transparent 0,#000 var(--ky-fx),#000 calc(100% - var(--ky-fx)),transparent 100%); }
+.ky-stage.dn .ky-st2 { transform:scale(.996); }
+.ky-media { position:absolute; transform-origin:50% 90%; }
+.ky-mh, .ky-mv { position:absolute; inset:0; }
+.ky-mh { -webkit-mask-image:linear-gradient(to right,transparent 0,#000 var(--ky-mfx,9%),#000 calc(100% - var(--ky-mfx,9%)),transparent 100%); mask-image:linear-gradient(to right,transparent 0,#000 var(--ky-mfx,9%),#000 calc(100% - var(--ky-mfx,9%)),transparent 100%); }
+.ky-mv { -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--ky-mft,3%),#000 calc(100% - var(--ky-mfb,3%)),transparent 100%); mask-image:linear-gradient(to bottom,transparent 0,#000 var(--ky-mft,3%),#000 calc(100% - var(--ky-mfb,3%)),transparent 100%); }
+.ky-still, .ky-vid { position:absolute; left:0; top:0; width:100%; height:100%; max-width:none; object-fit:fill; pointer-events:none; -webkit-user-drag:none; user-select:none; display:block; }
+.ky-vid { opacity:0; transition:opacity .26s linear; background:transparent; }
+.ky-vid.on { opacity:1; }
+.ky-home.ky-bust .ky-still { object-fit:contain; }
+.ky-media.breath { animation:kyBreath 5s ease-in-out infinite; }
+.ky-media.rx { animation-play-state:paused; }
+@keyframes kyBreath { 0%,100% { transform:translateY(0) scale(1); } 50% { transform:translateY(-1px) scale(1.005); } }
+html.k-calm .ky-media, html[data-motion="off"] .ky-media { animation:none !important; }
+
+/* 단추 판: 윗면 가장자리와 옅은 그늘로 케이가 판 뒤에 서 있는 것으로 읽히게 */
+.ky-deck { position:relative; z-index:3; display:flex; align-items:center; gap:12px; padding:12px 22px 10px; background:linear-gradient(var(--ky-plate),#f3eae6); border-top:1px solid rgba(255,255,255,.9); box-shadow:0 -12px 22px -10px rgba(70,35,45,.28),0 -1px 0 rgba(90,50,60,.14); }
+.ky-talk { all:unset; order:1; box-sizing:border-box; flex:1; min-width:0; min-height:60px; border-radius:18px; display:flex; align-items:center; gap:12px; padding:0 16px; cursor:pointer; background:#fff; border:1px solid rgba(var(--sk-acc-rgb),.16); box-shadow:0 6px 16px rgba(60,30,40,.14); color:var(--ky-ink); }
+.ky-talk .ky-ic { width:22px; height:22px; color:var(--ky-acc); flex:none; }
+.ky-talk .t1 { display:block; font-weight:800; font-size:calc(15px * var(--fsx,1)); }
+.ky-talk .t2 { display:block; font-size:calc(11.5px * var(--fsx,1)); color:var(--ky-mut); font-weight:700; }
+.ky-talk.pulse { animation:kyPulse .6s ease-in-out 2; }
+@keyframes kyPulse { 0%,100% { transform:scale(1); box-shadow:0 6px 16px rgba(60,30,40,.14); } 50% { transform:scale(1.035); box-shadow:0 0 0 5px rgba(var(--sk-acc-rgb),.22),0 6px 16px rgba(60,30,40,.14); } }
+.ky-recw { order:2; flex:none; display:flex; flex-direction:column; align-items:center; padding-bottom:16px; }
+.ky-recw #btnRecord { position:relative; width:60px; height:60px; min-height:0; padding:0; margin:0; border-radius:50%; background:none; display:block; }
+.ky-recw #btnRecord .core { width:60px; height:60px; border-radius:50%; background:radial-gradient(circle at 35% 28%,color-mix(in srgb,var(--ky-acc) 82%,#fff),var(--ky-acc)); box-shadow:0 8px 16px rgba(40,10,20,.26),0 0 0 4px rgba(255,255,255,.8); transition:transform .15s; }
+.ky-recw #btnRecord .core svg { width:26px; height:26px; color:var(--ky-on); filter:none; }
+.ky-recw #btnRecord .kh-reclab { position:absolute; left:50%; top:calc(100% + 4px); transform:translateX(-50%); white-space:nowrap; font-size:calc(11px * var(--fsx,1)); font-weight:800; color:var(--ky-mut); text-shadow:none; }
+.ky-recw #btnRecord:active .core { transform:scale(.93); }
+.ky-recw #btnRecord:focus-visible .core { outline:3px solid var(--ky-ink); outline-offset:3px; }
+
+/* 알림 줄(문제 있을 때만 켜진다) */
+.ky-alerts { display:flex; flex-direction:column; gap:8px; padding:0 22px; background:var(--ky-plate); }
+.ky-alerts:empty { display:none; }
+.ky-say, .ky-prog { display:none; }
+.ky-home.has-say .ky-say, .ky-home.has-prog .ky-prog { display:block; }
+.ky-home.has-say .ky-alerts, .ky-home.has-prog .ky-alerts { padding-top:2px; padding-bottom:10px; }
+.ky-say #homeSay:not(.ksay-on) { display:none; }
+.ky-prog #homeProgress { max-height:34vh; overflow:auto; padding:2px 14px 10px; }
+.ky-alerts #homeProgress .sec-title { margin-top:8px; min-height:44px; }
+.ky-alerts #homeProgress, .ky-alerts #homeSay { text-wrap:pretty; word-break:keep-all; overflow-wrap:break-word; margin:0; background:#fff; border:1px solid rgba(var(--sk-acc-rgb),.16); border-radius:14px; box-shadow:0 5px 14px rgba(60,30,40,.12); }
+.ky-alerts #homeSay { padding:8px 12px; color:var(--ky-ink); }
+
+.ky-morebar { all:unset; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:48px; padding:0 22px; background:var(--ky-plate); color:var(--ky-mut); font-size:calc(12.5px * var(--fsx,1)); font-weight:800; cursor:pointer; border-top:1px dashed rgba(90,50,60,.18); }
+.ky-mtx { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ky-morebar .ky-chev { width:18px; height:18px; flex:none; transition:transform .2s; }
+.ky-ic { width:20px; height:20px; }
+
+/* 줄이는 순서(장면이 모자랄 때): 옷 이유 → 날짜 줄 → 날씨 알약 → 옷 알약 → 말풍선 작은 글 */
+.ky-home.tt-why .ky-why, .ky-home.tt-bsm .ky-bs { display:none; }
+.ky-home.tt-date .ky-dt, .ky-home.tt-wx .ky-wx, .ky-home.tt-look .ky-look { display:none; }
+
+/* ============ 아래쪽: 지금 디자인의 카드·도구가 그대로 이어진다 ============ */
+.ky-rest { background:var(--ky-plate); padding:14px 22px 40px; }
+.ky-more #todayCard { margin:0; }
+.ky-more .today i, .ky-more .today .td-time, .ky-more .today .td-time small { white-space:nowrap; }       /* 오늘 카드 날씨 줄의 「체감 1°」가 낱말 가운데서 갈라지지 않게 */
+.ky-asec { font-size:calc(11.5px * var(--fsx,1)); font-weight:800; color:var(--ky-mut); margin:16px 2px 6px; }
+.ky-agrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.ky-tl { all:unset; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-height:64px; padding:9px 2px 8px; border-radius:16px; background:#fff; border:1px solid rgba(var(--sk-acc-rgb),.14); box-shadow:0 4px 12px rgba(60,30,40,.10); font-size:calc(12px * var(--fsx,1)); font-weight:800; color:var(--ky-ink); cursor:pointer; text-align:center; min-width:0; }
+.ky-tl span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 2px; }
+.ky-tl .ky-ic { width:23px; height:23px; color:var(--ky-acc); }
+
+/* ============ 펼친 폭(700 이상): 왼쪽 칸에 전신(발끝·바닥 그림자까지), 오른쪽에 글·단추·카드 ============ */
+.ky-home.wide { display:grid; grid-template-columns:minmax(0,46%) minmax(0,1fr); align-items:start; }
+.ky-home.wide .ky-first, .ky-home.wide .ky-rest { display:contents; }
+.ky-home.wide .ky-scene { grid-column:1; grid-row:1 / span 14; position:sticky; top:0; height:var(--ky-h,640px); min-height:0; margin:0; align-self:start; }
+.ky-home.wide .ky-stage { --ky-ft:28px; --ky-fb:7%; --ky-fx:9%; }
+.ky-home.wide .ky-hd, .ky-home.wide .ky-pills, .ky-home.wide .ky-bub, .ky-home.wide .ky-deck, .ky-home.wide .ky-alerts, .ky-home.wide .ky-morebar, .ky-home.wide .ky-more, .ky-home.wide .ky-all { grid-column:2; }
+.ky-home.wide .ky-hd { padding-top:20px; }
+.ky-home.wide .ky-bub { margin:14px 22px 0 14px; }
+.ky-home.wide .ky-bub:after { left:-6px; bottom:auto; top:50%; margin:-6px 0 0; box-shadow:-2px 2px 3px rgba(80,40,50,.08); border-radius:0 0 0 3px; }
+.ky-home.wide .ky-pills { padding-left:22px; }
+.ky-home.wide .ky-deck { margin-top:14px; background:var(--ky-plate); box-shadow:none; border-top:0; border-radius:20px 0 0 20px; }
+.ky-home.wide .ky-alerts { background:var(--ky-plate); }
+.ky-home.wide .ky-rest-bg { display:none; }
+.ky-home.wide .ky-more { padding:14px 22px 0; background:var(--ky-plate); }
+.ky-home.wide .ky-all { padding:0 22px 40px; background:var(--ky-plate); }
+.ky-home.wide .ky-morebar { border-top:0; }
+
+.ky-home.in .ky-hd, .ky-home.in .ky-pills, .ky-home.in .ky-bub { animation:kyIn .4s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes kyIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) { .ky-vid { transition:opacity .12s linear; } .ky-bub.swap, .ky-talk.pulse { animation:none; } }

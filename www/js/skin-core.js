@@ -13,14 +13,17 @@
   var SKIN_E = 'on';
   var SKIN_A = 'on';       // 케이의 방(배포 2)
   var SKIN_C = 'on';       // 화보(배포 2)
+  var SKIN_K = 'on';       // 케이와 함께(O-1130 시험판) — 'off' 로 바꿔 새 번호로 내면 고르기 카드도 첫 자동 전환도 없고, 저장된 값이 kay 여도 지금 디자인으로 시작한다
   var SKIN_PRIMARY = ['btnMeetings', 'btnHealth', 'btnVoiceChat', 'btnRecord', 'btnDocs', 'btnPcStatus'];   // 겉모습 홈의 「자주 쓰는 것」으로 올릴 홈 단추 id(나머지는 자동으로 「모두」에 모인다)
-  var LS = 'smart_skin', LS_TRY = 'smart_skin_try', LS_FELL = 'smart_skin_fell', LS_BAD = 'smart_skin_bad', LS_SEEN = 'smart_skin_seen';
+  var LS = 'smart_skin', LS_TRY = 'smart_skin_try', LS_FELL = 'smart_skin_fell', LS_BAD = 'smart_skin_bad', LS_SEEN = 'smart_skin_seen', LS_KAYAUTO = 'smart_skin_kay_auto';
   var doc = document, root = doc.documentElement;
   var DEFS = [
     { id: 'outfit', name: '오늘의 옷', deps: ['_kit'], on: function () { return SKIN_E !== 'off'; } },
     // light = 「밝은 쪽 고정」: 어두운 화면 설정이어도 밝게 보이고(저장된 smart_theme 는 건드리지 않음) 상태바 색(theme-color)도 bar 로 바꿨다가 돌아올 때 되돌린다. deps = 같이 읽는 공용 파일(js/skins/<이름>.js)
     { id: 'room', name: '케이의 방', light: true, bar: '#e6d9c8', deps: ['_kit'], on: function () { return SKIN_A !== 'off'; } },
-    { id: 'cover', name: '화보', light: true, bar: '#f0e8e9', deps: ['_kit'], on: function () { return SKIN_C !== 'off'; } }
+    { id: 'cover', name: '화보', light: true, bar: '#f0e8e9', deps: ['_kit'], on: function () { return SKIN_C !== 'off'; } },
+    // O-1130 케이와 함께: 공용 모듈 _alive.js(건드림 반응)를 같이 읽는다. PC 화면(폭 1024 이상 + 마우스)에서는 이 겉모습이 없다(고르기 카드도 자동 전환도 없음)
+    { id: 'kay', name: '케이와 함께', light: true, bar: '#dccdd1', deps: ['_kit', '_alive'], on: function () { return SKIN_K !== 'off' && !U.pcLayout(); } }
   ];
   var lockObs = null, lockId = '';
   var cur = null, loading = null, regs = {}, undoT = 0, barEl = null, mqPc = null;
@@ -234,7 +237,7 @@
   w.Skin = {
     register: function (id, api) { regs[id] = api; },
     set: set, current: function () { return cur ? cur.id : ''; }, paneOpen: paneOpen, util: U,
-    switches: function () { return { SKIN_UI: SKIN_UI, SKIN_E: SKIN_E, SKIN_A: SKIN_A, SKIN_C: SKIN_C }; },
+    switches: function () { return { SKIN_UI: SKIN_UI, SKIN_E: SKIN_E, SKIN_A: SKIN_A, SKIN_C: SKIN_C, SKIN_K: SKIN_K }; },
     // 밝은 쪽 고정 중인지 · 낮밤 단추를 눌렀을 때(app.js applyTheme 앞 훅)
     locked: function () { return !!lockId; },
     lockedTap: function () { bar('이 겉모습은 낮 분위기라 밝은 화면만 있어요', '', null, 3000); },
@@ -271,5 +274,18 @@
     }
     set(id, { quiet: true, boot: true });
   }
+  /* O-1130 시험판: 설치(업데이트) 뒤 처음 한 번은 「케이와 함께」가 자동으로 뜨고, 「돌아가기」 줄을 10초 보여 준다(꺼진 채로 드리지 않기 위해). 그 뒤로는 고르기에서 왔다 갔다 — 같은 판에서는 다시 바꾸지 않는다. */
+  function autoKay() {
+    try {
+      if (!usable('kay') || U.pcLayout()) return;
+      var bd = build(); if (lsGet(LS_KAYAUTO) === bd) return;
+      var prev = cur ? cur.id : (lsGet(LS) || ''); if (prev === 'kay') { lsSet(LS_KAYAUTO, bd); return; }
+      lsSet(LS_KAYAUTO, bd);
+      set('kay', { quiet: true }).then(function (ok) {
+        if (ok) bar('새 모습이에요', prev ? '이전 모습으로 돌아가기' : '지금 디자인으로 돌아가기', function () { set(prev || 'now', { quiet: true }); }, 10000);
+      });
+    } catch (e) {}
+  }
   init();
+  setTimeout(autoKay, 1400);
 })(window);

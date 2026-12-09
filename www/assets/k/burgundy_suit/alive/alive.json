@@ -1,0 +1,16 @@
+{
+ "v": 1, "outfit": "burgundy_suit", "fps": 24, "ratio": [720, 1280], "still": "kay_still.jpg", "bg": "#dccdd1",
+ "geometry": { "cx": 0.5, "narrowTop": 0, "narrowBottom": 0.535,
+   "zones": { "head": [0.34, 0.02, 0.66, 0.215], "hands": [0.37, 0.415, 0.64, 0.525], "body": [0.26, 0.215, 0.74, 0.965] } },
+ "says": {
+   "head":  { "am": "좋은 아침이에요", "day": "네, 대표님!", "pm": "네, 대표님!", "night": "늦게까지 수고 많으세요" },
+   "body":  { "am": "오늘도 잘 부탁드려요", "day": "오늘도 잘 부탁드려요", "pm": "오후도 힘내세요", "night": "오늘도 잘 부탁드려요" },
+   "third": { "day": "힘내세요, 대표님" },
+   "hands": { "day": "오늘 일정 보여 드릴게요" },
+   "ask":   { "day": "말씀하실 일 있으세요?" }
+ },
+ "clips": [
+  { "id": "bow",  "file": "../bow.mp4",  "frames": 101, "back": 95, "dx": 0, "dy": 0, "zone": "head" },
+  { "id": "bow2", "file": "../bow2.mp4", "frames": 105, "back": 99, "dx": 0, "dy": 0, "zone": "body", "idle": true }
+ ]
+}
