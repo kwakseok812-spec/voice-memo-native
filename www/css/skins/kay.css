@@ -18,7 +18,7 @@ html[data-skin="kay"] {
   --sk-acc:var(--ky-acc); --sk-on:var(--ky-on); --sk-soft:var(--sk-l-soft,#ead0d8); --sk-line:var(--sk-l-line,rgba(122,42,70,.22));
   --sk-acc-rgb:var(--sk-l-acc-rgb,122,42,70); --sk-surf-rgb:var(--sk-l-surf-rgb,251,245,240);
 }
-html[data-skin="kay"] body { background:var(--ky-bg); }
+html[data-skin="kay"], html[data-skin="kay"] body { background:var(--ky-bg); }   /* html 바탕도 같이: 스크롤 중 덜 그려진 자리에 옅은 파랑 띠가 비치던 것(12/10) */
 html[data-skin="kay"] .bg-layer { background:var(--ky-bg); }
 html[data-skin="kay"] .bg-layer .orb, html[data-skin="kay"] .bg-layer .grid { display:none }
 html[data-skin="kay"] .brand .mark { background:var(--ky-acc); color:var(--ky-on); box-shadow:none }
