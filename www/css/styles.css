@@ -2674,7 +2674,7 @@ html.rec-v2.rec-chip .rec-indicator.paused{background-color:#F59E0B !important}
 .sk-dot{position:absolute;top:7px;right:calc(50% - 26px);width:8px;height:8px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 2px var(--bg0)}
 #kSetBtn{position:relative}
 #kSetBtn .sk-dot{top:2px;right:2px}
-.sk-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 14px}
+.sk-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:8px 0 14px}
 .sk-card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:16px;background:var(--glass);border:2px solid var(--glass-b);cursor:pointer;min-height:44px;color:var(--text)}
 .sk-card.on{border-color:var(--p1);box-shadow:var(--glow-s)}
 .sk-card:active{transform:scale(.98)}
@@ -2694,4 +2694,3 @@ html.rec-v2.rec-chip .rec-indicator.paused{background-color:#F59E0B !important}
 .sk-bar-btn:focus-visible{outline:2px solid #fff}
 @keyframes skBarIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.sk-bar{animation:none}}
-@media (min-width:700px){.sk-cards{grid-template-columns:repeat(4,1fr)}}
