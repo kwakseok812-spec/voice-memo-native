@@ -85,7 +85,7 @@ html[data-skinhome="on"] #homeView > *:not(#skinHome):not(#banner) { display:non
 .cv-alerts #homeSay, .cv-alerts #homeProgress { margin:0; background:rgba(255,255,255,.9); border:1px solid var(--cv-rule); border-radius:10px; color:var(--cv-ink); }
 .cv-alerts #homeSay { padding:7px 12px; }
 .cv-prog #homeProgress { max-height:28vh; overflow:auto; }
-/* 진행 중인 메모 판: 안쪽 여백 · 화보에서는 접힌 채로 시작(머리줄 한 줄) — 접힘 값은 화보 안에서만(지금 디자인의 저장값 smart_prog_fold 는 건드리지 않는다) */
+/* 진행 중인 메모 판: 안쪽 여백 · 화보에서는 접힌 채로 시작(머리줄 한 줄) — 접힘 값은 화보 안에서만(기본 디자인의 저장값 smart_prog_fold 는 건드리지 않는다) */
 .cv-alerts #homeProgress { padding:2px 14px 10px; }
 .cv-alerts #homeProgress .sec-title { margin-top:8px; min-height:44px; }
 .cv-alerts #homeProgress, .cv-alerts #homeSay { text-wrap:pretty; word-break:keep-all; overflow-wrap:break-word; }

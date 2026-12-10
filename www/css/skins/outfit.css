@@ -330,7 +330,7 @@ html[data-skinfab="velvet"] .sk-home .sk-panel::before { display:none; }
   .sk-home .sk-more, .sk-home .sk-sum .sk-chev { transition:none; }
 }
 
-/* ============ 3. 겉모습 고르기 탭(꾸미기) — 이 파일이 없을 때(지금 디자인)도 보이는 틀은 styles.css 끝에 있다 ============ */
+/* ============ 3. 겉모습 고르기 탭(꾸미기) — 이 파일이 없을 때(기본 디자인)도 보이는 틀은 styles.css 끝에 있다 ============ */
 
 /* ============ 4. 기능 화면 — 색과 글꼴만 따라온다(구조는 그대로) ============ */
 html[data-skin="outfit"] .app section > .subbar .iconbtn, html[data-skin="outfit"] .iconbtn { box-shadow:none; }

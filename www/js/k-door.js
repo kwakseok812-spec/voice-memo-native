@@ -3,6 +3,7 @@
  *  · 자세: 안 읽은 소식 report / 지금 만드는 일 desk / 90분 안 일정 note(+말풍선 한 줄) / 그 밖 guide / PC 끊김 sorry. 20초에 한 번 이하로만 바뀐다.
  *  · 배경은 CSS 그라데이션(새벽·낮·저녁·밤) — 새 그림·영상 0. 움직임은 KChar.motionOn()(움직임 끔·저전력·배터리)·「움직임 줄이기」를 따른다.
  *  · 실제 상태 한 줄(#homeSay.ksay-on — PC 끊김·끊긴 녹음·만드는 중)은 숨기지 않고 대문 아래에 그대로 둔다.
+ *  O-1181: 겉모습 고르기의 「기본 · 케이 없음」을 고르면(smart_skin='plain') 대문을 만들지 않는다/걷는다(KDoor.mode). 상수 HOME_DOOR 는 그대로 기본값.
  *  스위치(이 파일 맨 위 상수). 되돌리는 길 = HOME_DOOR 를 'off' 로 바꿔 새 번호로 낸다 → v10.52 홈(인사 글) 그대로. 서버·SQL 변경 0. */
 (function (w) {
   'use strict';
@@ -12,6 +13,7 @@
   var DOOR_POSE = 'on';       // 'off' = 자세 그림은 guide 한 가지만
   var NEAR_MIN = 90, POSE_GAP = 20000;
   var doc = document, root = doc.documentElement;
+  var started = false, inited = false, plain = false, pendingPlain = null;
   var el = null, figEl, hEl, chipB, chipS, chipEl, bubEl, lastPose = '', lastPoseAt = 0, bornAt = 0, entered = false, busy = false;
 
   function $(id) { return doc.getElementById(id); }
@@ -95,7 +97,7 @@
     return { st: st, ev: ev, pose: pose, bubble: (ev && pose === 'note') ? bubbleText(ev) : '', greet: greetHtml(), outfit: (o && o.name) ? { id: o.id, name: o.name } : null, why: why, phase: phaseNow(), poseGap: POSE_GAP };
   }
   function refresh() {
-    if (!el || busy) return; busy = true;
+    if (!el || busy || plain) return; busy = true;
     try {
       var F = facts(), st = F.st;                                   // 판단은 facts() 한 곳에서만(겉모습과 같은 값)
       // 글자
@@ -128,10 +130,8 @@
     } catch (e) {} finally { busy = false; }
   }
 
-  function init() {
-    if (HOME_DOOR === 'off') return;
-    if (root.getAttribute('data-homebar') === 'off' || root.getAttribute('data-homerow') === 'off') return;   // 옛 사진 카드·옛 순서 모습에서는 만들지 않는다
-    if (!build()) return;
+  function start() {                                                // 대문을 만들고 켠다(처음 한 번만 만들고, 그 뒤로는 속성만 켜고 끈다)
+    if (started) return; if (!build()) return; started = true;
     bornAt = Date.now();
     root.setAttribute('data-door', HOME_DOOR === 'low' ? 'low' : 'big');
     refresh();
@@ -145,9 +145,25 @@
       if (t) mo.observe(t, { childList: true, subtree: true });
       mo.observe(root, { attributes: true, attributeFilter: ['class'] });   // 홈이 다시 보일 때(html.home-on)·움직임 설정에서 돌아왔을 때
     } catch (e) {}
-    setInterval(function () { if (!doc.hidden && el.offsetParent) refresh(); }, 20000);
+    setInterval(function () { if (!doc.hidden && el && el.offsetParent) refresh(); }, 20000);
     doc.addEventListener('visibilitychange', function () { if (!doc.hidden) refresh(); });
   }
-  w.KDoor = { refresh: refresh, facts: facts, el: function () { return el; }, sw: function () { return { HOME_DOOR: HOME_DOOR, DOOR_LIGHT: DOOR_LIGHT, DOOR_BREATH: DOOR_BREATH, DOOR_POSE: DOOR_POSE }; } };
+  // O-1181 「기본 · 케이 없음」: 고른 기기에서는 대문을 만들지 않거나(시작할 때) 속성만 걷는다(실행 중). 값은 겉모습 고르기(js/skin-core.js)가 정한다.
+  function mode(m) {
+    if (m === undefined) return plain ? 'off' : (started ? 'on' : 'pending');
+    if (!inited) { pendingPlain = (m === 'off'); return; }          // 아직 시작 전이면 시작 때 반영
+    if (HOME_DOOR === 'off' || root.getAttribute('data-homebar') === 'off' || root.getAttribute('data-homerow') === 'off') return;
+    if (m === 'off') { plain = true; root.removeAttribute('data-door'); root.removeAttribute('data-doorsay'); }
+    else { plain = false; if (!started) start(); else { root.setAttribute('data-door', HOME_DOOR === 'low' ? 'low' : 'big'); refresh(); } }
+  }
+  function init() {
+    inited = true;
+    if (HOME_DOOR === 'off') return;
+    if (root.getAttribute('data-homebar') === 'off' || root.getAttribute('data-homerow') === 'off') return;   // 옛 사진 카드·옛 순서 모습에서는 만들지 않는다
+    if (pendingPlain === null) { try { plain = localStorage.getItem('smart_skin') === 'plain'; } catch (e) { plain = false; } } else plain = pendingPlain;
+    if (plain) return;                                              // 「기본 · 케이 없음」: 대문 요소를 아예 만들지 않는다(첫 화면 깜빡임 없음)
+    start();
+  }
+  w.KDoor = { mode: mode, isPlain: function () { return plain; }, refresh: refresh, facts: facts, el: function () { return el; }, sw: function () { return { HOME_DOOR: HOME_DOOR, DOOR_LIGHT: DOOR_LIGHT, DOOR_BREATH: DOOR_BREATH, DOOR_POSE: DOOR_POSE }; } };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', function () { setTimeout(init, 0); }); else setTimeout(init, 0);
 })(window);

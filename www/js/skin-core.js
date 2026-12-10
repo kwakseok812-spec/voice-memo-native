@@ -1,11 +1,11 @@
-/* O-1096 겉모습 고르기 — 공통 틀(배포 1). 꾸미기 「겉모습」 탭에서 「지금 디자인」과 겉모습을 번갈아 고른다.
- *  · 기본 = 지금 디자인. 겉모습을 고르지 않으면(localStorage smart_skin 없음) 겉모습 파일은 읽지도 않고 이 파일은 탭만 그린다.
+/* O-1096 겉모습 고르기 — 공통 틀(배포 1). 꾸미기 「겉모습」 탭에서 「기본」·「기본 · 케이 없음」과 겉모습을 번갈아 고른다.
+ *  · 기본 = 겉모습 없는 지금 홈. 겉모습을 고르지 않으면(localStorage smart_skin 없음) 겉모습 파일은 읽지도 않고 이 파일은 탭만 그린다.
  *  · 겉모습 하나 = css/skins/<id>.css + js/skins/<id>.js(register 로 mount 를 내놓는다) + assets/skin/ 의 미리보기 그림.
  *  · 색: 겉모습 CSS 가 html[data-skin="<id>"] 아래에서 이미 있는 색 변수(--bg0 --text --p1 …)를 덮어쓴다. styles.css 는 색을 바꾸지 않는다.
  *  · 안전장치: ① 시작할 때 index.html 머리의 작은 스크립트가 감시표(smart_skin_try)를 적고, 겉모습 홈이 제대로 그려진 것을 본 뒤 여기서 지운다 —
- *      지워지지 않은 채 다시 시작되면(그리다 멈춤) 지금 디자인으로 돌아오고 알려 준다. ② 겉모습 파일에서 난 오류는 바로 잡아 지금 디자인으로 되돌린다(그 겉모습은 이 판에서 「준비 중」).
+ *      지워지지 않은 채 다시 시작되면(그리다 멈춤) 기본 디자인으로 돌아오고 알려 준다. ② 겉모습 파일에서 난 오류는 바로 잡아 기본 디자인으로 되돌린다(그 겉모습은 이 판에서 「준비 중」).
  *      ③ 겉모습을 끌 때는 옮긴 노드·붙인 요소·속성·타이머·관찰자를 한꺼번에 되돌린다(ctx 가 만들 때 전부 기록).
- *  스위치(이 파일 맨 위): SKIN_UI 'off' = 고르는 탭도 겉모습도 없다(저장된 값이 있어도 지금 디자인) · SKIN_E 'off' = 오늘의 옷만 끔.
+ *  스위치(이 파일 맨 위): SKIN_UI 'off' = 고르는 탭도 겉모습도 없다(저장된 값이 있어도 기본 디자인) · SKIN_E 'off' = 오늘의 옷만 끔.
  *  서버·SQL·권한 변경 0. 저장은 이 기기에만(폰과 PC가 따로). */
 (function (w) {
   'use strict';
@@ -13,11 +13,14 @@
   var SKIN_E = 'on';
   var SKIN_A = 'on';       // 케이의 방(배포 2)
   var SKIN_C = 'on';       // 화보(배포 2)
-  var SKIN_K = 'on';       // 케이와 함께(O-1130 시험판) — 'off' 로 바꿔 새 번호로 내면 고르기 카드도 첫 자동 전환도 없고, 저장된 값이 kay 여도 지금 디자인으로 시작한다
+  var SKIN_P = 'on';       // O-1181 「기본 · 케이 없음」(저장 값 plain) — 'off' 로 바꿔 새 번호로 내면 고르기 카드가 없고, 저장된 값이 plain 이어도 「기본」으로 시작한다(오류·안내 없음)
+  var SKIN_K = 'on';       // 케이와 함께(O-1130 시험판) — 'off' 로 바꿔 새 번호로 내면 고르기 카드도 첫 자동 전환도 없고, 저장된 값이 kay 여도 기본 디자인으로 시작한다
   var SKIN_PRIMARY = ['btnMeetings', 'btnHealth', 'btnVoiceChat', 'btnRecord', 'btnDocs', 'btnPcStatus'];   // 겉모습 홈의 「자주 쓰는 것」으로 올릴 홈 단추 id(나머지는 자동으로 「모두」에 모인다)
   var LS = 'smart_skin', LS_TRY = 'smart_skin_try', LS_FELL = 'smart_skin_fell', LS_BAD = 'smart_skin_bad', LS_SEEN = 'smart_skin_seen', LS_KAYAUTO = 'smart_skin_kay_auto';
   var doc = document, root = doc.documentElement;
   var DEFS = [
+    // O-1181 겉모습 파일이 없는 선택지: 홈의 케이 대문만 걷는다(js/k-door.js KDoor.mode). 카드는 「기본」 바로 다음 칸
+    { id: 'plain', name: '기본 · 케이 없음', sub: '원래 홈 · 인사 글만', plain: true, on: function () { return SKIN_P !== 'off'; } },
     { id: 'outfit', name: '오늘의 옷', deps: ['_kit'], on: function () { return SKIN_E !== 'off'; } },
     // light = 「밝은 쪽 고정」: 어두운 화면 설정이어도 밝게 보이고(저장된 smart_theme 는 건드리지 않음) 상태바 색(theme-color)도 bar 로 바꿨다가 돌아올 때 되돌린다. deps = 같이 읽는 공용 파일(js/skins/<이름>.js)
     { id: 'room', name: '케이의 방', light: true, bar: '#e6d9c8', deps: ['_kit'], on: function () { return SKIN_A !== 'off'; } },
@@ -35,6 +38,8 @@
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
   // 앱 번호는 화면 위쪽 「v10.54」 표시(앱의 APP_VERSION 그대로)에서 읽는다 — 배포 때 번호를 올리면 이것도 따라간다. 못 읽으면 머리 스크립트가 기억해 둔 값
   function build() { var t = doc.getElementById('appVerTop'), v = t ? String(t.textContent || '').trim().replace(/^v/i, '') : ''; return v || String(w.__skinB || 'x'); }
+  function curId() { return cur ? cur.id : ((lsGet(LS) === 'plain' && usable('plain')) ? 'plain' : ''); }       // 지금 쓰는 모습('' = 기본)
+  function doorSync() { try { if (w.KDoor && KDoor.mode) KDoor.mode(curId() === 'plain' ? 'off' : 'on'); } catch (e) {} }   // 케이 대문을 plain 일 때만 걷는다
   function def(id) { for (var i = 0; i < DEFS.length; i++) if (DEFS[i].id === id) return DEFS[i]; return null; }
   function usable(id) { var d = def(id); return !!d && SKIN_UI !== 'off' && d.on() && !isBad(id); }
   function badList() { var o = null; try { o = JSON.parse(lsGet(LS_BAD) || 'null'); } catch (e) {} return (o && o.b === build() && o.ids) ? o.ids : []; }
@@ -138,10 +143,10 @@
   }
 
   /* ---------- 고르기 ---------- */
-  function fell(id, why, quiet) {     // 겉모습을 못 쓰게 됐다 → 지금 디자인으로 돌아오고 한 번 알린다
+  function fell(id, why, quiet) {     // 겉모습을 못 쓰게 됐다 → 기본 디자인으로 돌아오고 한 번 알린다
     try { markBad(id); } catch (e) {}
-    teardown(); lsDel(LS); lsDel(LS_TRY);
-    if (!quiet) bar('겉모습을 불러오지 못해서 지금 디자인으로 돌아왔어요', '', null, 6000);
+    teardown(); lsDel(LS); lsDel(LS_TRY); doorSync();
+    if (!quiet) bar('겉모습을 불러오지 못해서 기본 디자인으로 돌아왔어요', '', null, 6000);
     paneDraw();
   }
   function confirm(m) {               // 겉모습 홈이 제대로 그려졌는지 보고 감시표를 지운다
@@ -156,12 +161,19 @@
   }
   function set(id, o) {
     o = o || {};
-    var prev = cur ? cur.id : '';
-    if (!id || id === 'now') { teardown(); lsDel(LS); lsDel(LS_TRY); paneDraw(); if (!o.quiet && prev) undoBar('now', '지금 디자인', prev); return Promise.resolve(true); }
+    var prev = curId();
+    if (!id || id === 'now') { teardown(); lsDel(LS); lsDel(LS_TRY); doorSync(); paneDraw(); if (!o.quiet && prev) undoBar('now', '기본', prev); return Promise.resolve(true); }
+    if (id === 'plain') {                                          // 겉모습 파일 없이 대문만 걷는 선택지
+      if (!usable('plain')) return Promise.resolve(false);
+      if (prev === 'plain') return Promise.resolve(true);
+      teardown(); lsSet(LS, 'plain'); lsDel(LS_TRY); doorSync(); paneDraw(); seen();
+      if (!o.quiet) undoBar('plain', def('plain').name, prev);
+      return Promise.resolve(true);
+    }
     if (!usable(id)) return Promise.resolve(false);
     if (cur && cur.id === id) return Promise.resolve(true);
     var d = def(id); teardown();
-    lsSet(LS, id); if (!o.boot) lsSet(LS_TRY, JSON.stringify({ id: id, n: 1, b: build() }));   // 시작할 때(boot)는 머리 스크립트가 센 횟수를 그대로 둔다
+    lsSet(LS, id); doorSync(); if (!o.boot) lsSet(LS_TRY, JSON.stringify({ id: id, n: 1, b: build() }));   // 시작할 때(boot)는 머리 스크립트가 센 횟수를 그대로 둔다
     root.setAttribute('data-skin', id);
     if (d.light) lockOn(d);
     var seq = loading = {};
@@ -185,14 +197,14 @@
   function previewUrl(id) { var d = def(id); return 'assets/skin/preview_' + id + '_' + ((d && d.light) ? 'light' : themeMode()) + '.jpg'; }
   function paneDraw() {
     var pane = $('kwSkinPane'); if (!pane || SKIN_UI === 'off') return;
-    var now = cur ? cur.id : '';
-    var cards = [{ id: 'now', name: '지금 디자인', bad: false }].concat(DEFS.filter(function (d) { return d.on(); }).map(function (d) { return { id: d.id, name: d.name, bad: isBad(d.id), light: !!d.light }; }));
+    var now = curId();
+    var cards = [{ id: 'now', name: '기본', sub: '홈에 케이가 서 있어요', bad: false }].concat(DEFS.filter(function (d) { return d.on(); }).map(function (d) { return { id: d.id, name: d.name, sub: d.sub || '', bad: isBad(d.id), light: !!d.light }; }));
     pane.innerHTML = '<div class="kw-sec"><b>겉모습</b><small>누르면 바로 바뀝니다</small></div><div class="sk-cards" role="radiogroup" aria-label="겉모습">' +
       cards.map(function (c) {
         var on = (c.id === 'now' && !now) || c.id === now;
         return '<button type="button" class="sk-card' + (on ? ' on' : '') + (c.bad ? ' bad' : '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-skin-pick="' + c.id + '"' + (c.bad ? ' disabled' : '') + '>' +
           '<span class="sk-pv"><img alt="" loading="lazy" draggable="false" src="' + esc(previewUrl(c.id)) + '"></span>' +
-          '<span class="sk-nm"><b>' + esc(c.name) + '</b><small>' + (c.bad ? '준비 중' : [on ? '<span class="sk-nb">지금 쓰는 중</span>' : '', c.light ? '<span class="sk-nb">밝은 화면만</span>' : ''].filter(Boolean).join('<span class="sk-sep"> · </span>')) + '</small></span></button>';
+          '<span class="sk-nm"><b>' + esc(c.name) + '</b><small>' + (c.bad ? '준비 중' : [on ? '<span class="sk-nb">지금 쓰는 중</span>' : '', c.light ? '<span class="sk-nb">밝은 화면만</span>' : '', c.sub ? '<span class="sk-nb">' + esc(c.sub) + '</span>' : ''].filter(Boolean).join('<span class="sk-sep"> · </span>')) + '</small></span></button>';
       }).join('') + '</div>' +
       '<button type="button" class="btn ghost sk-gohome" data-skin-home>홈에서 보기</button>';
     sepFix(pane);
@@ -214,7 +226,7 @@
   function paneClick(ev) {
     var b = ev.target && ev.target.closest ? ev.target.closest('[data-skin-pick],[data-skin-home]') : null; if (!b) return;
     if (b.hasAttribute('data-skin-home')) { try { w.SmartHome.showHome(); } catch (e) {} return; }
-    var id = b.getAttribute('data-skin-pick'); if (id === (cur ? cur.id : 'now') || (id === 'now' && !cur)) return;
+    var id = b.getAttribute('data-skin-pick'); if (id === (curId() || 'now')) return;
     set(id);
   }
 
@@ -267,7 +279,7 @@
 
   /* ---------- 시작 ---------- */
   function init() {
-    // 겉모습 파일 안에서 난 오류는 바로 지금 디자인으로
+    // 겉모습 파일 안에서 난 오류는 바로 기본 디자인으로
     w.addEventListener('error', function (e) {
       var f = String((e && e.filename) || ''); if (!cur) return;
       if (f.indexOf('/skins/') >= 0 || f.indexOf('skin-core') >= 0) fell(cur.id, 'error');
@@ -282,9 +294,11 @@
     if (pane) pane.addEventListener('click', paneClick);
     if (on) dots();
     var fe = lsGet(LS_FELL);
-    if (fe) { lsDel(LS_FELL); markBad(fe); bar('겉모습을 불러오지 못해서 지금 디자인으로 돌아왔어요', '', null, 6000); }
+    if (fe) { lsDel(LS_FELL); markBad(fe); bar('겉모습을 불러오지 못해서 기본 디자인으로 돌아왔어요', '', null, 6000); }
     var id = lsGet(LS), a = root.getAttribute('data-skin');
-    if (!id || !usable(id)) {                                    // 저장된 값이 없거나 스위치가 꺼졌거나 이 판에서 못 쓰는 겉모습 → 지금 디자인(머리 스크립트가 붙였던 것도 걷는다)
+    if (id === 'plain' && usable('plain')) { doorSync(); return; }   // 겉모습 파일 없이 홈만 바꾼 것 — 지우지 않는다
+    if (id === 'plain') { doorSync(); return; }                      // SKIN_P 를 끈 판: 저장 값은 그대로 두고 「기본」으로 시작(오류·안내 없음)
+    if (!id || !usable(id)) {                                    // 저장된 값이 없거나 스위치가 꺼졌거나 이 판에서 못 쓰는 겉모습 → 기본 디자인(머리 스크립트가 붙였던 것도 걷는다)
       if (a) { root.removeAttribute('data-skin'); var l = doc.querySelectorAll('link[data-skin-css]'); for (var i = 0; i < l.length; i++) l[i].parentNode && l[i].parentNode.removeChild(l[i]); }
       if (id && !usable(id)) { lsDel(LS); lsDel(LS_TRY); }
       return;
@@ -296,9 +310,9 @@
     try {
       if (!usable('kay') || U.pcLayout()) return;
       if (lsGet(LS_KAYAUTO)) return;
-      var prev = cur ? cur.id : (lsGet(LS) || ''); lsSet(LS_KAYAUTO, '1'); if (prev === 'kay') return;
+      var prev = curId() || (lsGet(LS) || ''); lsSet(LS_KAYAUTO, '1'); if (prev === 'kay' || prev === 'plain') return;
       set('kay', { quiet: true }).then(function (ok) {
-        if (ok) bar('새 모습이에요', prev ? '이전 모습으로 돌아가기' : '지금 디자인으로 돌아가기', function () { set(prev || 'now', { quiet: true }); }, 10000, true);
+        if (ok) bar('새 모습이에요', prev ? '이전 모습으로 돌아가기' : '기본 디자인으로 돌아가기', function () { set(prev || 'now', { quiet: true }); }, 10000, true);
       });
     } catch (e) {}
   }

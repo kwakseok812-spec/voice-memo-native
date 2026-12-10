@@ -133,7 +133,7 @@ html.k-calm .ky-media, html[data-motion="off"] .ky-media { animation:none !impor
 .ky-home.tt-why .ky-why, .ky-home.tt-bsm .ky-bs { display:none; }
 .ky-home.tt-date .ky-dt, .ky-home.tt-wx .ky-wx, .ky-home.tt-look .ky-look { display:none; }
 
-/* ============ 아래쪽: 지금 디자인의 카드·도구가 그대로 이어진다 ============ */
+/* ============ 아래쪽: 기본 디자인의 카드·도구가 그대로 이어진다 ============ */
 .ky-rest { background:var(--ky-plate); padding:14px 22px 40px; }
 .ky-more #todayCard { margin:0; }
 .ky-more .today i, .ky-more .today .td-time, .ky-more .today .td-time small { white-space:nowrap; }       /* 오늘 카드 날씨 줄의 「체감 1°」가 낱말 가운데서 갈라지지 않게 */

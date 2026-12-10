@@ -22,6 +22,7 @@
   function blocked(kind) {
     if (!sw(kind)) return 'off';
     if (doc.hidden) return 'hidden';
+    try { if (w.KDoor && KDoor.isPlain && KDoor.isPlain()) return 'plain'; } catch (e) {}   // O-1181 「기본 · 케이 없음」에서는 뜨지 않는다
     var s = state();
     if (s.busy) return 'busy';                                   // 녹음 중 · 음성 통화 · 시작 인사 · 꾸미기 전신 인사
     if (kind === 'done' && s.chatOpen) return 'chat';
