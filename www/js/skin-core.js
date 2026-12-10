@@ -190,7 +190,8 @@
     });
   }
   function undoBar(id, name, prev) {
-    bar('「' + name + '」으로 바꿨어요', '되돌리기', function () { set(prev || 'now', { quiet: true }); }, 5000);
+    var c = String(name).charCodeAt(String(name).length - 1), jong = (c >= 0xAC00 && c <= 0xD7A3) ? (c - 0xAC00) % 28 : 1;    // 끝 글자 받침: 없음·ㄹ 이면 「로」, 그 밖은 「으로」(화보로 · 케이와 함께로 · 기본으로)
+    bar('「' + name + '」' + ((jong === 0 || jong === 8) ? '로' : '으로') + ' 바꿨어요', '되돌리기', function () { set(prev || 'now', { quiet: true }); }, 5000);
   }
 
   /* ---------- 꾸미기 「겉모습」 탭 ---------- */
