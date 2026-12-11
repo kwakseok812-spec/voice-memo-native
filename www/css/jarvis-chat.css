@@ -64,7 +64,7 @@ html[data-style="light"] #jarvisView{--jv-top-bg:rgba(228,246,242,.97)}
 #jarvisView .jv-dot.warn{background:#FB923C}
 #jarvisView .jv-dot.off{background:#7A8F8D}
 @keyframes jvBlink{50%{opacity:.35}}
-#jarvisView .jv-hint{margin-top:3px; font-size:12.5px; line-height:1.45; color:var(--muted); min-height:1em}
+#jarvisView .jv-hint{margin-top:3px; font-size:13.5px; line-height:1.45; color:var(--muted); min-height:1em}
 
 /* ---- 대화 ---- */
 #jarvisView .jv-log{flex:1; display:flex; flex-direction:column; gap:9px; padding:8px 0 12px; overflow:visible}
@@ -80,7 +80,7 @@ html[data-style="light"] #jarvisView{--jv-top-bg:rgba(228,246,242,.97)}
 #jarvisView .jv-b b{font-weight:800}
 #jarvisView .jv-caret{display:inline-block; width:2px; height:1.05em; margin-left:2px; vertical-align:-.15em; background:var(--jv-a); animation:jvBlink .9s steps(1) infinite}
 #jarvisView .jv-day{align-self:center; font-size:12px; font-weight:700; color:var(--muted); padding:2px 12px; border-radius:99px; background:var(--glass); margin:4px 0}
-#jarvisView .jv-cut{align-self:center; font-size:12.5px; font-weight:700; color:var(--muted); padding:5px 14px; border-radius:99px; border:1px dashed var(--jv-line); margin:6px 0}
+#jarvisView .jv-cut{align-self:center; font-size:13.5px; font-weight:700; color:var(--muted); padding:5px 14px; border-radius:99px; border:1px dashed var(--jv-line); margin:6px 0}
 #jarvisView .jv-prog{display:flex; align-items:center; gap:9px; font-size:14.5px; line-height:1.45; color:var(--muted)}
 #jarvisView .jv-prog.warn{color:var(--text); flex-wrap:wrap}
 #jarvisView .jv-tx + .jv-prog, #jarvisView .jv-tx + .jv-errtx{margin-top:8px}
@@ -99,13 +99,13 @@ html[data-style="light"] #jarvisView{--jv-top-bg:rgba(228,246,242,.97)}
 #jarvisView .jv-note .jv-act{display:block; margin-top:10px}
 
 /* ---- 아래: 대화 길이 + 입력 ---- */
-#jarvisView .jv-foot{display:flex; align-items:center; gap:10px; padding:2px 2px 0; font-size:12.5px; color:var(--muted); font-weight:600}
+#jarvisView .jv-foot{display:flex; align-items:center; gap:10px; padding:2px 2px 0; font-size:13.5px; color:var(--muted); font-weight:600}
 #jarvisView .jv-bar{display:inline-flex; gap:3px; flex:none}
 #jarvisView .jv-bar i{width:15px; height:7px; border-radius:3px; background:var(--glass-b); opacity:.7}
 #jarvisView .jv-bar i.on{background:var(--jv-a2); opacity:1}
 #jarvisView .jv-bar i.on.hot{background:#FB923C}
 #jarvisView .jv-foot .jv-flab{flex:none}
-#jarvisView .jv-long{flex:1; min-width:0; color:var(--text); font-size:12.5px; line-height:1.35}
+#jarvisView .jv-long{flex:1; min-width:0; color:var(--text); font-size:13.5px; line-height:1.35}
 #jarvisView .jv-new{margin-left:auto; border:1px solid var(--jv-line); background:transparent; color:var(--muted); font:inherit; font-weight:700; font-size:13px; min-height:34px; padding:0 12px; border-radius:11px; cursor:pointer; flex:none}
 #jarvisView .jv-new.hot{background:linear-gradient(135deg,#F59E0B,#EA580C); color:#fff; border-color:transparent; box-shadow:0 4px 12px rgba(234,88,12,.35)}
 #jarvisView .chatbar{background:linear-gradient(180deg, transparent, var(--bg1) 34%)}
@@ -135,10 +135,28 @@ html[data-style="light"] .jv-sheet .jv-sh-box{background:#FFFFFF; color:#06312F;
 .jv-sheet .jv-who:active{transform:scale(.98)}
 
 /* ---- 채팅 머리줄: 이름 글자 옆 ▾ (스위치가 켜졌을 때만 — JarvisChat.init 이 #chatView 에 jv-on 을 단다) ---- */
-#chatView.jv-on .khead-tx b::after{content:"▾"; font-size:13px; margin-left:2px; opacity:.95; vertical-align:0}
+#chatView.jv-on .khead-tx b::after{content:"▾"; font-size:17px; font-weight:900; margin-left:2px; color:#2dd4bf; opacity:1; vertical-align:-1px; text-shadow:0 0 6px rgba(45,212,191,.55)}
+html[data-style="light"] #chatView.jv-on .khead-tx b::after{color:#0d9488; text-shadow:none}
+/* 케이 방 첫 화면의 한 번짜리 안내 줄 */
+.jv-tip{display:flex; align-items:center; gap:8px; margin:8px 0 0; padding:9px 8px 9px 14px; border-radius:14px; font-size:13.5px; line-height:1.4; font-weight:600; color:var(--text); background:rgba(45,212,191,.16); border:1px solid rgba(45,212,191,.45)}
+.jv-tip-tx{flex:1; min-width:0}
+.jv-tip-x{flex:none; width:32px; height:32px; border:0; border-radius:50%; background:transparent; color:inherit; font-size:22px; line-height:1; opacity:.75; cursor:pointer}
 
 /* ---- 움직임을 쉬는 때(「움직임 줄이기」·케이 움직임 끔): 깜박임·물결·떨림 모두 멈춘다. 글자는 그대로 보인다 ---- */
 #jarvisView[data-calm="1"] *, #jarvisView[data-calm="1"] *::before{animation:none !important; transition:none !important}
 @media (prefers-reduced-motion: reduce){
   #jarvisView *, .jv-sheet, .jv-sheet *{animation:none !important; transition:none !important}
 }
+
+/* ---- 글자 크기 「가가」(작게·크게·아주 크게): 앱 전체와 같은 배율 --fsx 를 따른다(보통이면 속성이 없어 아래 줄은 안 걸림) ---- */
+html[data-fs] #jarvisView .jv-b{font-size:calc(16px * var(--fsx))}
+html[data-fs] #jarvisView .jv-prog{font-size:calc(14.5px * var(--fsx))}
+html[data-fs] #jarvisView .jv-errtx{font-size:calc(15px * var(--fsx))}
+html[data-fs] #jarvisView .jv-st{font-size:calc(14px * var(--fsx))}
+html[data-fs] #jarvisView .jv-hint{font-size:calc(13.5px * var(--fsx))}
+html[data-fs] #jarvisView .jv-note{font-size:calc(14px * var(--fsx))}
+html[data-fs] #jarvisView .jv-note b{font-size:calc(14.5px * var(--fsx))}
+html[data-fs] #jarvisView .jv-foot, html[data-fs] #jarvisView .jv-long{font-size:calc(13.5px * var(--fsx))}
+html[data-fs] #jarvisView .jv-act{font-size:calc(14px * var(--fsx))}
+html[data-fs] #jarvisView .jv-cut, html[data-fs] #jarvisView .jv-day{font-size:calc(13px * var(--fsx))}
+html[data-fs] .jv-tip{font-size:calc(13.5px * var(--fsx))}

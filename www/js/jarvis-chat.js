@@ -2,7 +2,7 @@
  * jarvis-chat.js — 「자비스」 방 (O-1119 2단계, 스마트비서 v10.62)
  * ----------------------------------------------------------------------------
  * 폰에서 1호관 PC 의 자체 AI 「자비스」와 글로 대화한다. 클로드를 거치지 않는다(토큰 0).
- *   폰 → 앱 우편함(Supabase voice_memos, kind='jarvis', 연동 암호 확인 submit_memo) → PC 응답기(jarvis_responder.py) → 자비스(127.0.0.1)
+ *   폰 → 앱 우편함(Supabase voice_memos, kind='jarvis', 연동 암호 확인 submit_memo) → PC 응답기(jarvis_responder.py) → 자비스(그 컴퓨터 안)
  *   답은 같은 줄의 content_md 가 이어서 늘어나는 것을 1초마다 get_voice_memo 로 읽는다.
  * 규칙(설계 DESIGN_o1119_v2.md · 응답기 코드가 기준)
  *   · 대화 기록은 이 폰 안에만 둔다(localStorage smart_jarvis_v1, 안드로이드 앱 백업 꺼짐). 서버는 답을 다 받으면 ack 로 줄을 지운다.
@@ -23,6 +23,12 @@
   var MAX_Q_CHARS = 9000;         // 새 질문 한 개의 한도(한국어 1글자≈0.52토큰 → 약 4,700토큰)
   var HIST_MAX_MSGS = 24;         // 폰이 매번 싣는 지난 대화 최대 줄 수(PC 가 토큰으로 다시 자른다)
   var HIST_MAX_CHARS = 16000;
+  /* 첫 인사·안내 문구(고치기 쉽게 상수로) */
+  var INTRO_FILES_LINE = '컴퓨터의 파일을 열거나 지우지는 못해요.';                        // 지금 쓰는 줄
+  var INTRO_WORK_LINE = '워드 문서를 찾아 읽고, 사본으로 고쳐 드릴 수 있어요. 지우지는 않아요.';   // 문서 작업(op=\'work\') 연결 때 위 줄 대신 쓴다 — 지금은 쓰지 않음
+  var INTRO_USE_WORK = false;                                                          // 문서 작업을 켜는 조각에서 true 로
+  var MEMORY_NOTE_ON = true;                                                           // 기억 장치를 켜면 false (「기억해 두는 기능은 준비 중이에요」 줄이 빠진다)
+  var MEMORY_NOTE = '기억해 두는 기능은 준비 중이에요.';
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
@@ -88,7 +94,7 @@
     var s = (st && st.state) || '';
     switch (s) {
       case 'ready': return { dot: 'ok', text: '준비됐어요' };
-      case 'sleeping': return { dot: 'off', text: '쉬는 중이에요. 말을 걸면 깨어나요' };
+      case 'sleeping': return { dot: 'off', text: '쉬는 중이에요 · 말을 걸면 깨어나요(약 10~30초)' };
       case 'loading': return { dot: 'wait', text: '깨어나는 중이에요' + (model === '35b' ? ' · 깊게는 1~2분 걸려요' : ' · 약 10초') };
       case 'writing': return { dot: 'wait', text: '쓰는 중이에요' };
       case 'pc_busy': return { dot: 'wait', text: '컴퓨터의 자비스 창이 답하는 중이라 잠시 기다려요' };
@@ -126,9 +132,18 @@
       case 'stalled': return { text: '연결이 멈춘 것 같아요. 잠시 뒤 다시 보내 보세요. 계속 안 되면 알려 주세요.', acts: A(['resend']) };
       case 'gone': return { text: '답이 지워졌어요(답은 1시간 뒤에 지워져요). 질문은 그대로 있으니 다시 물어볼 수 있어요.', acts: A(['requery']) };
       case 'cancel': return { text: '취소했어요.', acts: A(['resend']) };
-      case 'notready': return { text: '자비스 길이 아직 준비되지 않았어요. 알려 주세요.', acts: A(['retry']) };
+      case 'notready': return { text: '자비스 연결이 아직 준비되지 않았어요. 알려 주세요.', acts: A(['retry']) };
       default: return { text: (o.msg ? String(o.msg).slice(0, 120) : '답을 받지 못했어요.') + ' 잠시 뒤 다시 보내 보세요. 계속 안 되면 알려 주세요.', acts: A(['resend']) };
     }
+  }
+
+  /* 앞에서 잘려 나간 턴 수(질문+답 한 쌍 = 1). 응답기가 단위를 분명히 한 칸 dropped_turns 로 준다.
+   * 옛 응답기(그 칸이 없음)는 dropped = 메시지 줄 수 → 2로 나눈다. 숫자가 아니거나 음수면 0 */
+  function droppedTurns(sj) {
+    var v = sj && sj.dropped_turns;
+    if (v !== undefined && v !== null) { v = Number(v); return v > 0 && isFinite(v) ? Math.floor(v) : 0; }
+    v = Number(sj && sj.dropped);
+    return v > 0 && isFinite(v) ? Math.floor(v / 2) : 0;
   }
 
   /* get_voice_memo 한 줄 → 화면이 쓰는 값 */
@@ -141,7 +156,7 @@
     return {
       status: status, code: code, text: typeof res.content_md === 'string' ? res.content_md : '',
       prog: res.progress_msg || '', n: Number(res.progress) || 0,
-      model: sj.model || null, modelWanted: sj.model_wanted || null, trunc: !!sj.truncated, dropped: Number(sj.dropped) || 0,
+      model: sj.model || null, modelWanted: sj.model_wanted || null, trunc: !!sj.truncated, dropped: droppedTurns(sj),
       msg: sj.msg || '', command: !!sj.command,
       state: sj.state || null, label: sj.label || '', window: !!sj.window, sj: sj
     };
@@ -162,14 +177,14 @@
    * 2. 저장(폰 안에만)
    * ===================================================================*/
   var KEY = 'smart_jarvis_v1';
-  var S = { v: 1, model: '12b', turns: [], cutId: null, introSeen: false, acks: [] };
+  var S = { v: 1, model: '12b', turns: [], cutId: null, introSeen: false, tipSeen: false, acks: [] };
   function load() {
     try {
       var d = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (isObj(d) && Array.isArray(d.turns)) {
         S.model = d.model === '35b' ? '35b' : '12b';
         S.turns = d.turns.filter(function (t) { return isObj(t) && t.id; });
-        S.cutId = d.cutId || null; S.introSeen = !!d.introSeen; S.acks = Array.isArray(d.acks) ? d.acks.slice(0, 50) : [];
+        S.cutId = d.cutId || null; S.introSeen = !!d.introSeen; S.tipSeen = !!d.tipSeen; S.acks = Array.isArray(d.acks) ? d.acks.slice(0, 50) : [];
       }
     } catch (e) {}
   }
@@ -182,7 +197,7 @@
     S.turns = turns;
     try {
       localStorage.setItem(KEY, JSON.stringify({ v: 1, model: S.model, turns: turns.map(function (t) {
-        var o = {}; for (var k in t) if (k.charAt(0) !== '_') o[k] = t[k]; return o; }), cutId: S.cutId, introSeen: S.introSeen, acks: S.acks }));
+        var o = {}; for (var k in t) if (k.charAt(0) !== '_') o[k] = t[k]; return o; }), cutId: S.cutId, introSeen: S.introSeen, tipSeen: S.tipSeen, acks: S.acks }));
     } catch (e) {}
   }
 
@@ -252,9 +267,9 @@
     el.log.innerHTML = h;
   }
   function introHtml() {
-    var h = '<div class="jv-row j"><span class="jv-av" aria-hidden="true"></span><div class="jv-b j">안녕하세요, 대표님. 무엇이든 말씀하세요.<br>요약·번역·초안·아이디어 정리를 잘해요.<br>컴퓨터의 파일을 열거나 지우지는 못해요.</div></div>';
+    var h = '<div class="jv-row j"><span class="jv-av" aria-hidden="true"></span><div class="jv-b j">안녕하세요, 대표님. 무엇이든 말씀하세요.<br>요약·번역·초안·아이디어 정리를 잘해요.<br>' + esc(INTRO_USE_WORK ? INTRO_WORK_LINE : INTRO_FILES_LINE) + '</div></div>';
     if (!S.introSeen) {
-      h += '<div class="jv-note" id="jvNote"><b>알아 두세요</b>이 대화는 클로드를 거치지 않고 자비스가 직접 답해요. 글은 스마트비서 서버(우체통)를 잠깐 지나가고, 바로 지우도록 되어 있어요. 걸러 주지 않는 AI라서 답은 직접 확인해 주세요.<br>키보드의 마이크를 누르면 말로도 입력할 수 있어요.<button type="button" class="jv-act main" data-act="seen">알겠어요</button></div>';
+      h += '<div class="jv-note" id="jvNote"><b>알아 두세요</b>이 대화는 클로드를 거치지 않고 자비스가 직접 답해요. 글은 스마트비서 서버(우체통)를 잠깐 지나가고, 바로 지우도록 되어 있어요. 걸러 주지 않는 AI라서 답은 직접 확인해 주세요.<br>키보드의 마이크를 누르면 말로도 입력할 수 있어요.' + (MEMORY_NOTE_ON ? '<br>' + esc(MEMORY_NOTE) : '') + '<button type="button" class="jv-act main" data-act="seen">알겠어요</button></div>';
     }
     return h;
   }
@@ -298,7 +313,7 @@
     else hint = '빠르게 답해요.';
     var run = ST.link && ST.link.model;
     if (!busy && run && ST.link.state !== 'sleeping' && ST.link.state !== 'off' && run !== S.model)
-      hint = '지금은 ' + (run === '35b' ? '깊게' : '빠름') + '가 켜져 있어요. ' + (S.model === '35b' ? '깊게로 바꾸는 데 30~40초' : '빠름으로 바꾸는 데 15초') + ' 걸려요.';
+      hint = '지금은 ‘' + (run === '35b' ? '깊게’가' : '빠름’이') + ' 켜져 있어요. 바꾸는 데 ' + (S.model === '35b' ? '30~40초' : '15초') + ' 걸려요.';   // 조사: ‘빠름’이 / ‘깊게’가
     if (ST.link && ST.link.window && run && run !== S.model && !busy)
       hint += ' 컴퓨터의 자비스 창이 열려 있어요. 모델을 바꾸면 그 창은 다음 글에서 잠깐 다시 불러와요.';
     el.hint.textContent = hint;
@@ -382,7 +397,7 @@
     t.st = 'done'; t.code = null; t.model = r.model || t.model; t.trunc = !!r.trunc; t.prog = '';
     t.a = r.text; if (t._shown == null) t._shown = (t.a || '').length;
     if (r.dropped > 0) {                       // 앞부분 몇 줄을 자비스가 기억하지 못했다 → 그 앞을 막대·「기억하지 못해요」 줄로
-      var idx = Math.floor(r.dropped / 2), cid = (t.hist && t.hist[idx]) || t.id;
+      var idx = r.dropped, cid = (t.hist && t.hist[idx]) || t.id;
       var cur = S.cutId ? S.turns.indexOf(turnById(S.cutId)) : -1;
       if (S.turns.indexOf(turnById(cid)) > cur) S.cutId = cid;
     }
@@ -563,6 +578,7 @@
    * ===================================================================*/
   function open() {
     if (!inited) return;
+    tipDone();                                  // 자비스 방에 한 번 들어가 봤으면 케이 방의 안내 줄은 다시 안 뜬다
     ctx.openScreen();
     renderLog(); paintAll();
     setTimeout(toBottom, 30);
@@ -581,6 +597,30 @@
     if (changed) { save(true); renderLog(); paintAll(); }
     if (activeTurn()) schedulePoll(0);
   }
+  /* 케이 방 첫 화면의 안내 줄(한 번만): 이름을 누르면 자비스와도 이야기할 수 있다는 것. 새 단추·메뉴 항목은 더하지 않는다.
+   * 닫기(×)를 누르거나 자비스 방에 한 번 들어가면 다시 안 뜬다. 스위치 off 면 init 이 호출되지 않아 아예 없다 */
+  var tipEl = null;
+  function tipDone() {
+    if (!S.tipSeen) { S.tipSeen = true; save(true); }
+    if (tipEl && tipEl.parentNode) tipEl.parentNode.removeChild(tipEl);
+    tipEl = null;
+  }
+  function tipShow() {
+    if (S.tipSeen || tipEl) return;
+    var cv = $('chatView'), sb = cv && cv.querySelector('.subbar');
+    if (!sb) return;
+    tipEl = document.createElement('div');
+    tipEl.id = 'jvTip'; tipEl.className = 'jv-tip'; tipEl.setAttribute('role', 'note');
+    tipEl.innerHTML = '<span class="jv-tip-tx">위의 이름을 누르면 자비스와도 이야기할 수 있어요</span><button type="button" class="jv-tip-x" aria-label="안내 닫기">×</button>';
+    tipEl.querySelector('button').addEventListener('click', function (ev) { ev.stopPropagation(); tipDone(); });
+    sb.parentNode.insertBefore(tipEl, sb.nextSibling);
+  }
+  function tipWatch(cv) {
+    var chk = function () { if (cv.style.display !== 'none' && !S.tipSeen) tipShow(); };
+    try { new MutationObserver(chk).observe(cv, { attributes: true, attributeFilter: ['style', 'class'] }); } catch (e) {}
+    chk();
+  }
+
   function back() {
     if (sheetEl) { closeSheet(); return true; }
     if (!isOpen()) return false;
@@ -621,6 +661,7 @@
     var cv = $('chatView');
     if (cv) {
       cv.classList.add('jv-on');
+      tipWatch(cv);
       var sb = cv.querySelector('.subbar');
       if (sb) sb.addEventListener('click', function (ev) {
         var tx = ev.target.closest ? ev.target.closest('.khead-tx') : null;
