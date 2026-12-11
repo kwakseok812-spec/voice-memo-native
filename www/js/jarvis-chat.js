@@ -1,0 +1,648 @@
+/* ============================================================================
+ * jarvis-chat.js — 「자비스」 방 (O-1119 2단계, 스마트비서 v10.62)
+ * ----------------------------------------------------------------------------
+ * 폰에서 1호관 PC 의 자체 AI 「자비스」와 글로 대화한다. 클로드를 거치지 않는다(토큰 0).
+ *   폰 → 앱 우편함(Supabase voice_memos, kind='jarvis', 연동 암호 확인 submit_memo) → PC 응답기(jarvis_responder.py) → 자비스(127.0.0.1)
+ *   답은 같은 줄의 content_md 가 이어서 늘어나는 것을 1초마다 get_voice_memo 로 읽는다.
+ * 규칙(설계 DESIGN_o1119_v2.md · 응답기 코드가 기준)
+ *   · 대화 기록은 이 폰 안에만 둔다(localStorage smart_jarvis_v1, 안드로이드 앱 백업 꺼짐). 서버는 답을 다 받으면 ack 로 줄을 지운다.
+ *   · title·meta 에는 질문·답 글자를 넣지 않는다(고정 문구만). 글은 note(JSON {text, history}) 에만.
+ *   · 재전송: 서버가 아직 못 받은 것(보내기 실패)만 같은 id·token. 이미 받은 줄은 새 id 로 다시 보낸다(옛 줄은 ack 로 지움).
+ *   · 이 파일은 독립 모듈이다. 채팅(app.js)과는 init(ctx) 한 군데로만 이어진다. 스위치는 app.js 의 JARVIS_CHAT.
+ *   · 새 권한 0. 새 알림 0. 「PC 밖으로 나가지 않는다」는 말은 쓰지 않는다(글이 서버 우편함을 잠깐 지난다).
+ * app.js 연결: JarvisChat.init({toast, getPass, askPass, openScreen, openChat, calm}) · open() · back() · isOpen() · sheetOpen() · closeSheet()
+ * 시험: JarvisPure(순수 함수)를 밖으로 내놓았다.
+ * ==========================================================================*/
+(function (global) {
+  'use strict';
+
+  /* =====================================================================
+   * 1. 순수 함수 (화면·저장 없이 시험할 수 있다)
+   * ===================================================================*/
+  var BUDGET_TOK = 6300;          // 한 번에 보낼 수 있는 대화 몫(8192 − 답 1,500 − 여유 256 − 시스템 문구) 추정
+  var MAX_Q_CHARS = 9000;         // 새 질문 한 개의 한도(한국어 1글자≈0.52토큰 → 약 4,700토큰)
+  var HIST_MAX_MSGS = 24;         // 폰이 매번 싣는 지난 대화 최대 줄 수(PC 가 토큰으로 다시 자른다)
+  var HIST_MAX_CHARS = 16000;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function uuid() {
+    if (global.crypto && global.crypto.randomUUID) { try { return global.crypto.randomUUID(); } catch (e) {} }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  }
+
+  /* 글자 수 → 토큰 추정. 측정값: 한국어 1글자≈0.52토큰(PC 12B 2,250자=1,172토큰). 보수적으로 0.55, 영어·숫자는 0.3 */
+  function estTokens(s) {
+    s = String(s || ''); var n = 0, i, c;
+    for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); n += c < 128 ? 0.3 : 0.55; }
+    return Math.ceil(n) + 1;
+  }
+
+  /* 지난 대화(끝난 턴) → PC 에 싣는 history. cutId 가 있으면 그 턴부터(앞은 기억하지 못함). 반환 {msgs, ids} */
+  function buildHistory(turns, cutId) {
+    var list = [], started = !cutId, i, t;
+    for (i = 0; i < turns.length; i++) {
+      t = turns[i];
+      if (!started) { if (t.id === cutId) started = true; else continue; }
+      if (t.st !== 'done' || !t.a) continue;
+      list.push(t);
+    }
+    var msgs = [], ids = [], chars = 0;
+    for (i = list.length - 1; i >= 0; i--) {          // 최근 것부터 담고 한도를 넘으면 오래된 것을 버린다
+      t = list[i];
+      var c = (t.q || '').length + (t.a || '').length;
+      if ((msgs.length + 2 > HIST_MAX_MSGS) || (chars + c > HIST_MAX_CHARS)) break;
+      chars += c;
+      msgs.unshift({ role: 'user', content: t.q }, { role: 'assistant', content: t.a });
+      ids.unshift(t.id);
+    }
+    return { msgs: msgs, ids: ids };
+  }
+
+  /* 대화 길이 0~1(막대). 지난 대화(끝난 턴) + 쓰는 중인 글 */
+  function usage(turns, cutId, draft) {
+    var h = buildHistory(turns, cutId), tok = 0, i;
+    for (i = 0; i < h.msgs.length; i++) tok += estTokens(h.msgs[i].content) + 8;
+    tok += estTokens(draft || '');
+    return Math.max(0, Math.min(1, tok / BUDGET_TOK));
+  }
+
+  /* 응답기 진행 코드(progress_msg 8종) → 쉬운 말. elapsed = 보낸 뒤 흐른 초 */
+  function progressText(code, model, elapsed) {
+    var sec = elapsed > 4 ? ' (' + Math.round(elapsed) + '초)' : '';
+    switch (code) {
+      case 'received': return '받았어요. 곧 시작할게요';
+      case 'queued': return '앞 질문에 답하는 중이에요';
+      case 'loading': return (model === '35b' ? '자비스를 깨우는 중이에요 · 깊게는 1~2분 걸려요' : '깨어나는 중이에요 · 약 10초') + sec;
+      case 'switching': return '모델을 바꾸는 중이에요. 빠름→깊게는 30~40초, 깊게→빠름은 15초쯤 걸려요' + sec;
+      case 'waiting_stt': return '회의 받아쓰기를 하는 중이라 잠시 쉬어요. 최대 20분까지 기다렸다 이어서 답할게요';
+      case 'pc_busy': return '컴퓨터의 자비스 창이 답하는 중이라 잠시 기다려요';
+      case 'ram_low': return '컴퓨터가 지금 바빠서 켜는 데 시간이 걸려요';
+      case 'writing': return '쓰는 중…';
+      default: return '기다리는 중이에요';
+    }
+  }
+
+  /* 자비스 상태(status 답의 state 8종) → {dot, text}. dot: ok | wait | off | warn */
+  function stateInfo(st, model) {
+    var s = (st && st.state) || '';
+    switch (s) {
+      case 'ready': return { dot: 'ok', text: '준비됐어요' };
+      case 'sleeping': return { dot: 'off', text: '쉬는 중이에요. 말을 걸면 깨어나요' };
+      case 'loading': return { dot: 'wait', text: '깨어나는 중이에요' + (model === '35b' ? ' · 깊게는 1~2분 걸려요' : ' · 약 10초') };
+      case 'writing': return { dot: 'wait', text: '쓰는 중이에요' };
+      case 'pc_busy': return { dot: 'wait', text: '컴퓨터의 자비스 창이 답하는 중이라 잠시 기다려요' };
+      case 'waiting_stt': return { dot: 'wait', text: '회의 받아쓰기를 하는 중이라 잠시 쉬어요' };
+      case 'off': return { dot: 'off', text: '지금은 쉬고 있어요' };
+      case 'broken': return { dot: 'warn', text: '자비스를 불러오지 못했어요. 잠시 뒤 다시 해 보세요' };
+      default: return { dot: 'off', text: '상태를 확인하는 중이에요' };
+    }
+  }
+
+  /* 오류 코드 14종 + 폰 안 코드 → {text, acts:[...]}. acts: resend(같은 글 다시 보내기) · requery(다시 물어보기) · fast(빠름으로 답하기) · edit(글 고치기) · pass(암호 넣기) */
+  function errInfo(code, o) {
+    o = o || {};
+    var A = function (a) { return a; };
+    switch (code) {
+      case 'off': return { text: '지금은 쉬고 있어요.', acts: A([]) };
+      case 'timeout': return { text: '오래 기다려서 취소했어요. 잠시 뒤 다시 보내 보세요.', acts: A(['resend']) };
+      case 'unsupported_op': return { text: '이 기능은 아직 지원하지 않아요.', acts: A([]) };
+      case 'ram_low':
+        return o.modelWanted === '35b'
+          ? { text: '컴퓨터가 지금 바빠서 깊게는 못 켜요. 빠름으로 답할까요?', acts: A(['fast', 'resend']) }
+          : { text: '컴퓨터가 지금 바빠서 켜지 못했어요. 잠시 뒤 다시 보내 보세요.', acts: A(['resend']) };
+      case 'pc_busy': return { text: '컴퓨터에서 쓰는 중이에요. 잠시 뒤 다시 보내 보세요.', acts: A(['resend']) };
+      case 'waiting_too_long': return { text: '받아쓰기가 길어져 못 답했어요. 끝난 뒤 다시 보내 주세요.', acts: A(['resend']) };
+      case 'too_long': return { text: '글이 너무 길어요. 나눠서 보내 주세요.', acts: A(['edit']) };
+      case 'load_failed': return { text: '자비스가 켜지지 못했어요. 잠시 뒤 다시 보내 보세요. 계속 안 되면 알려 주세요.', acts: A(['resend']) };
+      case 'model_missing': return { text: '자비스 모델 파일을 찾지 못했어요. 알려 주세요.', acts: A(['resend']) };
+      case 'stopped': return { text: '답이 중간에 멈췄어요.', acts: A(['resend']) };
+      case 'empty': return { text: '답을 만들지 못했어요. 다시 물어봐 주세요.', acts: A(['requery']) };
+      case 'restarted': return { text: '연결이 잠깐 끊겼어요. 다시 보내 보세요.', acts: A(['resend']) };
+      case 'bad_sender': return { text: '연동 암호가 맞지 않아요. 암호를 다시 넣어 주세요.', acts: A(['pass']) };
+      case 'internal': return { text: '답을 만들지 못했어요. 잠시 뒤 다시 보내 보세요. 계속 안 되면 알려 주세요.', acts: A(['resend']) };
+      // 폰 안에서 정하는 것
+      case 'offline': return { text: '인터넷 연결을 확인해 주세요.', acts: A(['retry']) };
+      case 'stalled': return { text: '연결이 멈춘 것 같아요. 잠시 뒤 다시 보내 보세요. 계속 안 되면 알려 주세요.', acts: A(['resend']) };
+      case 'gone': return { text: '답이 지워졌어요(답은 1시간 뒤에 지워져요). 질문은 그대로 있으니 다시 물어볼 수 있어요.', acts: A(['requery']) };
+      case 'cancel': return { text: '취소했어요.', acts: A(['resend']) };
+      case 'notready': return { text: '자비스 길이 아직 준비되지 않았어요. 알려 주세요.', acts: A(['retry']) };
+      default: return { text: (o.msg ? String(o.msg).slice(0, 120) : '답을 받지 못했어요.') + ' 잠시 뒤 다시 보내 보세요. 계속 안 되면 알려 주세요.', acts: A(['resend']) };
+    }
+  }
+
+  /* get_voice_memo 한 줄 → 화면이 쓰는 값 */
+  function parseRes(res) {
+    if (!isObj(res)) return null;
+    var sj = isObj(res.summary_json) ? res.summary_json : {};
+    var code = sj.code || res.error || null;
+    var status = String(res.status || '');
+    if (status === 'rejected' && !code) code = 'bad_sender';
+    return {
+      status: status, code: code, text: typeof res.content_md === 'string' ? res.content_md : '',
+      prog: res.progress_msg || '', n: Number(res.progress) || 0,
+      model: sj.model || null, modelWanted: sj.model_wanted || null, trunc: !!sj.truncated, dropped: Number(sj.dropped) || 0,
+      msg: sj.msg || '', command: !!sj.command,
+      state: sj.state || null, label: sj.label || '', window: !!sj.window, sj: sj
+    };
+  }
+
+  /* 글 → 화면 글(꾸밈은 굵게·줄바꿈뿐. 링크는 걸지 않는다) */
+  function fmt(s) {
+    return esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+  }
+
+  var Pure = { esc: esc, uuid: uuid, estTokens: estTokens, buildHistory: buildHistory, usage: usage, progressText: progressText, stateInfo: stateInfo,
+               errInfo: errInfo, parseRes: parseRes, fmt: fmt, BUDGET_TOK: BUDGET_TOK, MAX_Q_CHARS: MAX_Q_CHARS };
+  global.JarvisPure = Pure;
+  if (typeof module !== 'undefined' && module.exports) module.exports = Pure;
+  if (!global.document) return;
+
+  /* =====================================================================
+   * 2. 저장(폰 안에만)
+   * ===================================================================*/
+  var KEY = 'smart_jarvis_v1';
+  var S = { v: 1, model: '12b', turns: [], cutId: null, introSeen: false, acks: [] };
+  function load() {
+    try {
+      var d = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (isObj(d) && Array.isArray(d.turns)) {
+        S.model = d.model === '35b' ? '35b' : '12b';
+        S.turns = d.turns.filter(function (t) { return isObj(t) && t.id; });
+        S.cutId = d.cutId || null; S.introSeen = !!d.introSeen; S.acks = Array.isArray(d.acks) ? d.acks.slice(0, 50) : [];
+      }
+    } catch (e) {}
+  }
+  var saveT = 0;
+  function save(now) {
+    if (!now) { if (saveT) return; saveT = setTimeout(function () { saveT = 0; save(true); }, 1500); return; }
+    if (saveT) { clearTimeout(saveT); saveT = 0; }
+    var turns = S.turns.slice(-200), chars = 0, i;
+    for (i = turns.length - 1; i >= 0; i--) { chars += (turns[i].q || '').length + (turns[i].a || '').length; if (chars > 400000) { turns = turns.slice(i + 1); break; } }
+    S.turns = turns;
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ v: 1, model: S.model, turns: turns.map(function (t) {
+        var o = {}; for (var k in t) if (k.charAt(0) !== '_') o[k] = t[k]; return o; }), cutId: S.cutId, introSeen: S.introSeen, acks: S.acks }));
+    } catch (e) {}
+  }
+
+  /* =====================================================================
+   * 3. 화면
+   * ===================================================================*/
+  var ctx = null, root = null, el = {};
+  var ST = { link: null, at: 0, busy: false, tries: 0, err: false };      // 자비스 상태(status 답)
+  var pollT = 0, statusT = 0, revealT = 0, tickT = 0, sheetEl = null, inited = false;
+  function $(id) { return document.getElementById(id); }
+  function isOpen() { return !!root && root.style.display !== 'none' && getComputedStyle(root).display !== 'none'; }
+  function now() { return Date.now(); }
+  function bridge() { return global.OfficeBridge; }
+  function toast(m, ms) { try { ctx && ctx.toast && ctx.toast(m, ms); } catch (e) {} }
+  function calm() { try { return !!(ctx && ctx.calm && ctx.calm()); } catch (e) { return false; } }
+  function activeTurn() { for (var i = S.turns.length - 1; i >= 0; i--) { var t = S.turns[i]; if (t.st === 'send' || t.st === 'wait') return t; } return null; }
+  function turnById(id) { for (var i = 0; i < S.turns.length; i++) if (S.turns[i].id === id) return S.turns[i]; return null; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function hhmm(ts) { var d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function dayKey(ts) { var d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dayLabel(ts) { var d = new Date(ts); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; }
+
+  function atBottom() { var de = document.documentElement; return (de.scrollHeight - (window.pageYOffset || de.scrollTop) - window.innerHeight) < 160; }
+  function toBottom() { try { window.scrollTo(0, document.documentElement.scrollHeight); } catch (e) {} }
+
+  function dots() { return '<span class="jv-dots" aria-hidden="true"><i></i><i></i><i></i></span>'; }
+
+  /* ---- 말풍선 하나(턴) ---- */
+  function turnHtml(t, prevTs) {
+    var h = '';
+    if (!prevTs || dayKey(prevTs) !== dayKey(t.ts)) h += '<div class="jv-day">' + esc(dayLabel(t.ts)) + '</div>';
+    if (S.cutId === t.id) h += '<div class="jv-cut" role="note">여기 앞부분은 기억하지 못해요</div>';
+    h += '<div class="jv-row me" data-t="' + esc(t.id) + '-q"><div class="jv-b me">' + fmt(t.q) + '</div></div>';
+    h += '<div class="jv-row j" data-t="' + esc(t.id) + '-a">' + answerHtml(t) + '</div>';
+    return h;
+  }
+  function answerHtml(t) {
+    var h = '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j' + (t.st === 'err' ? ' err' : '') + '">';
+    var shown = t._shown == null ? (t.a || '').length : t._shown;
+    var text = (t.a || '').slice(0, shown);
+    if (text) h += '<div class="jv-tx">' + fmt(text) + (t.st === 'wait' || shown < (t.a || '').length ? '<span class="jv-caret" aria-hidden="true"></span>' : '') + '</div>';
+    if (t.st === 'send') h += '<div class="jv-prog">' + dots() + '<span>보내는 중이에요</span></div>';
+    else if (t.st === 'wait') {
+      if (t.link === 'down') h += '<div class="jv-prog warn"><span>1호관 연결이 멈춰 있어요. 기다리는 중이에요…</span><button type="button" class="jv-act" data-act="cancel" data-id="' + esc(t.id) + '">취소</button></div>';
+      else if (t.net) h += '<div class="jv-prog warn"><span>인터넷 연결을 확인하고 있어요…</span></div>';
+      else if (!text || t.prog !== 'writing') h += '<div class="jv-prog">' + dots() + '<span>' + esc(progressText(t.prog || 'received', t.model, (now() - (t.sentAt || t.ts)) / 1000)) + '</span></div>';
+    } else if (t.st === 'err') {
+      var e = errInfo(t.code, { modelWanted: t.wanted, msg: t.msg });
+      h += '<div class="jv-errtx" role="alert">' + esc(e.text) + '</div>';
+      if (e.acts.length) {
+        h += '<div class="jv-acts">';
+        e.acts.forEach(function (a) { h += '<button type="button" class="jv-act' + (a === 'fast' ? ' main' : '') + '" data-act="' + a + '" data-id="' + esc(t.id) + '">' + ACT_LABEL[a] + '</button>'; });
+        h += '</div>';
+      }
+    } else if (t.st === 'done' && t.trunc) {
+      h += '<div class="jv-errtx">답이 길어서 여기서 멈췄어요.</div><div class="jv-acts"><button type="button" class="jv-act" data-act="more" data-id="' + esc(t.id) + '">이어서</button></div>';
+    }
+    h += '</div>';
+    return h;
+  }
+  var ACT_LABEL = { resend: '다시 보내기', requery: '다시 물어보기', fast: '빠름으로 답하기', edit: '글 고치기', pass: '암호 넣기', retry: '다시 보내기', more: '이어서' };
+
+  function renderLog() {
+    var h = '', prev = 0;
+    h += introHtml();
+    S.turns.forEach(function (t) { h += turnHtml(t, prev); prev = t.ts; });
+    el.log.innerHTML = h;
+  }
+  function introHtml() {
+    var h = '<div class="jv-row j"><span class="jv-av" aria-hidden="true"></span><div class="jv-b j">안녕하세요, 대표님. 무엇이든 말씀하세요.<br>요약·번역·초안·아이디어 정리를 잘해요.<br>컴퓨터의 파일을 열거나 지우지는 못해요.</div></div>';
+    if (!S.introSeen) {
+      h += '<div class="jv-note" id="jvNote"><b>알아 두세요</b>이 대화는 클로드를 거치지 않고 자비스가 직접 답해요. 글은 스마트비서 서버(우체통)를 잠깐 지나가고, 바로 지우도록 되어 있어요. 걸러 주지 않는 AI라서 답은 직접 확인해 주세요.<br>키보드의 마이크를 누르면 말로도 입력할 수 있어요.<button type="button" class="jv-act main" data-act="seen">알겠어요</button></div>';
+    }
+    return h;
+  }
+  function paintTurn(t, keep) {
+    var a = el.log.querySelector('[data-t="' + t.id + '-a"]');
+    if (!a) { renderLog(); return; }
+    var stick = atBottom() && isOpen();
+    a.innerHTML = answerHtml(t);
+    if (stick && !keep) toBottom();
+  }
+
+  /* ---- 위쪽: 빠름/깊게 + 상태 ---- */
+  function curInfo() {
+    var a = activeTurn();
+    if (a && a.st === 'wait') {
+      if (a.link === 'down') return { dot: 'warn', text: '1호관 연결이 멈춰 있어요' };
+      var code = a.prog || 'received';
+      return { dot: 'wait', text: progressText(code, a.model, (now() - (a.sentAt || a.ts)) / 1000) };
+    }
+    if (a) return { dot: 'wait', text: '보내는 중이에요' };
+    if (ST.err) return { dot: 'warn', text: '1호관 연결이 멈춰 있어요. 잠시 뒤 다시 보내 보세요' };
+    if (!ST.link) return { dot: 'off', text: '상태를 확인하는 중이에요' };
+    return stateInfo(ST.link, S.model);
+  }
+  function paintTop() {
+    if (!root) return;
+    var busy = !!activeTurn();
+    var info = curInfo();
+    el.dot.className = 'jv-dot ' + info.dot;
+    el.stx.textContent = info.text;
+    root.setAttribute('data-jv', (ST.link && ST.link.state) || (ST.err ? 'broken' : 'sleeping'));
+    var act = activeTurn();
+    if (act && act.prog === 'writing') root.setAttribute('data-jv', 'writing');
+    else if (act && (act.prog === 'loading' || act.prog === 'switching')) root.setAttribute('data-jv', 'loading');
+    root.setAttribute('data-calm', calm() ? '1' : '');
+    var f = el.seg.querySelectorAll('button');
+    f[0].setAttribute('aria-pressed', S.model === '12b' ? 'true' : 'false'); f[1].setAttribute('aria-pressed', S.model === '35b' ? 'true' : 'false');
+    f[0].disabled = f[1].disabled = busy;
+    var hint = '';
+    if (S.model === '35b') hint = '조금 더 꼼꼼해요. 켜는 데 1~2분 걸려요.';
+    else hint = '빠르게 답해요.';
+    var run = ST.link && ST.link.model;
+    if (!busy && run && ST.link.state !== 'sleeping' && ST.link.state !== 'off' && run !== S.model)
+      hint = '지금은 ' + (run === '35b' ? '깊게' : '빠름') + '가 켜져 있어요. ' + (S.model === '35b' ? '깊게로 바꾸는 데 30~40초' : '빠름으로 바꾸는 데 15초') + ' 걸려요.';
+    if (ST.link && ST.link.window && run && run !== S.model && !busy)
+      hint += ' 컴퓨터의 자비스 창이 열려 있어요. 모델을 바꾸면 그 창은 다음 글에서 잠깐 다시 불러와요.';
+    el.hint.textContent = hint;
+    var off = ST.link && ST.link.state === 'off';
+    el.send.setAttribute('aria-disabled', (busy || off) ? 'true' : 'false');
+    el.send.classList.toggle('dim', busy || !!off);
+    el.input.placeholder = off ? '지금은 쉬고 있어요' : '자비스에게 말하기';
+  }
+  function paintFoot() {
+    var u = usage(S.turns, S.cutId, el.input.value);
+    var n = Math.min(5, Math.ceil(u * 5 - 0.0001));
+    if (u > 0 && n < 1) n = 1;
+    var i, h = '';
+    for (i = 0; i < 5; i++) h += '<i class="' + (i < n ? 'on' + (u >= 0.8 ? ' hot' : '') : '') + '"></i>';
+    el.bar.innerHTML = h;
+    el.bar.setAttribute('aria-label', '대화 길이 ' + Math.round(u * 100) + '퍼센트');
+    var long = u >= 0.8;
+    el.longmsg.style.display = long ? '' : 'none';
+    el.newBtn.classList.toggle('hot', long);
+  }
+  function paintAll() { paintTop(); paintFoot(); }
+
+  /* ---- 글자가 이어서 늘어나는 표시 ---- */
+  function reveal() {
+    revealT = 0;
+    var more = false;
+    S.turns.forEach(function (t) {
+      if (t._shown == null) return;
+      var len = (t.a || '').length;
+      if (t._shown >= len) { if (t.st !== 'wait') t._shown = null; return; }
+      var gap = len - t._shown;
+      t._shown = calm() ? len : Math.min(len, t._shown + Math.max(2, Math.ceil(gap / 8)));
+      more = true; paintTurn(t);
+    });
+    if (more) revealT = setTimeout(reveal, 45);
+  }
+  function startReveal() { if (!revealT) revealT = setTimeout(reveal, 45); }
+
+  /* =====================================================================
+   * 4. 보내기·받기
+   * ===================================================================*/
+  function send(text, o) {
+    o = o || {};
+    text = String(text || '').trim();
+    if (!text) return false;
+    if (!bridge() || !bridge().sendJarvis) { toast('자비스를 쓸 수 없는 화면이에요.'); return false; }
+    if (ST.link && ST.link.state === 'off') { toast('지금은 쉬고 있어요.'); return false; }
+    if (activeTurn()) { toast('앞 질문에 답하는 중이에요. 끝나면 보낼 수 있어요.'); return false; }
+    if (text.length > MAX_Q_CHARS) { toast('글이 너무 길어요. 나눠서 보내 주세요.'); return false; }
+    if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass('연동 암호를 넣어 주십시오.'); } catch (e) {} return false; }
+    if (o.model) { S.model = o.model; }
+    var t = { id: uuid(), tok: uuid(), q: text, a: '', ts: now(), model: S.model, st: 'send', prog: '' };
+    var h = buildHistory(S.turns, S.cutId); t.hist = h.ids;
+    S.turns.push(t); save(true);
+    el.input.value = ''; grow();
+    renderLog(); paintAll(); toBottom();
+    submit(t);
+    return true;
+  }
+  function noteOf(t) {
+    var h = buildHistory(S.turns.slice(0, Math.max(0, S.turns.indexOf(t))), S.cutId).msgs;
+    return JSON.stringify({ text: t.q, history: h });
+  }
+  function submit(t) {
+    t.st = 'send';
+    bridge().sendJarvis({ id: t.id, token: t.tok, op: 'chat', model: t.model, note: noteOf(t) }).then(function () {
+      t.st = 'wait'; t.sentAt = now(); t.live = now(); t.prog = ''; save(true); paintTurn(t); paintTop(); schedulePoll(300);
+    }).catch(function (e) {
+      t.st = 'err'; t.code = (e && e.badpass) ? 'bad_sender' : ((e && e.notready) ? 'notready' : 'offline'); save(true); paintTurn(t); paintAll();
+    });
+  }
+  function fail(t, code, extra) {
+    if (t.st === 'err' || t.st === 'done') return;
+    t.st = 'err'; t.code = code; extra = extra || {};
+    if (extra.text) { t.a = extra.text; t._shown = null; }
+    t.wanted = extra.wanted || null; t.msg = extra.msg || '';
+    save(true); paintTurn(t); paintAll();
+    if (code !== 'gone' && code !== 'offline' && code !== 'notready') queueAck(t.id);
+  }
+  function succeed(t, r) {
+    t.st = 'done'; t.code = null; t.model = r.model || t.model; t.trunc = !!r.trunc; t.prog = '';
+    t.a = r.text; if (t._shown == null) t._shown = (t.a || '').length;
+    if (r.dropped > 0) {                       // 앞부분 몇 줄을 자비스가 기억하지 못했다 → 그 앞을 막대·「기억하지 못해요」 줄로
+      var idx = Math.floor(r.dropped / 2), cid = (t.hist && t.hist[idx]) || t.id;
+      var cur = S.cutId ? S.turns.indexOf(turnById(S.cutId)) : -1;
+      if (S.turns.indexOf(turnById(cid)) > cur) S.cutId = cid;
+    }
+    var cutBefore = el.log.querySelector('.jv-cut');
+    save(true); startReveal(); paintTurn(t); paintAll();
+    if (r.dropped > 0 && !cutBefore || (cutBefore && cutBefore.nextSibling && cutBefore.nextSibling.getAttribute('data-t') !== S.cutId + '-q')) renderLog();
+    queueAck(t.id);
+  }
+
+  function applyRes(t, res) {
+    if (t.st !== 'wait') return;
+    t.net = false;
+    var r = parseRes(res);
+    if (!r) {
+      t.miss = (t.miss || 0) + 1;
+      if (t.miss >= (t.seen ? 3 : 4)) fail(t, 'gone');
+      return;
+    }
+    t.miss = 0; t.seen = true;
+    if (r.status === 'pending') {
+      var age = now() - (t.sentAt || t.ts);
+      var down = age > 6000;
+      if (down !== (t.link === 'down')) { t.link = down ? 'down' : ''; paintTurn(t); paintTop(); }
+      if (age > 320000) fail(t, 'timeout');
+      return;
+    }
+    if (t.link) { t.link = ''; }
+    var sig = r.status + '|' + r.n + '|' + r.prog + '|' + (r.text || '').length;
+    if (sig !== t._sig) { t._sig = sig; t.live = now(); }
+    if (r.prog) t.prog = r.prog;
+    if (r.status === 'done' || r.status === 'rejected') {
+      if (r.code) { fail(t, r.code, { text: r.text, wanted: r.modelWanted, msg: r.msg }); return; }
+      if (!r.text.trim()) { fail(t, 'empty'); return; }
+      succeed(t, r);
+      return;
+    }
+    // 처리 중 — 글자가 늘면 보여 준다
+    if (r.text && r.text !== t.a) {
+      t.a = r.text; if (t._shown == null) t._shown = 0; startReveal(); save();
+    }
+    if (now() - (t.live || t.sentAt || t.ts) > 120000) { fail(t, 'stalled', { text: t.a }); return; }
+    paintTurn(t, true); paintTop();
+  }
+
+  function schedulePoll(ms) {
+    if (pollT) clearTimeout(pollT);
+    pollT = setTimeout(pollTick, ms == null ? (isOpen() && !document.hidden ? 1000 : 3000) : ms);
+  }
+  function pollTick() {
+    pollT = 0;
+    var t = null, i;
+    for (i = S.turns.length - 1; i >= 0; i--) if (S.turns[i].st === 'wait') { t = S.turns[i]; break; }
+    if (!t) return;
+    var tid = t.id;
+    bridge().poll(t.id, t.tok).then(function (res) { applyRes(t, res); }, function () {
+      if (t.st === 'wait') { if (!t.net) { t.net = true; paintTurn(t, true); } }
+    }).then(function () { if (turnById(tid) && turnById(tid).st === 'wait') schedulePoll(); else if (activeTurn()) schedulePoll(); });
+  }
+
+  /* ---- 받았다는 신호(ack) — 서버 줄을 지운다 ---- */
+  function queueAck(id) { if (S.acks.indexOf(id) < 0) S.acks.push(id); save(true); flushAcks(); }
+  var ackBusy = false;
+  function flushAcks() {
+    if (ackBusy || !S.acks.length || !bridge() || !(ctx && ctx.getPass && ctx.getPass())) return;
+    var id = S.acks[0]; ackBusy = true;
+    bridge().sendJarvis({ id: uuid(), token: uuid(), op: 'ack', targetId: id, note: '' }).then(function () {
+      S.acks = S.acks.filter(function (x) { return x !== id; }); save(true); ackBusy = false; if (S.acks.length) flushAcks();
+    }).catch(function () { ackBusy = false; });
+  }
+
+  /* ---- 자비스 상태 보기(status) ---- */
+  function statusTick() {
+    statusT = 0;
+    if (!isOpen() || document.hidden) return;
+    if (!(ctx && ctx.getPass && ctx.getPass()) || !bridge() || !bridge().sendJarvis) return;
+    if (ST.busy) return;
+    ST.busy = true;
+    var id = uuid(), tok = uuid(), t0 = now();
+    function done(link, err) {
+      ST.busy = false;
+      if (link) { ST.link = link; ST.err = false; ST.at = now(); } else if (err) { ST.err = true; }
+      paintTop(); armStatus(err ? 60000 : 150000);
+    }
+    function look() {
+      if (!isOpen()) { ST.busy = false; return; }
+      bridge().poll(id, tok).then(function (res) {
+        var r = parseRes(res);
+        if (r && r.status === 'done') {
+          if (r.code && !r.state) return done(null, true);
+          return done({ state: r.state, model: r.model || (r.sj && r.sj.model) || null, label: r.label, window: r.window });
+        }
+        if (now() - t0 > 12000 && !ST.err) { ST.err = true; paintTop(); }      // 6초쯤 지나도 안 집으면 「연결이 멈춰 있어요」
+        if (now() - t0 > 150000) return done(null, true);
+        setTimeout(look, 1000);
+      }, function () { if (now() - t0 > 20000) return done(null, true); setTimeout(look, 2000); });
+    }
+    bridge().sendJarvis({ id: id, token: tok, op: 'status', model: S.model, watch: true, note: '' }).then(look).catch(function () { done(null, true); });
+  }
+  function armStatus(ms) { if (statusT) clearTimeout(statusT); statusT = setTimeout(statusTick, ms == null ? 150000 : ms); }
+  function wakeStatus(immediate) { if (statusT) clearTimeout(statusT); statusT = setTimeout(statusTick, immediate ? 0 : 150000); }
+
+  /* =====================================================================
+   * 5. 단추
+   * ===================================================================*/
+  function grow() {
+    if (!el.input) return;
+    el.input.style.height = 'auto'; el.input.style.height = Math.min(120, el.input.scrollHeight) + 'px';
+  }
+  function resend(t, o) {
+    o = o || {};
+    var q = t.q;
+    var old = t.id;
+    var i = S.turns.indexOf(t); if (i >= 0) S.turns.splice(i, 1);
+    if (S.cutId === old) S.cutId = null;
+    if (t.seen || t.sentAt) queueAck(old);
+    save(true); renderLog(); paintAll();
+    send(q, o);
+  }
+  function onAct(act, id) {
+    var t = turnById(id);
+    if (act === 'seen') { S.introSeen = true; save(true); var n = $('jvNote'); if (n) n.parentNode.removeChild(n); return; }
+    if (!t) return;
+    if (act === 'cancel') { fail(t, 'cancel'); return; }
+    if (act === 'retry') { t.code = null; t.st = 'send'; paintTurn(t); paintAll(); submit(t); return; }
+    if (act === 'resend' || act === 'requery') { resend(t); return; }
+    if (act === 'fast') { resend(t, { model: '12b' }); return; }
+    if (act === 'edit') {
+      var i = S.turns.indexOf(t); if (i >= 0) S.turns.splice(i, 1);
+      save(true); renderLog(); paintAll(); el.input.value = t.q; grow(); try { el.input.focus(); } catch (e) {}
+      return;
+    }
+    if (act === 'pass') { try { ctx.askPass('연동 암호를 다시 넣어 주십시오.'); } catch (e) {} return; }
+    if (act === 'more') { t.trunc = false; save(true); paintTurn(t, true); send('이어서 계속 써 주세요.'); return; }
+  }
+
+  function newChat() {
+    var a = activeTurn();
+    if (a) { toast('답하는 중에는 지울 수 없어요.'); return; }
+    openSheet('<div class="jv-sh-t">새 대화를 시작할까요?</div><div class="jv-sh-d">지금까지의 자비스 대화가 이 폰에서 지워져요. 되돌릴 수 없어요.</div>' +
+      '<div class="jv-sh-a"><button type="button" class="jv-act main" data-sh="clear">새 대화 시작</button><button type="button" class="jv-act" data-sh="close">그대로 두기</button></div>');
+  }
+  function doClear() {
+    S.turns = []; S.cutId = null; S.acks = S.acks.slice(0, 50); save(true);
+    renderLog(); paintAll(); toBottom(); toast('새 대화를 시작했어요.');
+  }
+
+  /* ---- 작은 시트(상대 고르기·메뉴·확인) ---- */
+  function openSheet(inner) {
+    closeSheet();
+    var d = document.createElement('div'); d.className = 'jv-sheet'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
+    d.innerHTML = '<div class="jv-sh-bg" data-sh="close"></div><div class="jv-sh-box">' + inner + '</div>';
+    d.addEventListener('click', onSheetClick);
+    document.body.appendChild(d); sheetEl = d;
+    var f = d.querySelector('button'); if (f) try { f.focus(); } catch (e) {}
+  }
+  function closeSheet() { if (sheetEl && sheetEl.parentNode) sheetEl.parentNode.removeChild(sheetEl); sheetEl = null; }
+  function onSheetClick(ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-sh]') : null; if (!b) return;
+    var a = b.getAttribute('data-sh');
+    closeSheet();
+    if (a === 'jarvis') { if (!isOpen()) open(); }
+    else if (a === 'k') { if (isOpen()) ctx.openChat(); }
+    else if (a === 'clear') doClear();
+    else if (a === 'note') { S.introSeen = false; save(true); renderLog(); toBottom(); }
+    else if (a === 'newchat') newChat();
+  }
+  function switchSheet(fromJarvis) {
+    var k = '<button type="button" class="jv-who' + (fromJarvis ? '' : ' cur') + '" data-sh="k"><b>케이</b><span>소장 · 일정·문서·사무소 일을 맡아요</span>' + (fromJarvis ? '' : '<em>지금</em>') + '</button>';
+    var j = '<button type="button" class="jv-who jv' + (fromJarvis ? ' cur' : '') + '" data-sh="jarvis"><b>자비스</b><span>이 컴퓨터의 AI · 클로드를 거치지 않아요 · 걸러 주지 않는 AI라서 답은 직접 확인해 주세요</span>' + (fromJarvis ? '<em>지금</em>' : '') + '</button>';
+    openSheet('<div class="jv-sh-t">누구와 이야기할까요?</div>' + k + j);
+  }
+  function menuSheet() {
+    openSheet('<div class="jv-sh-t">자비스</div><div class="jv-sh-a col"><button type="button" class="jv-act" data-sh="note">안내 다시 보기</button><button type="button" class="jv-act" data-sh="newchat">새 대화 시작…</button><button type="button" class="jv-act" data-sh="close">닫기</button></div>');
+  }
+
+  /* =====================================================================
+   * 6. 열기·돌아오기
+   * ===================================================================*/
+  function open() {
+    if (!inited) return;
+    ctx.openScreen();
+    renderLog(); paintAll();
+    setTimeout(toBottom, 30);
+    wakeStatus(true);
+    resume();
+    flushAcks();
+  }
+  function resume() {
+    var changed = false;
+    S.turns.forEach(function (t) {
+      if (t.st === 'send') {                                   // 보내던 중에 앱이 닫혔다 — 서버가 받았는지 모른다
+        if (now() - t.ts < 300000) { submit(t); }
+        else { t.st = 'err'; t.code = 'offline'; changed = true; }
+      } else if (t.st === 'wait') { t.net = false; t.live = now(); t._shown = null; }
+    });
+    if (changed) { save(true); renderLog(); paintAll(); }
+    if (activeTurn()) schedulePoll(0);
+  }
+  function back() {
+    if (sheetEl) { closeSheet(); return true; }
+    if (!isOpen()) return false;
+    ctx.openChat();           // 자비스 방의 뒤로 = 케이 채팅(상대를 바꾼 쪽으로)
+    return true;
+  }
+
+  function init(c) {
+    if (inited) return true;
+    ctx = c || {}; root = $('jarvisView'); if (!root) return false;
+    el = { log: $('jvLog'), input: $('jvInput'), send: $('jvSend'), dot: $('jvDot'), stx: $('jvStatusTx'), seg: $('jvSeg'), hint: $('jvHint'),
+           bar: $('jvBar'), longmsg: $('jvLong'), newBtn: $('jvNew'), nameBtn: $('jvNameBtn'), menuBtn: $('jvMenuBtn') };
+    for (var k in el) if (!el[k]) return false;
+    load();
+    inited = true;
+    el.seg.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button'); if (!b || b.disabled) return;
+      var m = b.getAttribute('data-m'); if (m === S.model) return;
+      S.model = m; save(true); paintTop();
+    });
+    el.send.addEventListener('click', function () {
+      if (el.send.getAttribute('aria-disabled') === 'true') {
+        if (activeTurn()) toast('앞 질문에 답하는 중이에요. 끝나면 보낼 수 있어요.'); else toast('지금은 쉬고 있어요.');
+        return;
+      }
+      send(el.input.value);
+    });
+    el.input.addEventListener('input', function () { grow(); paintFoot(); });
+    el.input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && (global.innerWidth > 700)) { ev.preventDefault(); el.send.click(); } });
+    el.newBtn.addEventListener('click', newChat);
+    el.nameBtn.addEventListener('click', function () { switchSheet(true); });
+    el.menuBtn.addEventListener('click', menuSheet);
+    el.log.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-act]') : null; if (!b) return;
+      onAct(b.getAttribute('data-act'), b.getAttribute('data-id'));
+    });
+    // 채팅 머리줄: 이름 글자를 누르면 상대 고르기(얼굴을 누르면 예전처럼 케이 프로필)
+    var cv = $('chatView');
+    if (cv) {
+      cv.classList.add('jv-on');
+      var sb = cv.querySelector('.subbar');
+      if (sb) sb.addEventListener('click', function (ev) {
+        var tx = ev.target.closest ? ev.target.closest('.khead-tx') : null;
+        if (!tx) return;
+        ev.stopPropagation(); ev.preventDefault();
+        switchSheet(false);
+      }, true);
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return;
+      if (activeTurn()) schedulePoll(0);
+      if (isOpen()) { wakeStatus(true); flushAcks(); }
+    });
+    global.addEventListener('online', function () { if (activeTurn()) schedulePoll(0); flushAcks(); if (isOpen()) wakeStatus(true); });
+    tickT = setInterval(function () { var a = isOpen() && activeTurn(); if (a) { paintTop(); if (a.st === 'wait' && (a.prog === 'loading' || a.prog === 'switching' || !a.prog)) paintTurn(a, true); } }, 1000);
+    if (activeTurn()) { resume(); }            // 앱을 껐다 켜도 이어서 받는다
+    return true;
+  }
+
+  global.JarvisChat = {
+    init: init, open: open, back: back, isOpen: isOpen,
+    sheetOpen: function () { return !!sheetEl; }, closeSheet: closeSheet,
+    _s: function () { return S; }, _st: function () { return ST; }, _send: send
+  };
+})(window);

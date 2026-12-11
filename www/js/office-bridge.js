@@ -272,7 +272,7 @@
    *  · 서버에 RPC 가 없으면(404) 예전 길로 자동 폴백.
    *  · 암호가 틀리면 'smartBadPass' 이벤트 → app.js 가 연동 암호 창을 띄운다.
    *  · audio·doc·locker 는 그대로(케이 지시 경로 아님). 반환 규약은 예전과 같다: true | 'exists' | 오류 던짐. */
-  var PROTECTED_KINDS = { chat: 1, photo: 1, video: 1, search: 1, idea: 1, edit: 1 };   // O-0171: edit(PC 편집 열기)도 연동 암호 확인 RPC로만
+  var PROTECTED_KINDS = { chat: 1, photo: 1, video: 1, search: 1, idea: 1, edit: 1, jarvis: 1 };   // O-1119: jarvis(자비스 방)도 연동 암호 확인 RPC로만   // O-0171: edit(PC 편집 열기)도 연동 암호 확인 RPC로만
   function _syncPass() { try { return localStorage.getItem('smart_sync_pass') || ''; } catch (e) { return ''; } }
   function _passErr(msg, need) {
     var e = new Error(msg); e.badpass = true; e.friendly = msg;
@@ -788,6 +788,18 @@
       note: text, client_token: token,
       meta: meta
     });
+  }
+
+  /* ---------- O-1119 자비스 방 ----------
+   * 우편함 줄 하나(kind='jarvis'). op = chat | status | wake | ack. 질문·답 글자는 note(JSON {text, history})에만 — title·meta 에는 고정 문구만.
+   * (서버가 title 을 200자까지 저장하므로 글자를 넣으면 「폰에만」이 깨진다. PC 응답기는 집는 즉시 note 를 비운다.) 반환 규약은 _insertRow 와 같다. */
+  function sendJarvis(o) {
+    o = o || {};
+    var meta = { app: 'voice-memo-test', op: o.op || 'chat', thread: 'jarvis' };
+    if (o.model) meta.model = o.model;
+    if (o.watch) meta.watch = true;
+    if (o.targetId) meta.target_id = o.targetId;
+    return _insertRow({ id: o.id, title: '자비스', status: 'pending', kind: 'jarvis', note: o.note == null ? '' : o.note, client_token: o.token, meta: meta });
   }
 
   /* ---------- 온디맨드 TTS 요청(답변별 [듣기]) ----------
@@ -1883,7 +1895,7 @@
     CONFIG: CONFIG, uuid: uuid, token: token, extFromBlob: extFromBlob,
     send: send, sendBatch: sendBatch, sendVideoChunked: sendVideoChunked, sendAudioChunked: sendAudioChunked,
     resumeAudioUploads: resumeAudioUploads, setAudioUploadHooks: setAudioUploadHooks,   // v9.7x(O-0727 안2) 긴 녹음 이어 올리기·화면 켜기/진행 문구 연결
-    createSearch: createSearch, sendChat: sendChat, sendChatTurn: sendChatTurn, requestTts: requestTts, sendTtsCtl: sendTtsCtl, requestVoiceSet: requestVoiceSet, poll: poll, flush: flush, pendingCount: pendingCount,
+    createSearch: createSearch, sendChat: sendChat, sendJarvis: sendJarvis, sendChatTurn: sendChatTurn, requestTts: requestTts, sendTtsCtl: sendTtsCtl, requestVoiceSet: requestVoiceSet, poll: poll, flush: flush, pendingCount: pendingCount,
     sendChatBatch: sendChatBatch, sendChatChunked: sendChatChunked, attachmentsFrom: attachmentsFrom,
     sendChatDocAsk: sendChatDocAsk,     // v8.1(O-0154) 문서 뷰어 [케이에게 묻기·맡기기]
     sendDoc: sendDoc, convertDoc: convertDoc, docResultFrom: docResultFrom,

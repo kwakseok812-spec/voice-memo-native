@@ -290,7 +290,7 @@
   }
 
   /* ---------- 화면 전환(홈 ↔ 서브화면) ---------- */
-  var SUBS = [recPrep, recView, recordedPanel, filePanelRef(), searchPanelRef(), $('chatView'), $('lockerView'), $('meetingsView'), $('ideasView'), $('healthView'), $('achView'), $('albumView'), $('pcView'), $('mangaView'), $('hubView'), $('promoView'), $('payView'), $('docsView'), $('ordersView'), $('kWardrobeView'), $('remindersView'), $('starsView'), processing, resultWrap, $('rcbWrap')];   // v6.0: kWardrobeView(케이 꾸미기)   // v5.5: ideasView(아이디어 수첩) 등록 · v5.8: ordersView(작업 현황)
+  var SUBS = [recPrep, recView, recordedPanel, filePanelRef(), searchPanelRef(), $('chatView'), $('lockerView'), $('meetingsView'), $('ideasView'), $('healthView'), $('achView'), $('albumView'), $('pcView'), $('jarvisView'), $('mangaView'), $('hubView'), $('promoView'), $('payView'), $('docsView'), $('ordersView'), $('kWardrobeView'), $('remindersView'), $('starsView'), processing, resultWrap, $('rcbWrap')];   // v6.0: kWardrobeView(케이 꾸미기)   // v5.5: ideasView(아이디어 수첩) 등록 · v5.8: ordersView(작업 현황)
   function filePanelRef() { return $('filePanel'); }
   function searchPanelRef() { return $('searchPanel'); }
   var homeFooter = $('homeFooter');
@@ -4243,6 +4243,7 @@
   APP_VERSION = 'v10.55';       // v10.55(O-1096 배포 2): 겉모습 「케이의 방」·「화보」 추가(꾸미기 > 겉모습, 두 겉모습은 어두운 화면 설정이어도 밝게 보임 · 저장된 낮밤 값은 그대로 · 스위치 SKIN_A·SKIN_C) · 오늘의 옷 겉모습의 흰·검정 옷 색과 몇 가지 다듬기 · 서버·SQL 변경 없음 · versionCode 199
   APP_VERSION = 'v10.58';       // v10.58(O-1181): 겉모습 고르기에 「기본 · 케이 없음」 추가 — 홈 맨 위 케이가 없는 원래 홈(인사 글만)을 고를 수 있고, 홈 맨 위에 케이가 서 있는 지금 홈은 「기본」이라는 이름으로 그대로. 서버 변경 없음 · versionCode 202
   APP_VERSION = 'v10.61';       // v10.61(O-1210): 「▶ 전체보기」 손 하트 영상 자르기 값 11벌을 지금 서버 영상으로 다시 재어 고침 · 서버 영상 목록을 새로 못 받으면 말없이 옛 영상이 나오던 것을 한 줄로 알림(스위치 KFS_STALE_TELL) · 열 때 목록 다시 받기 · versionCode 205 | v10.60(O-1167 이어서): 「▶ 전체보기」에 새 옷 12벌(검은 튜브탑 데님 · 에메랄드 새틴 슬릿 가운 · 네이비 팬츠수트 · 아이보리 니트 주름치마 · 흰 셔츠 검정 펜슬 · 노란 레인코트 · 흰 패딩 빨간 목도리 · 빨간 랩 원피스 · 회색 후드 조거 · 검정 터틀넥 체크치마 · 꽃무늬 선드레스 밀짚모자 · 네이비 새틴 잠옷) 손 하트 영상의 자르기 값을 새로 재어 넣음(GREET_TRIM, 기존 60벌 값은 그대로) · versionCode 204 | v10.59(O-1162): 케이 옷 새 그림 반영 — 옷 10벌의 다듬은 그림 29장 교체(전신·썸네일·표정·자세). 서버 변경은 같은 날 따로 · versionCode 203
+  APP_VERSION = 'v10.62';       // v10.62(O-1119): 「자비스」 방 — 채팅 머리줄 이름(케이 ▾)을 눌러 상대를 「자비스」로 바꾸면, 클로드를 거치지 않고 이 컴퓨터의 자체 AI 자비스와 글로 대화한다(빠름·깊게). 대화 기록은 이 폰 안에만(서버는 답을 받으면 줄을 지움). 새 파일 js/jarvis-chat.js·css/jarvis-chat.css, 스위치 JARVIS_CHAT(app.js, 기본 on; off 면 v10.61 과 똑같다 — 채팅 머리줄의 ▾도 없다). 새 권한 0 · 새 알림 0.
   // (v10.57 이전 설명)        v10.57(O-1130 시험판): 겉모습 「케이와 함께」 — 스튜디오 장면 그대로 건드리면 영상으로 반응하는 홈 + 기본 옷(버건디) 새 체형 그림·영상·자세 교체. 설치 뒤 처음 한 번 자동으로 뜨고 돌아가기 줄 10초. 스위치 skin-core.js SKIN_K · skins/_alive.js ALIVE_TAP/FX/BREATH/IDLE
   // (v10.56 이전 설명)        v10.56(O-1096 수정 4): 글씨 겹침 구조 수정 — 겉모습 3종 왼쪽 글을 흐름 배치로, 케이 몸 윤곽에서 8px 띄워 폭 맞춤, 자리가 모자라면 줄이는 순서(기본 조건 — 배율 1.0·보통·짧은 자료 — 에서는 전에 보이던 항목이 그대로 보임) — 케이의 방: 옷 이유→우산·체감→날씨→옷 액자→인사(다음 일정 말풍선은 끝까지 둠) / 화보: 옷 이유→둘째 나머지 일정→바로가기→나머지 일정 전부→날짜 숫자 크기 줄임→날씨→옷 이름→인사(다음 일정 칸은 끝까지 둠) / 오늘의 옷: 아래 일정 판(바로가기→일정 2건만→일정 1건만)을 먼저, 이어 왼쪽 글(견본 작게→체감→우산→옷 이유→견본 숨김→날씨→날짜→옷 이름→인사→말풍선), 긴 제목 2줄·말줄임, 글자 크기(가가) 따르기, 머리줄 버전 알약 감춤, 고르기 카드 2열
   // (v10.54 이전 설명)        v10.54(O-1087 수정): 설정 「케이 순간 연출」 스위치가 켜져 있어도 꺼진 모양으로 보이던 것을 고침(css/k-moment.css 에 켜짐 모양 규칙 추가). 앱 동작은 그대로
@@ -10124,6 +10125,7 @@
     toast('녹음은 계속됩니다. 위\u2060쪽 띠로 돌아옵니다.', 3500);
   }
   function goBack() {
+    if (window.JarvisChat && JarvisChat.sheetOpen && JarvisChat.sheetOpen()) { JarvisChat.closeSheet(); return true; }   // O-1119: 자비스 방의 작은 창(상대 고르기·메뉴)이 열려 있으면 그것만 닫는다
     if (window.Skin && Skin.back && Skin.back()) return true;                  // O-1096: 겉모습 홈의 「모두」가 열려 있으면 그것만 닫는다(겉모습을 안 쓰면 늘 false)
     if (window.DocScan && DocScan.isOpen()) { DocScan.back(); return true; }   // O-0576: 문서 스캔 화면이 열려 있으면 그 화면만 닫는다(가장 위 덮개)
     if (fsSheet) { closeFontSheet(); return true; }                        // v8.4: 글자 크기 창
@@ -10195,6 +10197,10 @@
     }
     if (isOpen($('payView'))) {        // v10.17: 급여 — 열린 세부 창부터 닫고, 더 닫을 게 없으면 홈으로
       if (window.PayTab && PayTab.back && PayTab.back()) return true;
+      showHome(); setStatus('대기 중', 'idle'); return true;
+    }
+    if (isOpen($('jarvisView'))) {     // O-1119 v10.62: 자비스 방 — 뒤로 = 케이 채팅(상대를 바꾸기 전 화면)
+      if (window.JarvisChat && JarvisChat.back && JarvisChat.back()) return true;
       showHome(); setStatus('대기 중', 'idle'); return true;
     }
     if (isOpen($('promoView'))) {      // O-0684 v9.62: 승진 — 열린 날짜 창·부문 상세부터 닫고, 더 닫을 게 없으면 홈으로
@@ -10852,6 +10858,19 @@
     try {
       PcStatus.init({ toast: toast, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); }, openScreen: function () { openScreen(pcView); }, kstat: function () { return kStatState; }, power: PC_POWER_UI !== 'off', disk: PC_DISK_UI !== 'off', diskExt: PC_DISK_EXT_UI !== 'off', procDesc: PC_PROC_DESC_UI !== 'off' });
       $('btnPcStatus').style.display = ''; $('btnPcStatus').addEventListener('click', openPcStatus);
+    } catch (e) {}
+  }
+
+  /* ---- 자비스 방(O-1119 v10.62): 채팅 머리줄 이름 → 상대 고르기 → 자비스 방. 로직은 jarvis-chat.js ----
+   *   스위치 JARVIS_CHAT: 'on' = 채팅 머리줄에 상대 바꾸기(이름 옆 ▾)가 생기고 자비스 방이 열린다 · 'off' = 아무것도 없다(v10.61 과 똑같다).
+   *   채팅은 늘 케이 방으로 열린다(마지막 상대를 기억하지 않는다 — 자비스에게 쓸 글이 케이에게 가는 사고 방지).
+   *   되돌리는 길: 이 값을 'off' 로 바꿔 새 번호로 낸다. 서버 쪽은 PC 의 jarvis_responder.OFF 파일이 「지금은 쉬고 있어요」로 답하게 한다. */
+  var JARVIS_CHAT = 'on';
+  if (JARVIS_CHAT !== 'off' && window.JarvisChat) {
+    try {
+      JarvisChat.init({ toast: toast, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); },
+        openScreen: function () { openScreen($('jarvisView')); }, openChat: function () { openChat(); },
+        calm: function () { return !!(window.KScene && KScene.calm && KScene.calm()); } });
     } catch (e) {}
   }
 

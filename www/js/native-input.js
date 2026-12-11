@@ -25,7 +25,8 @@
   var MAP = {
     chat:   { input: 'chatInput',   send: 'chatSend',   attach: 'chatAttach',   cam: 'chatCam', hint: '메시지 입력', opus: true },
     locker: { input: 'lockerInput', send: 'lockerSend', attach: 'lockerAttach', cam: null,      hint: '여기에 글을 쓰거나 파일을 올리십시오' },
-    idea:   { input: 'ideaInput',   send: 'ideaSend',   attach: null,           cam: null,      hint: '떠오른 생각을 적어 주십시오' }   // v5.5 아이디어 수첩
+    idea:   { input: 'ideaInput',   send: 'ideaSend',   attach: null,           cam: null,      hint: '떠오른 생각을 적어 주십시오' },   // v5.5 아이디어 수첩
+    jarvis: { input: 'jvInput',     send: 'jvSend',     attach: null,           cam: null,      hint: '자비스에게 말하기' }   // O-1119 v10.62 자비스 방(없으면 wire 가 아무것도 안 함)
   };
   var current = null;      // 현재 열려 있는 입력 대상('chat' | 'locker')
   var hiddenBar = null;    // 네이티브 입력 중 숨겨둔 웹 하단 바(.chatbar) — 닫힐 때 복원
@@ -53,7 +54,7 @@
   // 지금 화면에 실제 적용된 색을 DOM 에서 읽는다(테마 무관 자동 일치).
   function readColors(target) {
     var m = MAP[target]; var ta = el(m.input);
-    var root = getComputedStyle(document.documentElement);
+    var root = getComputedStyle((target === 'jarvis' && el('jarvisView')) || document.documentElement);   // O-1119: 자비스 방은 그 방 안의 청록 색을 읽는다
     var v = function (n) { return (root.getPropertyValue(n) || '').trim(); };
     var wrap = (ta && ta.closest) ? (ta.closest('.chatinput') || ta) : ta;
     var attachEl = el(m.attach);
@@ -280,7 +281,7 @@
     return true;
   };
 
-  function init() { wire('chat'); wire('locker'); wire('idea'); }
+  function init() { wire('chat'); wire('locker'); wire('idea'); wire('jarvis'); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
   if (global.console) console.log('[native-input] 네이티브 채팅 입력 활성화(색 자동 일치)');
