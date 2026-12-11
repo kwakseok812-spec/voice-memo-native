@@ -8834,7 +8834,7 @@
     var done = false, tTell = 0, tCap = 0;
     function go() {
       if (done) return; done = true; clearTimeout(tTell); clearTimeout(tCap); kfsOpening = false;
-      try { if (KFS_STALE_TELL === 'on' && A.state && ['offline', 'badpass', 'noserver', 'bad'].indexOf(A.state()) >= 0) toast('새 영상 목록을 받지 못해, 전에 받아 둔 영상으로 보여 드립니다.'); } catch (e) {}     // O-1210: 목록을 못 받으면 옛 영상이 말없이 나오던 것
+      try { if (KFS_STALE_TELL === 'on' && A.state && ['offline', 'badpass', 'noserver', 'bad'].indexOf(A.state()) >= 0) { toast('새 영상 목록을 받지 못해, 전에 받아 둔 영상으로 보여 드립니다.'); toastEl.classList.add('kfs-stale'); } } catch (e) {}     // O-1210: 목록을 못 받으면 옛 영상이 말없이 나오던 것
       try { KFShow.open(); } catch (e) {}
     }
     tTell = setTimeout(function () { if (!done) { try { toast('옷 목록을 확인하고 있습니다.'); } catch (e) {} } }, 700);
@@ -10069,7 +10069,7 @@
     return Math.min(6000, 1800 + Math.max(0, n - 20) * 60);
   }
   function toast(msg, ms, wide, up) {  // v10.3: up = S-Office 안내는 아래 도구줄 위에 띄움 · v6.7: ms(선택) — 긴 안내(설치 허용 등)는 더 오래 보이게. 기본 1.8초 그대로 · (O-0487) wide = 옷 이름이 든 긴 한 줄을 넓게(두 줄 안에 들게). 주지 않으면 예전 그대로
-    if (!toastEl) return;
+    if (!toastEl) return; toastEl.classList.remove('kfs-stale');
     toastEl.style.width = wide ? 'max-content' : ''; toastEl.style.maxWidth = wide ? '86vw' : '';   // 넓은 한 줄은 이 요소에만 값을 준다(styles.css 의 .toast 는 그대로 둔다)
     toastEl.textContent = msg; toastEl.style.display = 'block'; toastEl.classList.toggle('so-up', !!up);
     if (up) {   // v10.7: S-Office 안내는 아래 도구줄 바로 위 한 줄 띠(안내줄 자리)에 — 본문·도구줄·입력줄을 가리지 않는다. 화면 맨 아래에 있는 도구줄의 윗선을 찾아 띠의 아래 끝으로 삼는다(떠 있는 시트·뒷막은 건너뜀)

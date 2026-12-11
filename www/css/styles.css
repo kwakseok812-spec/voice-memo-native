@@ -294,6 +294,7 @@ button.toggle{text-align:left;width:100%}
 /* 토스트 */
 .toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(12px);max-width:86%;padding:14px 20px;font-size:14.5px;line-height:1.5;text-align:center;font-weight:600;color:#fff;background:rgba(10,14,30,.94);border:1px solid var(--glass-b);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:9999;opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.kfs-stale{bottom:auto;top:calc(58px + env(safe-area-inset-top));width:max-content;max-width:90vw;padding:9px 14px;word-break:keep-all}   /* O-1210 전체보기 「목록 못 받음」 알림만: 위쪽 줄 아래에 띄워 아래 칩·단추를 안 가리고, 낱말 중간에서 줄을 안 끊는다 */
 html[data-style="light"] .toast{background:rgba(15,23,42,.94)}
 
 /* 모달 */
