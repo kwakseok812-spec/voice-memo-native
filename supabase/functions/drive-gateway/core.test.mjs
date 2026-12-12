@@ -30,7 +30,18 @@ const h = makeHandler({
   selfUrl: 'https://x.example/functions/v1/drive-gateway',
   token: async () => 'TOKEN', sign: async (d) => 'sig' + d.length,
   passOk: async (p) => p === 'good',
-  files: { get: async (b, p) => rows[b + '|' + p] || null, put: async (r) => { rows[r.bucket + '|' + r.path] = r; } },
+  files: {
+    get: async (b, p) => rows[b + '|' + p] || null,
+    put: async (r) => { rows[r.bucket + '|' + r.path] = { ...(rows[r.bucket + '|' + r.path] || {}), ...r }; },
+    // 5단계: drive_id 로 찾아 shared_at 이 비어 있을 때만 시각을 적는다. 'none'(기록 없음) | 'already' | 'set'
+    markShared: async (id, iso) => {
+      const k = Object.keys(rows).filter((x) => rows[x].drive_id === id);
+      if (!k.length) return 'none';
+      let set = false;
+      for (const x of k) if (!rows[x].shared_at) { rows[x].shared_at = iso; set = true; }
+      return set ? 'set' : 'already';
+    },
+  },
 });
 const post = (o, origin) => h(new Request('https://x.example/functions/v1/drive-gateway', { method: 'POST', body: JSON.stringify(o), headers: origin ? { origin } : {} })).then(async (r) => ({ s: r.status, j: await r.json() }));
 
@@ -52,7 +63,7 @@ await t('finish_upload: 드라이브 크기 확인 뒤에만 기록', async () =
   const bad = await post({ a: 'finish_upload', pass: 'good', drive_id: 'FILEID1234567', bucket: 'locker', path: 'u/0.zip', size: 99 });
   assert.equal(bad.j.error, 'mismatch'); assert.equal(Object.keys(rows).length, 0);
   const good = await post({ a: 'finish_upload', pass: 'good', drive_id: 'FILEID1234567', bucket: 'locker', path: 'u/0.zip', size: 100, share: true });
-  assert.equal(good.j.ok, true); assert.equal(rows['locker|u/0.zip'].md5, 'abc'); assert.equal(rows['locker|u/0.zip'].state, 'shared');
+  assert.equal(good.j.ok, true); assert.equal(rows['locker|u/0.zip'].md5, 'abc'); assert.equal(rows['locker|u/0.zip'].state, 'shared'); assert.equal(rows['locker|u/0.zip'].shared_at, new Date(nowMs).toISOString());
 });
 await t('finish_upload: 없는 파일·나쁜 경로·허용 안 된 버킷', async () => {
   assert.equal((await post({ a: 'finish_upload', pass: 'good', drive_id: 'NOPE123456789', bucket: 'locker', path: 'u/1.zip', size: 1 })).j.error, 'not_found');
@@ -65,7 +76,7 @@ await t('sign_download: 작은 파일은 stream 주소, 큰 파일은 링크', a
   const s = (await post({ a: 'sign_download', pass: 'good', bucket: 'album-files', path: 'u/a.s.jpg' })).j;
   assert.equal(s.mode, 'stream'); assert.ok(s.url.startsWith('https://x.example/functions/v1/drive-gateway?t='));
   const l = (await post({ a: 'sign_download', pass: 'good', bucket: 'locker', path: 'big' })).j;
-  assert.equal(l.mode, 'link'); assert.ok(l.url.includes('BIGFILE12345678')); assert.equal(rows['locker|big'].state, 'shared');
+  assert.equal(l.mode, 'link'); assert.ok(l.url.includes('BIGFILE12345678')); assert.equal(rows['locker|big'].shared_at, new Date(nowMs).toISOString());
   assert.equal((await post({ a: 'sign_download', pass: 'good', bucket: 'locker', path: 'nothing' })).j.error, 'not_found');
 });
 await t('GET ?t= 흘려 주기: 서명·만료·Range', async () => {
@@ -98,6 +109,25 @@ await t('4단계: 50MB 넘는 토큰은 302 링크 + 공유·이름 맞춤, 이�
   assert.ok(sm.headers.get('content-disposition').startsWith("attachment; filename*=UTF-8''%EB%85%BC%EB%AC%B8"));
   const nodn = await h(new Request(mk({ id: 'SMALLFILE123456', exp: nowMs / 1000 + 100, sz: 9 })));
   assert.equal(nodn.headers.get('content-disposition'), null);
+});
+await t('5단계: 공개 시각은 처음 한 번만 적고, 기록 없는 파일은 권한을 걸지 않는다', async () => {
+  const first = rows['locker|big'].shared_at;
+  nowMs += 5000;
+  const before = calls.length;
+  const l2 = (await post({ a: 'sign_download', pass: 'good', bucket: 'locker', path: 'big' })).j;
+  assert.equal(l2.mode, 'link'); assert.equal(rows['locker|big'].shared_at, first, '이미 공개 중이면 시각을 바꾸지 않음');
+  nowMs -= 5000;
+  const mk = (o) => { const pl = Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return 'https://x.example/f?t=' + pl + '.sig' + pl.length; };
+  const b2 = calls.length;
+  const nr = await h(new Request(mk({ id: 'NOROWFILE123456', exp: nowMs / 1000 + 100, sz: 200 * 1024 * 1024 })));
+  assert.equal(nr.status, 404);
+  assert.ok(!calls.slice(b2).some((x) => x.url.includes('/permissions')), '기록 없는 파일엔 권한 호출 없음');
+  // 회수 뒤(shared_at 비움) 다시 받으면 다시 공개하고 새 시각을 적는다
+  rows['locker|big'].shared_at = null;
+  nowMs += 9000;
+  const l3 = (await post({ a: 'sign_download', pass: 'good', bucket: 'locker', path: 'big' })).j;
+  assert.equal(l3.mode, 'link'); assert.equal(rows['locker|big'].shared_at, new Date(nowMs).toISOString());
+  nowMs -= 9000;
 });
 await t('safeName', async () => { assert.equal(safeName('a/b:c.pdf'), 'a_b_c.pdf'); assert.equal(safeName(''), 'file'); assert.ok(safeName('x'.repeat(300) + '.mp4').endsWith('.mp4') && safeName('x'.repeat(300) + '.mp4').length <= 180); });
 await t('암호가 로그·응답에 안 남음 + 잘못된 JSON·크기', async () => {

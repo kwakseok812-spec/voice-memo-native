@@ -9,3 +9,8 @@
 되돌리기: 함수를 배포 전 사본(이전 버전)으로 되돌린다. 표·비밀 설정이 없어도 album-file·ach-file 은 예전과 똑같이 동작한다(drive_fallback 이 꺼진 상태).
 시험: `node drive-gateway/core.test.mjs`, `node ach-file/drive_fallback.test.mjs` (Node 24, 구글·서버 연결 없음).
 ⚠️ drive_fallback.ts 는 album-file·ach-file 에 같은 내용으로 두 벌이다(함수는 파일을 공유하지 못함). 한쪽만 고치지 말 것.
+
+## 5단계(O-1276) — 공개 링크 자동 회수
+- 새 칸 `drive_files.shared_at`(`../sql/o1276_drive_files_shared_at.sql`, 되돌리기 `drop column`). drive-gateway v4 는 「링크 있는 누구나 읽기」를 걸기 **전에** 이 시각을 적고(못 적으면 권한도 안 건다), 이미 공개 중이면 시각을 바꾸지 않는다.
+- 거두는 쪽은 PC `voice-memo-collector\drive_revoke.py`(storage_watch.py 가 매시 35분에 부름, 스위치 `storage_watch.json` 의 `revoke_on`, 끄기 `drive_revoke.OFF`). 공유함(locker)은 안 거둠, 사진첩·실적 24시간, 그 밖 7일.
+- 회수한 파일을 앱에서 다시 누르면 게이트웨이가 다시 공개한다(시각도 새로).

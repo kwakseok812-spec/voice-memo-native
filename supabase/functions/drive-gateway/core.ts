@@ -10,6 +10,7 @@
 //   finish_upload   {pass, drive_id, bucket, path, name, size, share?}  -> {ok, drive_id, md5, size}  (크기·md5 를 드라이브에서 직접 확인한 뒤에만 기록)
 //   sign_download   {pass, bucket, path}                                -> {ok, mode:'stream'|'link', url, name, size, md5}
 // GET ?t=<토큰> : sign_download·album/ach 보조가 준 짧은 주소 — 50MB 이하는 드라이브 파일을 이어받기(Range) 그대로 흘려 주고, 넘으면 링크 주소로 302 (4단계, O-1276). 토큰의 nm 이 있으면 내려받기 이름을 붙인다.
+// [O-1276 5단계] 「링크 있는 누구나 읽기」를 건 시각을 표 drive_files.shared_at 에 먼저 적는다(적지 못하면 권한을 걸지 않음). 거두는 일은 PC(storage_watch.py → drive_revoke.py)가 시각을 보고 한다.
 // error: bad_pass · bad_request · not_ready · too_big · mismatch · not_found · server
 
 export const CFG = {
@@ -75,6 +76,7 @@ export function makeHandler(deps: any) {
   const GAPI = deps.gapi || 'https://www.googleapis.com/drive/v3';
   const GUP = deps.gup || 'https://www.googleapis.com/upload/drive/v3';
   let rootCache: Record<string, string> = {};
+  const isoNow = () => new Date(now()).toISOString();
 
   function validPass(b: any): boolean {
     return typeof b.pass === 'string' && b.pass.length > 0 && b.pass.length <= cfg.PASS_MAX;
@@ -159,12 +161,10 @@ export function makeHandler(deps: any) {
     }
     // 저장 성공을 드라이브에게 직접 확인한 뒤에만 「올림」으로 기록한다(폰이 한 말만 믿지 않는다)
     if (m.trashed || Number(m.size) !== b.size || !m.md5Checksum) return { ok: false, error: 'mismatch' };
-    let linkShared = false;
-    if (b.share === true) {
-      await gjson('POST', GAPI + '/files/' + b.drive_id + '/permissions?fields=id', { type: 'anyone', role: 'reader' });
-      linkShared = true;
-    }
-    await deps.files.put({ bucket, path: b.path, drive_id: b.drive_id, size: b.size, md5: m.md5Checksum, state: linkShared ? 'shared' : 'copied' });
+    const linkShared = b.share === true;
+    // 공개한 시각을 먼저 표에 적고 나서 권한을 건다(기록이 안 되면 권한도 걸지 않는다 — 나중에 거둘 수 있어야 하므로)
+    await deps.files.put({ bucket, path: b.path, drive_id: b.drive_id, size: b.size, md5: m.md5Checksum, state: linkShared ? 'shared' : 'copied', ...(linkShared ? { shared_at: isoNow() } : {}) });
+    if (linkShared) await gjson('POST', GAPI + '/files/' + b.drive_id + '/permissions?fields=id', { type: 'anyone', role: 'reader' });
     return { ok: true, drive_id: b.drive_id, md5: m.md5Checksum, size: b.size };
   }
 
@@ -181,10 +181,9 @@ export function makeHandler(deps: any) {
       const sig = await deps.sign(payload);
       return { ok: true, mode: 'stream', url: selfUrl + '?t=' + payload + '.' + sig, size, md5: row.md5 || null, exp_s: cfg.TOKEN_TTL_S };
     }
-    if (row.state !== 'shared') {                                  // 큰 파일은 「링크 있는 사람 보기」
-      await gjson('POST', GAPI + '/files/' + row.drive_id + '/permissions?fields=id', { type: 'anyone', role: 'reader' });
-      await deps.files.put({ bucket: b.bucket, path: b.path, drive_id: row.drive_id, size, md5: row.md5, state: 'shared' });
-    }
+    // 큰 파일은 「링크 있는 사람 보기」. 공개한 시각(shared_at)을 먼저 적고 권한을 건다. 이미 공개 중이면(shared_at 있음) 시각은 그대로.
+    if (await deps.files.markShared(row.drive_id, isoNow()) === 'none') return { ok: false, error: 'not_found' };
+    await gjson('POST', GAPI + '/files/' + row.drive_id + '/permissions?fields=id', { type: 'anyone', role: 'reader' });
     return { ok: true, mode: 'link', url: 'https://drive.usercontent.google.com/download?id=' + row.drive_id + '&export=download&confirm=t', size, md5: row.md5 || null };
   }
 
@@ -202,6 +201,7 @@ export function makeHandler(deps: any) {
     if (typeof p.sz === 'number' && p.sz > cfg.STREAM_MAX) {
       // [O-1276 4단계] 50MB 넘는 파일은 이 함수가 흘려 주지 않고(Free 함수·전송 한도 보호) 「링크 있는 사람 보기」 주소로 보낸다(sign_download 의 link 방식과 같음).
       // 처음이면 링크 공유를 켜고(이미 켜져 있으면 같은 결과), 내려받기 이름이 있으면 드라이브 파일 이름을 그것으로 맞춘다(구글 링크의 파일 이름이 곧 내려받는 이름).
+      if (await deps.files.markShared(p.id, isoNow()) === 'none') return json(404, { ok: false, error: 'not_found' });   // 기록이 없는 파일은 권한을 걸지 않는다
       await gjson('POST', GAPI + '/files/' + p.id + '/permissions?fields=id', { type: 'anyone', role: 'reader' });
       if (nm) await gjson('PATCH', GAPI + '/files/' + p.id + '?fields=id', { name: nm });
       return new Response(null, { status: 302, headers: { location: 'https://drive.usercontent.google.com/download?id=' + p.id + '&export=download&confirm=t', 'cache-control': 'no-store', ...CORS } });

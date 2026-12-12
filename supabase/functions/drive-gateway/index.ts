@@ -52,10 +52,19 @@ const handle = makeHandler({
   passOk: async (pass: string) => (await rest('POST', 'rpc/_sync_pass_ok', { p_pass: pass })) === true,
   files: {
     get: async (bucket: string, path: string) => {
-      const r = await rest('GET', 'drive_files?bucket=eq.' + encodeURIComponent(bucket) + '&path=eq.' + encodeURIComponent(path) + '&select=drive_id,size,md5,state&limit=1');
+      const r = await rest('GET', 'drive_files?bucket=eq.' + encodeURIComponent(bucket) + '&path=eq.' + encodeURIComponent(path) + '&select=drive_id,size,md5,state,shared_at&limit=1');
       return r && r.length ? r[0] : null;
     },
     put: async (row: any) => { await rest('POST', 'drive_files?on_conflict=bucket,path', row, 'resolution=merge-duplicates,return=minimal'); },
+    // [5단계] 공개 시각 기록. drive_id 로 찾아 shared_at 이 비어 있는 행에만 시각을 적는다. 'none'(기록 없음) | 'already'(이미 공개 중) | 'set'
+    markShared: async (driveId: string, iso: string) => {
+      const q = 'drive_files?drive_id=eq.' + encodeURIComponent(driveId);
+      const r = await rest('GET', q + '&select=bucket,path,shared_at');
+      if (!r || !r.length) return 'none';
+      if (r.every((x: any) => x.shared_at)) return 'already';
+      await rest('PATCH', q + '&shared_at=is.null', { shared_at: iso }, 'return=minimal');
+      return 'set';
+    },
   },
 });
 
