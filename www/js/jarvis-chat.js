@@ -93,6 +93,7 @@
       case 'gen_starting': return '주문을 받았어요. 곧 시작해요';
       case 'gen_waiting': return '앞 주문이 끝나기를 기다리는 중이에요';
       case 'gen_queued': return '컴퓨터가 다른 일을 마치기를 기다리는 중이에요';
+      case 'gen_queued_ram': return '컴퓨터 메모리가 모자라요(다른 프로그램) · 여유가 생기면 시작해요';
       case 'gen_making': return '만드는 중이에요';
       case 'gen_paused_stt': return GEN_STT_LINE;
       default: return '기다리는 중이에요';
@@ -263,7 +264,7 @@
     });
     h += '</div><div class="jv-acts">';
     a.forEach(function (x, k) { h += '<button type="button" class="jv-act' + (t.saved && t.saved[k] ? '' : ' main') + '" data-act="save" data-id="' + esc(t.id) + '" data-i="' + k + '">' + (t.saved && t.saved[k] ? '저장했어요' : (a.length > 1 ? (k + 1) + '번 저장' : '저장')) + '</button>'; });
-    h += '</div><div class="jv-gen-note">' + esc(GEN_KEEP_LINE) + '<br>' + esc(GEN_DISCLAIMER) + '</div>';
+    h += '</div><div class="jv-gen-note">' + esc(GEN_KEEP_LINE) + '<br>' + esc(GEN_DISCLAIMER) + ((t.gen && t.gen.note) ? '<br>' + esc(t.gen.note) : '') + '</div>';
     return h;
   }
   function cardHtml(t) {
@@ -274,6 +275,7 @@
     rows.forEach(function (r) { if (r[1]) h += '<div class="jv-card-r"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; });
     if (o.prompt_en) h += '<div class="jv-card-p">' + esc(o.prompt_en) + '</div>';
     if (c.daily_left != null) h += '<div class="jv-card-s">오늘 남은 횟수 ' + esc(c.daily_left) + '번</div>';
+    if (c.note) h += '<div class="jv-card-s jv-card-note">' + esc(c.note) + '</div>';
     if (c.kind === 'video') h += '<div class="jv-card-s">영상은 기준 그림 1장에 정해진 움직임을 입혀요. 글만으로는 만들 수 없어요.</div>';
     if (!t.went) h += '<div class="jv-acts"><button type="button" class="jv-act main" data-act="go" data-id="' + esc(t.id) + '">만들기</button><button type="button" class="jv-act" data-act="discard" data-id="' + esc(t.id) + '">취소</button></div>';
     else h += '<div class="jv-card-s">주문했어요</div>';
