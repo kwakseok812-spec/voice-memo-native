@@ -1698,6 +1698,125 @@
       try { xhr.send(blob); } catch (x) { finish(lockerErr('unreadable', { name: name, size: size })); }
     });
   }
+
+  /* ---------- O-1276 큰 파일은 구글 드라이브로 (공유함) ----------
+   * 서버가 Free(저장 1GB·파일 1개 50MB)로 내려가도 1GB 넘는 파일을 주고받기 위한 길. 폰에는 구글 로그인도 열쇠도 없다:
+   *   ① 서버 함수 drive-gateway 가 연동 암호를 확인하고 「이어올리기 세션 주소」를 만들어 준다(열쇠는 함수 비밀 설정에만 있음)
+   *   ② 폰이 그 주소로 16MiB 조각을 직접 올린다(진행률 표시, 끊기면 진행 조회 뒤 이어서, 앱을 다시 켜도 이어서)
+   *   ③ 「올림 완료」를 함수에 알리면 함수가 드라이브에서 크기·md5 를 직접 확인한 뒤에만 기록한다(저장 성공 확인 뒤 완료 표시)
+   * 스위치 DRIVE_BIG_ON('on'|'off') — 'off' 면 v10.63 과 똑같다. 함수·열쇠가 준비되지 않았으면(status 가 ready 아님) 자동으로 예전 길.
+   * DRIVE_MIN_BYTES 이하 파일은 예전처럼 서버에 올린다(작은 파일은 서버가 더 빠르고 단순). */
+  var DRIVE_BIG_ON = 'on';
+  var DRIVE_MIN_BYTES = 40 * 1024 * 1024;
+  var DRIVE_FN = '/functions/v1/drive-gateway';
+  var _driveReadyAt = 0, _driveReadyVal = false;
+  function driveCall(body) {
+    return fetch(CONFIG.url + DRIVE_FN, {
+      method: 'POST',
+      headers: { 'apikey': CONFIG.key, 'Authorization': 'Bearer ' + CONFIG.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      if (r.status === 404) return { ok: false, error: 'not_deployed' };
+      if (!r.ok) return { ok: false, error: 'server' };
+      return r.json();
+    }).catch(function () { return { ok: false, error: 'network' }; });
+  }
+  // 드라이브 길을 쓸 수 있는가(함수가 배포돼 있고 구글 열쇠가 설정됨). 5분 동안 기억.
+  function driveReady() {
+    if (DRIVE_BIG_ON !== 'on') return Promise.resolve(false);
+    if (Date.now() - _driveReadyAt < 300000) return Promise.resolve(_driveReadyVal);
+    var pass = _syncPass();
+    if (!pass) return Promise.resolve(false);
+    return driveCall({ a: 'status', pass: pass }).then(function (j) {
+      _driveReadyAt = Date.now(); _driveReadyVal = !!(j && j.ok && j.ready);
+      return _driveReadyVal;
+    });
+  }
+  function driveUseFor(file) { return DRIVE_BIG_ON === 'on' && (file && file.size || 0) > DRIVE_MIN_BYTES; }
+  function driveResumeKey(file) { return 'drive_up_' + (file.name || '') + '_' + (file.size || 0) + '_' + (file.lastModified || 0); }
+  // 조각 하나 PUT. 반환 Promise<{status, range, text}>. status 0 = 연결 실패. 진행률 onLoaded(조각 안 바이트).
+  function drivePutChunk(sessionUrl, blob, start, total, onLoaded) {
+    return new Promise(function (resolve) {
+      var xhr = new XMLHttpRequest(), end = start + (blob ? blob.size : 0) - 1;
+      xhr.open('PUT', sessionUrl, true);
+      xhr.setRequestHeader('Content-Range', 'bytes ' + (blob && blob.size ? start + '-' + end : '*') + '/' + total);
+      if (xhr.upload) xhr.upload.onprogress = function (ev) { if (onLoaded) onLoaded(ev.loaded || 0); };
+      xhr.onload = function () {
+        var rg = null; try { rg = xhr.getResponseHeader('Range'); } catch (x) {}
+        resolve({ status: xhr.status, range: rg, text: xhr.responseText });
+      };
+      xhr.onerror = function () { resolve({ status: 0 }); };
+      xhr.ontimeout = function () { resolve({ status: 0 }); };
+      xhr.timeout = 600000;
+      try { xhr.send(blob); } catch (x) { resolve({ status: 0 }); }
+    });
+  }
+  function driveParseRange(rg) { var m = /bytes=0-(\d+)/.exec(rg || ''); return m ? (+m[1] + 1) : null; }
+  // 어디까지 받았는지 드라이브에 묻는다. 반환 Promise<{done:true,text}|{pos}|null(모름)>
+  function driveQuery(sessionUrl, total) {
+    return drivePutChunk(sessionUrl, null, 0, total).then(function (r) {
+      if (r.status === 308) { var n = driveParseRange(r.range); return { pos: n == null ? 0 : n }; }
+      if (r.status === 200 || r.status === 201) return { done: true, text: r.text };
+      return null;
+    });
+  }
+  // 파일 1개를 드라이브로. 반환 Promise<{drive_id}>. 실패하면 lockerErr 형태 오류.
+  function uploadToDrive(file, onBytes, name) {
+    var size = file.size || 0, pass = _syncPass(), rk = driveResumeKey(file), lastTick = Date.now(), stalled = false;
+    var stallTimer = setInterval(function () { if (Date.now() - lastTick > LOCKER_STALL_MS) stalled = true; }, 5000);
+    function done(v) { clearInterval(stallTimer); return v; }
+    function fail(e) { clearInterval(stallTimer); throw e; }
+    function startSession() {
+      return driveCall({ a: 'start_upload', pass: pass, name: name, size: size, mime: file.type || 'application/octet-stream' }).then(function (j) {
+        if (!j || !j.ok || !j.session_url) throw lockerErr(j && j.error === 'network' ? 'network' : 'server', { name: name, size: size });
+        try { localStorage.setItem(rk, JSON.stringify({ s: j.session_url, c: j.chunk || 16777216, t: Date.now() })); } catch (x) {}
+        return { s: j.session_url, c: j.chunk || 16777216, pos: 0 };
+      });
+    }
+    function resumeOrStart() {
+      var saved = null; try { saved = JSON.parse(localStorage.getItem(rk) || 'null'); } catch (x) {}
+      if (saved && saved.s && Date.now() - (saved.t || 0) < 6 * 86400000) {      // 세션은 1주 유효 — 6일 안이면 이어서
+        return driveQuery(saved.s, size).then(function (q) {
+          if (q && q.done) return { s: saved.s, c: saved.c, pos: size, result: q.text };
+          if (!q) { try { localStorage.removeItem(rk); } catch (x) {} return startSession(); }
+          return { s: saved.s, c: saved.c, pos: q.pos };
+        });
+      }
+      return startSession();
+    }
+    function loop(sess, retries) {
+      if (sess.pos >= size && size > 0) return Promise.resolve(sess);
+      if (stalled) throw lockerErr('stalled', { name: name, size: size });
+      var end = Math.min(size, sess.pos + sess.c);
+      return drivePutChunk(sess.s, file.slice(sess.pos, end), sess.pos, size, function (l) { lastTick = Date.now(); if (onBytes) onBytes(sess.pos + l); }).then(function (r) {
+        lastTick = Date.now();
+        if (r.status === 200 || r.status === 201) { if (onBytes) onBytes(size); sess.pos = size; sess.result = r.text; return sess; }
+        if (r.status === 308) { var n = driveParseRange(r.range); sess.pos = (n == null) ? end : n; if (onBytes) onBytes(sess.pos); return loop(sess, 3); }
+        if (retries <= 0) throw lockerErr(r.status === 0 ? 'network' : (r.status >= 500 ? 'server' : 'unknown'), { name: name, size: size, status: r.status });
+        return driveQuery(sess.s, size).then(function (q) {         // 끊겼거나 오류 → 받은 곳을 물어 거기서 이어서
+          if (q && q.done) { sess.pos = size; sess.result = q.text; return sess; }
+          if (q) sess.pos = q.pos;
+          return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return loop(sess, retries - 1); });
+        });
+      });
+    }
+    return resumeOrStart().then(function (sess) { return (sess.result !== undefined) ? sess : loop(sess, 3); })
+      .then(function (sess) { return done(sess); }, fail)
+      .then(function (sess) {
+        try { localStorage.removeItem(rk); } catch (x) {}
+        var id = null; try { id = JSON.parse(sess.result || '{}').id; } catch (x) {}
+        if (!id) throw lockerErr('server', { name: name, size: size });
+        return { drive_id: id };
+      });
+  }
+  // 올림 확정: 함수가 드라이브에서 크기·md5 를 직접 확인한 뒤에만 기록한다. 반환 Promise<{url, drive_id, md5}>
+  function driveFinish(driveId, key, name, size) {
+    return driveCall({ a: 'finish_upload', pass: _syncPass(), drive_id: driveId, bucket: 'locker', path: key, name: name, size: size, share: true }).then(function (j) {
+      if (!j || !j.ok) throw lockerErr(j && j.error === 'mismatch' ? 'unknown' : (j && j.error === 'network' ? 'network' : 'server'), { name: name, size: size });
+      return { drive_id: driveId, md5: j.md5, url: 'https://drive.usercontent.google.com/download?id=' + encodeURIComponent(driveId) + '&export=download&confirm=t' };
+    });
+  }
+
   // memo:{id,token,text}, files:[File]. 파일을 공개 버킷에 올리고 kind='locker' 행을 만든다.
   // onProgress(sentBytes, totalBytes, fileIndex, fileCount) — 선택.
   // 반환: files 메타(공개 url 포함) — 앱이 내 기기 화면에도 다운로드칩을 표시하게.
@@ -1725,6 +1844,16 @@
       var ext = extForFile(f, 'locker');
       var key = memo.id + '/' + idx + '.' + ext;
       var nm = f.name || ('file' + idx + '.' + ext);
+      if (useDrive && driveUseFor(f)) {                  // O-1276: 큰 파일은 구글 드라이브로(저장 성공을 확인한 뒤에만 다음으로)
+        return uploadToDrive(f, function (loaded) {
+          if (onProgress) onProgress(Math.min(totalBytes, doneBytes + loaded), totalBytes, idx, files.length);
+        }, nm).then(function (up) { return driveFinish(up.drive_id, key, nm, f.size || 0); }).then(function (fin) {
+          doneBytes += (f.size || 0);
+          filesMeta.push({ key: key, ext: ext, name: nm, size: f.size || 0, mime: f.type || '', url: fin.url, store: 'drive', drive_id: fin.drive_id, md5: fin.md5 });
+          idx++;
+          return step();
+        });
+      }
       return uploadLockerObject(key, f, function (loaded) {
         if (onProgress) onProgress(Math.min(totalBytes, doneBytes + loaded), totalBytes, idx, files.length);
       }, nm).then(function () {
@@ -1735,7 +1864,9 @@
         return step();
       });
     }
-    return step();
+    var anyBig = files.some(driveUseFor), useDrive = false;
+    if (!anyBig) return step();
+    return driveReady().then(function (r) { useDrive = r; return step(); });      // 함수·열쇠가 준비되지 않았으면 예전 길
   }
   function listLocker(since, pass) {
     return fetch(CONFIG.url + '/rest/v1/rpc/list_locker', {
@@ -1919,6 +2050,7 @@
     setStar: setStar, listStars: listStars,                                                   // v8.3: ⭐ 저장한 답
 
     sendLocker: sendLocker, listLocker: listLocker, lockerPublicUrl: lockerPublicUrl,
+    driveReady: driveReady, DRIVE_MIN_BYTES: DRIVE_MIN_BYTES,   // O-1276 큰 파일은 드라이브로(스위치 DRIVE_BIG_ON)
     LOCKER_MAX_BYTES: LOCKER_MAX_BYTES,   // v6.3: 공유함 한 파일 최대(서버 전역 한도와 같게)
     MAX_UPLOAD_BYTES: MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL: MAX_UPLOAD_LABEL,   // v6.6: 모든 파일 보내기 공용 상한(5GB)
     // v3.8 임시 저장: draft 스토어 저장/조회/삭제 + 발송 실패 시 pending 잔재 제거(dropPending)
