@@ -249,6 +249,8 @@
     h += '<div class="jv-row j" data-t="' + esc(t.id) + '-a">' + answerHtml(t) + '</div>';
     return h;
   }
+  /* 「그려 줘」「영상 만들어 줘」 같은 말이면 답 아래에 [🎨 만들기] 를 붙인다(누르면 같은 글로 주문서를 쓴다) */
+  function looksDraw(q) { return /(그려|그림|영상|사진|이미지)/.test(String(q || '')) && /(줘|주세요|달라|만들|그려)/.test(String(q || '')); }
   function genBox(t) {
     var h = '', a = t.atts || [], i, g = t.genInfo || {};
     var imgs = a.filter(function (x) { return x.kind === 'image'; });
@@ -280,7 +282,7 @@
   function genProgHtml(t) {
     var g = t.gen || {}, code = t.prog || 'gen_starting';
     var txt = code === 'gen_making' && g.eta_min ? '만드는 중이에요 · 약 ' + Math.max(1, Math.round(g.eta_min)) + '분 남았어요' : progressText(code, t.model, 0);
-    if (g.state === 'paused_stt') txt = GEN_STT_LINE;
+    if (g.state === 'paused_stt' || code === 'gen_paused_stt') txt = GEN_STT_LINE;
     var h = '<div class="jv-prog">' + dots() + '<span>' + esc(txt) + '</span></div><div class="jv-gen-note">만드는 동안에는 자비스와 대화할 수 없어요.</div>';
     if (S.held) h += '<div class="jv-held">보낼 글: ' + esc(S.held.slice(0, 60)) + '</div>';
     h += '<div class="jv-acts"><button type="button" class="jv-act" data-act="gcancel" data-id="' + esc(t.id) + '">' + (S.held ? '취소하고 답 받기' : '주문 취소') + '</button></div>';
@@ -307,6 +309,9 @@
         e.acts.forEach(function (a) { h += '<button type="button" class="jv-act' + (a === 'fast' ? ' main' : '') + '" data-act="' + a + '" data-id="' + esc(t.id) + '">' + ACT_LABEL[a] + '</button>'; });
         h += '</div>';
       }
+    } else if (t.st === 'done' && GEN === 'on' && !t.kind && looksDraw(t.q) && ST.link && ST.link.gen && ST.link.gen.on) {
+      h += '<div class="jv-acts"><button type="button" class="jv-act main" data-act="mk" data-id="' + esc(t.id) + '">🎨 만들기</button></div>';
+      if (t.trunc) h += '<div class="jv-errtx">답이 길어서 여기서 멈췄어요.</div><div class="jv-acts"><button type="button" class="jv-act" data-act="more" data-id="' + esc(t.id) + '">이어서</button></div>';
     } else if (t.st === 'done' && t.trunc) {
       h += '<div class="jv-errtx">답이 길어서 여기서 멈췄어요.</div><div class="jv-acts"><button type="button" class="jv-act" data-act="more" data-id="' + esc(t.id) + '">이어서</button></div>';
     }
@@ -342,7 +347,7 @@
     if (a && a.kind === 'gen' && a.st === 'wait') {
       var gg = a.gen || {};
       if (a.link === 'down') return { dot: 'warn', text: '1호관 연결이 멈춰 있어요' };
-      return { dot: 'wait', text: gg.state === 'paused_stt' ? GEN_STT_LINE : progressText(a.prog || 'gen_starting', a.model, 0) };
+      return { dot: 'wait', text: (gg.state === 'paused_stt' || a.prog === 'gen_paused_stt') ? '회의 녹음을 먼저 옮기는 중이에요' : progressText(a.prog || 'gen_starting', a.model, 0) };
     }
     if (a && a.st === 'wait') {
       if (a.link === 'down') return { dot: 'warn', text: '1호관 연결이 멈춰 있어요' };
@@ -434,6 +439,7 @@
     var t = { id: uuid(), tok: uuid(), q: text, a: '', ts: now(), model: o.speak ? '12b' : S.model, st: 'send', prog: '' };   // 말로 한 질문은 늘 빠름(깊게 토글은 그대로 둔다)
     if (o.speak) t.speak = 1;
     if (GEN === 'on' && S.mode === 'order') { t.kind = 'order'; S.mode = ''; paintFoot(); }
+    if (o.fromHeld != null) t.fromHeld = o.fromHeld;
     var h = buildHistory(S.turns, S.cutId); t.hist = h.ids;
     S.turns.push(t); save(true);
     el.input.value = ''; grow();
@@ -457,6 +463,13 @@
   }
   function fail(t, code, extra) {
     if (t.st === 'err' || t.st === 'done') return;
+    if (code === 'making' && t.fromHeld != null && GEN === 'on') {          // 보류했던 글이 아직 「만드는 중」에 걸림 → 글을 되살려 잠시 뒤 다시
+      var i0 = S.turns.indexOf(t); if (i0 >= 0) S.turns.splice(i0, 1);
+      queueAck(t.id); S.held = t.q; save(true); renderLog(); paintAll();
+      if (t.fromHeld >= 8) { S.held = null; el.input.value = t.q; grow(); paintFoot(); save(true); toast('아직 만드는 중이라 글을 입력칸에 돌려놓았어요. 끝나면 보내 주세요.'); }
+      else sendHeld(t.fromHeld + 1, 3500);
+      return;
+    }
     t.st = 'err'; t.code = code; extra = extra || {};
     if (extra.text) { t.a = extra.text; t._shown = null; }
     t.wanted = extra.wanted || null; t.msg = extra.msg || '';
@@ -489,10 +502,21 @@
     if (id && !S.genHist.some(function (h) { return h.id === id; })) { S.genHist.unshift({ id: id, ts: now(), kind: t.genInfo.kind || 'video', label: t.genInfo.recipe_label || '' }); S.genHist = S.genHist.slice(0, 30); }
     save(true); paintTurn(t); paintAll(); toBottom(); sendHeld();
   }
-  function sendHeld() {
-    var h = S.held; if (!h) return;
-    S.held = null; save(true);
-    setTimeout(function () { if (!activeTurn()) send(h); else { S.held = h; save(true); } }, 400);
+  /* 보류한 글 보내기. 주문을 취소해도 PC 가 ComfyUI 를 끌 때까지 수 초~수십 초 「만드는 중」이 남는다 →
+   * 상태 조회에서 풀린 것을 본 뒤에 보내고, 그래도 PC 가 making 으로 거절하면 글을 되살려 3.5초 뒤 다시(최대 8번, 그 뒤엔 입력칸에 돌려놓고 안내). */
+  function sendHeld(tries, delay) {
+    tries = tries || 0;
+    if (!S.held) return;
+    setTimeout(function () {
+      var h = S.held; if (!h) return;
+      if (activeTurn()) { sendHeld(tries, 1000); return; }
+      if (GEN === 'on' && ST.link && ST.link.state === 'making') {
+        if (tries >= 8) { S.held = null; save(true); el.input.value = h; grow(); paintFoot(); toast('아직 만드는 중이라 글을 입력칸에 돌려놓았어요. 끝나면 보내 주세요.'); return; }
+        wakeStatus(true); sendHeld(tries + 1, 3500); return;
+      }
+      S.held = null; save(true);
+      if (!send(h, { fromHeld: tries })) { if (!S.held) { S.held = h; save(true); } sendHeld(tries + 1, 3500); }
+    }, delay == null ? 900 : delay);
   }
   function applyRes(t, res) {
     if (t.st !== 'wait') return;
@@ -633,6 +657,7 @@
     if (act === 'seen') { S.introSeen = true; save(true); var n = $('jvNote'); if (n) n.parentNode.removeChild(n); return; }
     if (!t) return;
     if (act === 'go') { goOrder(t); return; }
+    if (act === 'mk') { if (activeTurn()) { toast('앞 일이 끝나면 만들 수 있어요.'); return; } S.mode = 'order'; save(true); send(t.q); return; }
     if (act === 'discard') { var di = S.turns.indexOf(t); if (di >= 0) S.turns.splice(di, 1); queueAck(t.id); save(true); renderLog(); paintAll(); return; }
     if (act === 'gcancel') { bridge().sendJarvis({ id: uuid(), token: uuid(), op: 'gen_cancel', targetId: t.id, note: '' }).catch(function () {}); fail(t, 'gen_canceled', { msg: '주문을 취소했어요.' }); return; }
     if (act === 'save') { saveGen(t, Number(arguments[2])); return; }
