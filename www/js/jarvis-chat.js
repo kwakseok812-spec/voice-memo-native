@@ -280,7 +280,7 @@
     if (!t.went && c.alts && c.alts.length > 1) {                                                                   // O-1284: 그림은 만들 컴퓨터를 바꿀 수 있어요(영상은 1호관뿐이라 칸이 없음)
       h += '<div class="jv-tg" role="group" aria-label="어디서 만들까요">';
       c.alts.forEach(function (x, k) {
-        h += '<button type="button" class="jv-tgb' + (x.chosen ? ' on' : '') + (x.ok ? '' : ' off') + '" data-act="retarget" data-id="' + esc(t.id) + '" data-i="' + k + '" aria-pressed="' + (x.chosen ? 'true' : 'false') + '"' + (x.chosen ? '' : '') + '>' + esc(x.label || x.target) + '</button>';
+        h += '<button type="button" class="jv-tgb' + (x.chosen ? ' on' : '') + (x.ok ? '' : ' off') + '" data-act="retarget" data-id="' + esc(t.id) + '" data-i="' + k + '" aria-pressed="' + (x.chosen ? 'true' : 'false') + '">' + esc(x.label || x.target) + '</button>';
       });
       h += '</div>';
       c.alts.forEach(function (x) { if (!x.ok && x.why) h += '<div class="jv-card-s jv-tgw">' + esc(x.label || x.target) + ' · ' + esc(x.why) + (x.chosen ? '' : ' (눌러도 줄을 서서 기다려요)') + '</div>'; });
@@ -673,16 +673,16 @@
     t.saved = t.saved || {}; t.saved[i] = true; save(true); paintTurn(t, true);
     if (t.atts.every(function (_, k) { return t.saved[k]; }) && !t.acked) { t.acked = true; queueAck(t.id); toast('저장했어요. 서버 사본은 지웠어요.'); }
   }
-  function onAct(act, id) {
+  function onAct(act, id, idx) {
     var t = turnById(id);
     if (act === 'seen') { S.introSeen = true; save(true); var n = $('jvNote'); if (n) n.parentNode.removeChild(n); return; }
     if (!t) return;
     if (act === 'go') { goOrder(t); return; }
-    if (act === 'retarget') { retarget(t, Number(arguments[2])); return; }
+    if (act === 'retarget') { retarget(t, Number(idx)); return; }
     if (act === 'mk') { if (activeTurn()) { toast('앞 일이 끝나면 만들 수 있어요.'); return; } S.mode = 'order'; save(true); send(t.q); return; }
     if (act === 'discard') { var di = S.turns.indexOf(t); if (di >= 0) S.turns.splice(di, 1); queueAck(t.id); save(true); renderLog(); paintAll(); return; }
     if (act === 'gcancel') { bridge().sendJarvis({ id: uuid(), token: uuid(), op: 'gen_cancel', targetId: t.id, note: '' }).catch(function () {}); fail(t, 'gen_canceled', { msg: '주문을 취소했어요.' }); return; }
-    if (act === 'save') { saveGen(t, Number(arguments[2])); return; }
+    if (act === 'save') { saveGen(t, Number(idx)); return; }
     if (act === 'cancel') { fail(t, 'cancel'); return; }
     if (act === 'retry') { t.code = null; t.st = 'send'; paintTurn(t); paintAll(); submit(t); return; }
     if (act === 'resend' || act === 'requery') { resend(t); return; }
