@@ -160,3 +160,22 @@ html[data-fs] #jarvisView .jv-foot, html[data-fs] #jarvisView .jv-long{font-size
 html[data-fs] #jarvisView .jv-act{font-size:calc(14px * var(--fsx))}
 html[data-fs] #jarvisView .jv-cut, html[data-fs] #jarvisView .jv-day{font-size:calc(13px * var(--fsx))}
 html[data-fs] .jv-tip{font-size:calc(13.5px * var(--fsx))}
+
+/* ===== O-1259 그림·영상 주문(스위치 JARVIS_GEN='on' 일 때만 쓰이는 칸들) ===== */
+.jv-genbtn { flex: 0 0 auto; align-self: flex-end; height: 40px; padding: 0 12px; margin-right: 6px; border-radius: 20px; border: 1px solid var(--line, rgba(128,128,150,.35)); background: transparent; color: inherit; font: 600 14px/1 inherit; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.jv-genbtn.on { background: var(--accent, #6d5efc); border-color: transparent; color: #fff; }
+.jv-card { margin-top: 8px; padding: 12px 12px 10px; border-radius: 14px; border: 1px solid var(--line, rgba(128,128,150,.35)); background: rgba(128,128,160,.08); }
+.jv-card-t { font-weight: 700; margin-bottom: 6px; }
+.jv-card-r { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 14px; }
+.jv-card-r span { opacity: .7; }
+.jv-card-p { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(128,128,160,.12); font-size: 13px; word-break: break-word; }
+.jv-card-s { margin-top: 6px; font-size: 12.5px; opacity: .75; }
+.jv-media { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 8px; }
+.jv-media.grid { grid-template-columns: 1fr 1fr; }
+.jv-img, .jv-vid { width: 100%; max-height: 52vh; object-fit: contain; border-radius: 12px; background: rgba(0,0,0,.25); display: block; }
+.jv-media.grid .jv-img { aspect-ratio: 3 / 4; object-fit: cover; }
+.jv-gen-done { font-size: 15px; }
+.jv-gen-note { margin-top: 8px; font-size: 12.5px; line-height: 1.5; opacity: .75; }
+.jv-held { margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(128,128,160,.14); font-size: 13px; }
+.jv-doc { display: inline-block; margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .jv-genbtn { transition: none; } }

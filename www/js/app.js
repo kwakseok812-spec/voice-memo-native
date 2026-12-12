@@ -10869,6 +10869,8 @@
    *   스위치 JARVIS_CHAT: 'on' = 채팅 머리줄에 상대 바꾸기(이름 옆 ▾)가 생기고 자비스 방이 열린다 · 'off' = 아무것도 없다(v10.61 과 똑같다).
    *   채팅은 늘 케이 방으로 열린다(마지막 상대를 기억하지 않는다 — 자비스에게 쓸 글이 케이에게 가는 사고 방지).
    *   되돌리는 길: 이 값을 'off' 로 바꿔 새 번호로 낸다. 서버 쪽은 PC 의 jarvis_responder.OFF 파일이 「지금은 쉬고 있어요」로 답하게 한다. */
+  /* 스위치 JARVIS_GEN(O-1259): 'on' = 자비스 방에 [🎨 만들기]·주문서 카드·결과(그림·영상) 보기·지난 결과 · 'off' = v10.62 와 똑같다(단추·줄 없음, 서버가 주문 기능을 켜도 보이지 않는다). 기본 off — 서버(PC) 쪽을 켠 뒤에만 on 으로 낸다. */
+  var JARVIS_GEN = 'off';
   var JARVIS_CHAT = 'on';
   /* O-1282(v10.65) 스위치 JARVIS_VOICE: 'on' = 자비스 방 입력 줄에 🎙(말로 대화)와 목소리 고르기 · 'off' = v10.64 와 똑같이 글로만(js/jarvis-voice.js 가 쓰이지 않음).
    *   PC 쪽은 jarvis_responder.voice.OFF 파일로 끈다(그러면 목소리 칸이 안 내려와 🎙 이 사라진다). 되돌리는 길: 이 값을 'off' 로 새 번호 재배포 또는 PC 파일 하나. */
@@ -10885,7 +10887,8 @@
           if (window.SmartMarkup && SmartMarkup.micOn && SmartMarkup.micOn()) return '수정 요청 받아쓰기가 켜져 있어요 · 먼저 끝내 주세요';
           if (isRecording) return '회의 녹음 중이라 말로 대화를 쓸 수 없어요';
           return '';
-        } });
+        },
+        gen: JARVIS_GEN, download: function (u, n) { downloadAttachment(u, n); } });
     } catch (e) {}
   }
 

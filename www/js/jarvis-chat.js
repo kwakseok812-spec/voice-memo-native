@@ -30,6 +30,11 @@
   var MEMORY_NOTE_ON = true;                                                           // 기억 장치를 켜면 false (「기억해 두는 기능은 준비 중이에요」 줄이 빠진다)
   var MEMORY_NOTE = '기억해 두는 기능은 준비 중이에요.';
 
+  var GEN = 'off';                // O-1259: 그림·영상 주문. app.js 의 JARVIS_GEN 스위치가 init 때 넘겨 준다('off' 면 v10.62 와 똑같다)
+  var GEN_KEEP_LINE = '24시간 안에 받아 두세요. 그 뒤에는 서버에서 지워져요.';
+  var GEN_DISCLAIMER = '사무소 검토 없이 자비스가 만든 그대로예요';
+  var GEN_STT_LINE = '회의 녹음을 먼저 옮겨 적느라 영상을 멈췄어요. 끝나면 처음부터 다시 만들어요';
+
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
   function uuid() {
@@ -85,6 +90,11 @@
       case 'pc_busy': return '컴퓨터의 자비스 창이 답하는 중이라 잠시 기다려요';
       case 'ram_low': return '컴퓨터가 지금 바빠서 켜는 데 시간이 걸려요';
       case 'writing': return '쓰는 중…';
+      case 'gen_starting': return '주문을 받았어요. 곧 시작해요';
+      case 'gen_waiting': return '앞 주문이 끝나기를 기다리는 중이에요';
+      case 'gen_queued': return '컴퓨터가 다른 일을 마치기를 기다리는 중이에요';
+      case 'gen_making': return '만드는 중이에요';
+      case 'gen_paused_stt': return GEN_STT_LINE;
       default: return '기다리는 중이에요';
     }
   }
@@ -100,6 +110,7 @@
       case 'pc_busy': return { dot: 'wait', text: '컴퓨터의 자비스 창이 답하는 중이라 잠시 기다려요' };
       case 'waiting_stt': return { dot: 'wait', text: '회의 받아쓰기를 하는 중이라 잠시 쉬어요' };
       case 'off': return { dot: 'off', text: '지금은 쉬고 있어요' };
+      case 'making': return { dot: 'wait', text: (st && st.paused ? '회의 녹음을 먼저 옮겨 적는 중이에요 · 끝나면 다시 만들어요' : '그림·영상을 만드는 중이에요' + (st && st.eta_min ? ' · 약 ' + Math.max(1, Math.round(st.eta_min)) + '분' : '')) + ' · 끝나면 대화할 수 있어요' };
       case 'broken': return { dot: 'warn', text: '자비스를 불러오지 못했어요. 잠시 뒤 다시 해 보세요' };
       default: return { dot: 'off', text: '상태를 확인하는 중이에요' };
     }
@@ -109,6 +120,8 @@
   function errInfo(code, o) {
     o = o || {};
     var A = function (a) { return a; };
+    if (String(code || '').indexOf('gen_') === 0) return { text: (o.msg ? String(o.msg).slice(0, 140) : '만들지 못했어요. 다시 주문해 주세요.'), acts: A([]) };
+    if (code === 'making') return { text: '지금 만드는 중이에요. 끝나면 다시 보내 주세요.', acts: A(['resend']) };
     switch (code) {
       case 'off': return { text: '지금은 쉬고 있어요.', acts: A([]) };
       case 'timeout': return { text: '오래 기다려서 취소했어요. 잠시 뒤 다시 보내 보세요.', acts: A(['resend']) };
@@ -177,7 +190,7 @@
    * 2. 저장(폰 안에만)
    * ===================================================================*/
   var KEY = 'smart_jarvis_v1';
-  var S = { v: 1, model: '12b', turns: [], cutId: null, introSeen: false, tipSeen: false, acks: [] };
+  var S = { v: 1, model: '12b', turns: [], cutId: null, introSeen: false, tipSeen: false, acks: [], genHist: [], held: null, mode: '' };
   function load() {
     try {
       var d = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -185,6 +198,7 @@
         S.model = d.model === '35b' ? '35b' : '12b';
         S.turns = d.turns.filter(function (t) { return isObj(t) && t.id; });
         S.cutId = d.cutId || null; S.introSeen = !!d.introSeen; S.tipSeen = !!d.tipSeen; S.acks = Array.isArray(d.acks) ? d.acks.slice(0, 50) : [];
+        S.genHist = Array.isArray(d.genHist) ? d.genHist.slice(0, 30) : []; S.held = typeof d.held === 'string' ? d.held : null;
       }
     } catch (e) {}
   }
@@ -197,7 +211,7 @@
     S.turns = turns;
     try {
       localStorage.setItem(KEY, JSON.stringify({ v: 1, model: S.model, turns: turns.map(function (t) {
-        var o = {}; for (var k in t) if (k.charAt(0) !== '_') o[k] = t[k]; return o; }), cutId: S.cutId, introSeen: S.introSeen, tipSeen: S.tipSeen, acks: S.acks }));
+        var o = {}; for (var k in t) if (k.charAt(0) !== '_') o[k] = t[k]; return o; }), cutId: S.cutId, introSeen: S.introSeen, tipSeen: S.tipSeen, acks: S.acks, genHist: S.genHist, held: S.held }));
     } catch (e) {}
   }
 
@@ -231,11 +245,51 @@
     var h = '';
     if (!prevTs || dayKey(prevTs) !== dayKey(t.ts)) h += '<div class="jv-day">' + esc(dayLabel(t.ts)) + '</div>';
     if (S.cutId === t.id) h += '<div class="jv-cut" role="note">여기 앞부분은 기억하지 못해요</div>';
-    h += '<div class="jv-row me" data-t="' + esc(t.id) + '-q"><div class="jv-b me">' + fmt(t.q) + '</div></div>';
+    h += '<div class="jv-row me" data-t="' + esc(t.id) + '-q"><div class="jv-b me">' + (t.kind === 'order' ? '🎨 ' : '') + fmt(t.q) + '</div></div>';
     h += '<div class="jv-row j" data-t="' + esc(t.id) + '-a">' + answerHtml(t) + '</div>';
     return h;
   }
+  function genBox(t) {
+    var h = '', a = t.atts || [], i, g = t.genInfo || {};
+    var imgs = a.filter(function (x) { return x.kind === 'image'; });
+    h += '<div class="jv-gen-done"><b>' + esc(g.target_label ? g.target_label + '에서 다 만들었어요' : '다 만들었어요') + '</b>' + (g.minutes ? '<span> · ' + esc(g.minutes) + '분 걸렸어요</span>' : '') + '</div>';
+    h += '<div class="jv-media' + (imgs.length > 1 ? ' grid' : '') + '">';
+    a.forEach(function (x, k) {
+      if (x.kind === 'image') h += '<img class="jv-img" src="' + esc(x.url) + '" alt="만든 그림 ' + (k + 1) + '" loading="lazy">';
+      else if (x.kind === 'video') h += '<video class="jv-vid" src="' + esc(x.url) + '" controls playsinline preload="metadata"></video>';
+      else h += '<a class="jv-doc" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name || '파일') + '</a>';
+    });
+    h += '</div><div class="jv-acts">';
+    a.forEach(function (x, k) { h += '<button type="button" class="jv-act' + (t.saved && t.saved[k] ? '' : ' main') + '" data-act="save" data-id="' + esc(t.id) + '" data-i="' + k + '">' + (t.saved && t.saved[k] ? '저장했어요' : (a.length > 1 ? (k + 1) + '번 저장' : '저장')) + '</button>'; });
+    h += '</div><div class="jv-gen-note">' + esc(GEN_KEEP_LINE) + '<br>' + esc(GEN_DISCLAIMER) + '</div>';
+    return h;
+  }
+  function cardHtml(t) {
+    var c = t.card || {}, o = t.order || {}, h = '<div class="jv-card" role="group" aria-label="만들기 주문서"><div class="jv-card-t">만들기 주문서</div>';
+    var rows = [['어디서', c.target_label], ['무엇을', (c.recipe_label || '') + (c.motion_label ? ' · ' + c.motion_label : '') + (c.outfit_label ? ' · ' + c.outfit_label : '')],
+                ['장수', c.kind === 'video' ? '영상 1개' : (c.count || 1) + '장'], ['걸리는 시간', c.eta_min ? '약 ' + c.eta_min + '분' : ''], ['설명', o.prompt_en ? '' : '']];
+    rows.pop();
+    rows.forEach(function (r) { if (r[1]) h += '<div class="jv-card-r"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; });
+    if (o.prompt_en) h += '<div class="jv-card-p">' + esc(o.prompt_en) + '</div>';
+    if (c.daily_left != null) h += '<div class="jv-card-s">오늘 남은 횟수 ' + esc(c.daily_left) + '번</div>';
+    if (c.kind === 'video') h += '<div class="jv-card-s">영상은 기준 그림 1장에 정해진 움직임을 입혀요. 글만으로는 만들 수 없어요.</div>';
+    if (!t.went) h += '<div class="jv-acts"><button type="button" class="jv-act main" data-act="go" data-id="' + esc(t.id) + '">만들기</button><button type="button" class="jv-act" data-act="discard" data-id="' + esc(t.id) + '">취소</button></div>';
+    else h += '<div class="jv-card-s">주문했어요</div>';
+    return h + '</div>';
+  }
+  function genProgHtml(t) {
+    var g = t.gen || {}, code = t.prog || 'gen_starting';
+    var txt = code === 'gen_making' && g.eta_min ? '만드는 중이에요 · 약 ' + Math.max(1, Math.round(g.eta_min)) + '분 남았어요' : progressText(code, t.model, 0);
+    if (g.state === 'paused_stt') txt = GEN_STT_LINE;
+    var h = '<div class="jv-prog">' + dots() + '<span>' + esc(txt) + '</span></div><div class="jv-gen-note">만드는 동안에는 자비스와 대화할 수 없어요.</div>';
+    if (S.held) h += '<div class="jv-held">보낼 글: ' + esc(S.held.slice(0, 60)) + '</div>';
+    h += '<div class="jv-acts"><button type="button" class="jv-act" data-act="gcancel" data-id="' + esc(t.id) + '">' + (S.held ? '취소하고 답 받기' : '주문 취소') + '</button></div>';
+    return h;
+  }
   function answerHtml(t) {
+    if (t.kind === 'order' && t.st === 'done' && t.card) return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j">' + (t.a ? '<div class="jv-tx">' + fmt(t.a) + '</div>' : '') + cardHtml(t) + '</div>';
+    if (t.kind === 'gen' && t.st === 'wait') return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j">' + genProgHtml(t) + '</div>';
+    if (t.kind === 'gen' && t.st === 'done') return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j">' + genBox(t) + '</div>';
     var h = '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j' + (t.st === 'err' ? ' err' : '') + '">';
     var shown = t._shown == null ? (t.a || '').length : t._shown;
     var text = (t.a || '').slice(0, shown);
@@ -285,6 +339,11 @@
   /* ---- 위쪽: 빠름/깊게 + 상태 ---- */
   function curInfo() {
     var a = activeTurn();
+    if (a && a.kind === 'gen' && a.st === 'wait') {
+      var gg = a.gen || {};
+      if (a.link === 'down') return { dot: 'warn', text: '1호관 연결이 멈춰 있어요' };
+      return { dot: 'wait', text: gg.state === 'paused_stt' ? GEN_STT_LINE : progressText(a.prog || 'gen_starting', a.model, 0) };
+    }
     if (a && a.st === 'wait') {
       if (a.link === 'down') return { dot: 'warn', text: '1호관 연결이 멈춰 있어요' };
       var code = a.prog || 'received';
@@ -319,9 +378,12 @@
       hint += ' 컴퓨터의 자비스 창이 열려 있어요. 모델을 바꾸면 그 창은 다음 글에서 잠깐 다시 불러와요.';
     el.hint.textContent = hint;
     var off = ST.link && ST.link.state === 'off';
-    el.send.setAttribute('aria-disabled', (busy || off) ? 'true' : 'false');
-    el.send.classList.toggle('dim', busy || !!off);
-    el.input.placeholder = off ? '지금은 쉬고 있어요' : '자비스에게 말하기';
+    var mk = GEN === 'on' && ST.link && ST.link.state === 'making';
+    var genAct = GEN === 'on' && act && act.kind === 'gen';
+    el.send.setAttribute('aria-disabled', ((busy && !genAct) || off || (mk && !genAct)) ? 'true' : 'false');
+    el.send.classList.toggle('dim', (busy && !genAct) || !!off || (mk && !genAct));
+    el.input.placeholder = off ? '지금은 쉬고 있어요' : (genAct || mk ? '만드는 중이에요 · 쓴 글은 끝난 뒤 보내요' : (S.mode === 'order' ? '만들 그림·영상을 말해 주세요' : '자비스에게 말하기'));
+    if (el.gen) { var gi = ST.link && ST.link.gen; var ok = !!(gi && gi.on && gi.targets && gi.targets.length); el.gen.style.display = GEN === 'on' && ok ? '' : 'none'; el.gen.setAttribute('aria-pressed', S.mode === 'order' ? 'true' : 'false'); el.gen.classList.toggle('on', S.mode === 'order'); }
   }
   function paintFoot() {
     var u = usage(S.turns, S.cutId, el.input.value);
@@ -362,12 +424,16 @@
     if (!text) return false;
     if (!bridge() || !bridge().sendJarvis) { toast('자비스를 쓸 수 없는 화면이에요.'); return false; }
     if (ST.link && ST.link.state === 'off') { toast('지금은 쉬고 있어요.'); return false; }
-    if (activeTurn()) { toast('앞 질문에 답하는 중이에요. 끝나면 보낼 수 있어요.'); return false; }
+    var act0 = activeTurn();
+    if (GEN === 'on' && act0 && act0.kind === 'gen') { S.held = text; save(true); el.input.value = ''; grow(); paintTurn(act0, true); toast('만드는 중이라 끝나면 보낼게요.'); return false; }
+    if (act0) { toast('앞 질문에 답하는 중이에요. 끝나면 보낼 수 있어요.'); return false; }
+    if (GEN === 'on' && ST.link && ST.link.state === 'making') { toast('지금 만드는 중이라 끝나면 보낼 수 있어요.'); return false; }
     if (text.length > MAX_Q_CHARS) { toast('글이 너무 길어요. 나눠서 보내 주세요.'); return false; }
     if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass('연동 암호를 넣어 주십시오.'); } catch (e) {} return false; }
     if (o.model) { S.model = o.model; }
     var t = { id: uuid(), tok: uuid(), q: text, a: '', ts: now(), model: o.speak ? '12b' : S.model, st: 'send', prog: '' };   // 말로 한 질문은 늘 빠름(깊게 토글은 그대로 둔다)
     if (o.speak) t.speak = 1;
+    if (GEN === 'on' && S.mode === 'order') { t.kind = 'order'; S.mode = ''; paintFoot(); }
     var h = buildHistory(S.turns, S.cutId); t.hist = h.ids;
     S.turns.push(t); save(true);
     el.input.value = ''; grow();
@@ -376,12 +442,14 @@
     return true;
   }
   function noteOf(t) {
+    if (t.kind === 'order') return JSON.stringify({ text: t.q });
+    if (t.kind === 'gen') return JSON.stringify(t.resend ? { id: t.oid } : { order: t.order });
     var h = buildHistory(S.turns.slice(0, Math.max(0, S.turns.indexOf(t))), S.cutId).msgs;
     return JSON.stringify({ text: t.q, history: h });
   }
   function submit(t) {
     t.st = 'send';
-    bridge().sendJarvis({ id: t.id, token: t.tok, op: 'chat', model: t.model, speak: !!t.speak, note: noteOf(t) }).then(function () {
+    bridge().sendJarvis({ id: t.id, token: t.tok, op: t.kind === 'order' ? 'order' : (t.kind === 'gen' ? (t.resend ? 'gen_resend' : 'gen_go') : 'chat'), model: t.model, speak: !!t.speak, note: noteOf(t) }).then(function () {
       t.st = 'wait'; t.sentAt = now(); t.live = now(); t.prog = ''; save(true); paintTurn(t); paintTop(); schedulePoll(300);
     }).catch(function (e) {
       t.st = 'err'; t.code = (e && e.badpass) ? 'bad_sender' : ((e && e.notready) ? 'notready' : 'offline'); save(true); paintTurn(t); paintAll();
@@ -395,6 +463,7 @@
     save(true); paintTurn(t); paintAll();
     if (X && t.speak) { try { X.onFail(t); } catch (e) {} }
     if (code !== 'gone' && code !== 'offline' && code !== 'notready') queueAck(t.id);
+    if (t.kind === 'gen') sendHeld();
   }
   function succeed(t, r) {
     t.st = 'done'; t.code = null; t.model = r.model || t.model; t.trunc = !!r.trunc; t.prog = '';
@@ -411,6 +480,20 @@
     queueAck(t.id);
   }
 
+  function succeedGen(t, r) {
+    var sj = r.sj || {}, a = (sj.attachments || []).filter(function (x) { return x && x.url; });
+    if (!a.length) { fail(t, 'gen_upload_failed', { msg: '결과를 받지 못했어요. 「지난 결과」에서 다시 받아 보세요.' }); return; }
+    t.st = 'done'; t.code = null; t.prog = ''; t.atts = a.map(function (x) { return { name: x.name, url: x.url, kind: x.kind || 'document', size: x.size || 0 }; });
+    t.genInfo = sj.gen || {}; t.saved = {};
+    var id = t.genInfo.id || t.oid;
+    if (id && !S.genHist.some(function (h) { return h.id === id; })) { S.genHist.unshift({ id: id, ts: now(), kind: t.genInfo.kind || 'video', label: t.genInfo.recipe_label || '' }); S.genHist = S.genHist.slice(0, 30); }
+    save(true); paintTurn(t); paintAll(); toBottom(); sendHeld();
+  }
+  function sendHeld() {
+    var h = S.held; if (!h) return;
+    S.held = null; save(true);
+    setTimeout(function () { if (!activeTurn()) send(h); else { S.held = h; save(true); } }, 400);
+  }
   function applyRes(t, res) {
     if (t.st !== 'wait') return;
     t.net = false;
@@ -432,9 +515,12 @@
     var sig = r.status + '|' + r.n + '|' + r.prog + '|' + (r.text || '').length + '|' + (r.sj && r.sj.vparts || 0);
     if (sig !== t._sig) { t._sig = sig; t.live = now(); }
     if (r.prog) t.prog = r.prog;
+    if (t.kind === 'gen') { t.gen = r.sj && r.sj.gen || t.gen; }
     if (r.status === 'done' || r.status === 'rejected') {
       if (r.code) { fail(t, r.code, { text: r.text, wanted: r.modelWanted, msg: r.msg }); return; }
+      if (t.kind === 'gen') { succeedGen(t, r); return; }
       if (!r.text.trim()) { fail(t, 'empty'); return; }
+      if (t.kind === 'order') { t.card = r.sj.card; t.order = r.sj.order; if (!t.card || !t.order) { fail(t, 'gen_order_unreadable', { msg: '주문서를 읽지 못했어요. 다르게 말해 주세요.' }); return; } }
       succeed(t, r);
       return;
     }
@@ -493,7 +579,9 @@
         if (r && r.status === 'done') {
           if (r.code && !r.state) return done(null, true);
           if (X) { try { X.onStatus(r.sj && r.sj.voice); } catch (e) {} }
-          return done({ state: r.state, model: r.model || (r.sj && r.sj.model) || null, label: r.label, window: r.window });
+          var lk = { state: r.state, model: r.model || (r.sj && r.sj.model) || null, label: r.label, window: r.window };
+          if (GEN === 'on' && r.sj) { lk.gen = r.sj.gen || null; lk.paused = !!r.sj.paused; lk.eta_min = r.sj.eta_min || null; }
+          return done(lk);
         }
         if (now() - t0 > 12000 && !ST.err) { ST.err = true; paintTop(); }      // 6초쯤 지나도 안 집으면 「연결이 멈춰 있어요」
         if (now() - t0 > 150000) return done(null, true);
@@ -522,10 +610,32 @@
     save(true); renderLog(); paintAll();
     send(q, o);
   }
+  function goOrder(o) {
+    if (activeTurn()) { toast('앞 일이 끝나면 만들 수 있어요.'); return; }
+    if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass('연동 암호를 넣어 주십시오.'); } catch (e) {} return; }
+    o.went = true;
+    var g = { id: uuid(), tok: uuid(), kind: 'gen', q: (o.card && o.card.recipe_label || '만들기') + ' 주문', a: '', ts: now(), model: S.model, st: 'send', prog: '', order: o.order, oid: o.order && o.order.id };
+    S.turns.push(g); save(true); renderLog(); paintAll(); toBottom(); submit(g);
+  }
+  function resendGen(item) {
+    if (activeTurn()) { toast('앞 일이 끝나면 받을 수 있어요.'); return; }
+    var g = { id: uuid(), tok: uuid(), kind: 'gen', resend: true, oid: item.id, q: '지난 결과 다시 받기', a: '', ts: now(), model: S.model, st: 'send', prog: '' };
+    S.turns.push(g); save(true); renderLog(); paintAll(); toBottom(); submit(g);
+  }
+  function saveGen(t, i) {
+    var x = t.atts && t.atts[i]; if (!x) return;
+    try { if (ctx.download) ctx.download(x.url, x.name); else global.open(x.url, '_blank'); } catch (e) { global.open(x.url, '_blank'); }
+    t.saved = t.saved || {}; t.saved[i] = true; save(true); paintTurn(t, true);
+    if (t.atts.every(function (_, k) { return t.saved[k]; }) && !t.acked) { t.acked = true; queueAck(t.id); toast('저장했어요. 서버 사본은 지웠어요.'); }
+  }
   function onAct(act, id) {
     var t = turnById(id);
     if (act === 'seen') { S.introSeen = true; save(true); var n = $('jvNote'); if (n) n.parentNode.removeChild(n); return; }
     if (!t) return;
+    if (act === 'go') { goOrder(t); return; }
+    if (act === 'discard') { var di = S.turns.indexOf(t); if (di >= 0) S.turns.splice(di, 1); queueAck(t.id); save(true); renderLog(); paintAll(); return; }
+    if (act === 'gcancel') { bridge().sendJarvis({ id: uuid(), token: uuid(), op: 'gen_cancel', targetId: t.id, note: '' }).catch(function () {}); fail(t, 'gen_canceled', { msg: '주문을 취소했어요.' }); return; }
+    if (act === 'save') { saveGen(t, Number(arguments[2])); return; }
     if (act === 'cancel') { fail(t, 'cancel'); return; }
     if (act === 'retry') { t.code = null; t.st = 'send'; paintTurn(t); paintAll(); submit(t); return; }
     if (act === 'resend' || act === 'requery') { resend(t); return; }
@@ -565,6 +675,8 @@
     var a = b.getAttribute('data-sh');
     if (a.indexOf('v:') === 0 && X && X.onSheet) { try { X.onSheet(a); } catch (e) {} return; }       // O-1282 목소리 고르는 창
     closeSheet();
+    if (a === 'past') { pastSheet(); return; }
+    if (a && a.indexOf('re:') === 0) { var hid = a.slice(3), it = null; S.genHist.forEach(function (x) { if (x.id === hid) it = x; }); if (it) resendGen(it); return; }
     if (a === 'jarvis') { if (!isOpen()) open(); }
     else if (a === 'k') { if (isOpen()) ctx.openChat(); }
     else if (a === 'clear') doClear();
@@ -576,8 +688,15 @@
     var j = '<button type="button" class="jv-who jv' + (fromJarvis ? ' cur' : '') + '" data-sh="jarvis"><b>자비스</b><span>이 컴퓨터의 AI · 클로드를 거치지 않아요 · 걸러 주지 않는 AI라서 답은 직접 확인해 주세요</span>' + (fromJarvis ? '<em>지금</em>' : '') + '</button>';
     openSheet('<div class="jv-sh-t">누구와 이야기할까요?</div>' + k + j);
   }
+  function pastSheet() {
+    var list = S.genHist.filter(function (x) { return now() - x.ts < 30 * 86400000; });
+    var h = '<div class="jv-sh-t">지난 결과</div><div class="jv-sh-d">컴퓨터에 30일 동안 남아 있어요. 누르면 다시 보내 드려요.</div><div class="jv-sh-a col">';
+    if (!list.length) h += '<div class="jv-sh-d">아직 만든 것이 없어요.</div>';
+    list.slice(0, 10).forEach(function (x) { h += '<button type="button" class="jv-act" data-sh="re:' + esc(x.id) + '">' + esc(dayLabel(x.ts) + ' ' + hhmm(x.ts) + ' · ' + (x.kind === 'image' ? '그림' : '영상') + (x.label ? ' · ' + x.label : '')) + '</button>'; });
+    openSheet(h + '<button type="button" class="jv-act" data-sh="close">닫기</button></div>');
+  }
   function menuSheet() {
-    openSheet('<div class="jv-sh-t">자비스</div><div class="jv-sh-a col"><button type="button" class="jv-act" data-sh="note">안내 다시 보기</button><button type="button" class="jv-act" data-sh="newchat">새 대화 시작…</button><button type="button" class="jv-act" data-sh="close">닫기</button></div>');
+    openSheet('<div class="jv-sh-t">자비스</div><div class="jv-sh-a col">' + (GEN === 'on' ? '<button type="button" class="jv-act" data-sh="past">지난 결과 다시 받기</button>' : '') + '<button type="button" class="jv-act" data-sh="note">안내 다시 보기</button><button type="button" class="jv-act" data-sh="newchat">새 대화 시작…</button><button type="button" class="jv-act" data-sh="close">닫기</button></div>');
   }
 
   /* =====================================================================
@@ -641,8 +760,19 @@
     el = { log: $('jvLog'), input: $('jvInput'), send: $('jvSend'), dot: $('jvDot'), stx: $('jvStatusTx'), seg: $('jvSeg'), hint: $('jvHint'),
            bar: $('jvBar'), longmsg: $('jvLong'), newBtn: $('jvNew'), nameBtn: $('jvNameBtn'), menuBtn: $('jvMenuBtn') };
     for (var k in el) if (!el[k]) return false;
+    GEN = (c && c.gen === 'on') ? 'on' : 'off';
     load();
+    if (GEN !== 'on') { S.held = null; S.mode = ''; }
     inited = true;
+    if (GEN === 'on') {
+      var bi = root.querySelector('.jv-bar-in'), ci = bi && bi.querySelector('.chatinput');
+      if (bi && ci) {
+        var gb = document.createElement('button'); gb.type = 'button'; gb.id = 'jvGenBtn'; gb.className = 'jv-genbtn'; gb.setAttribute('aria-label', '그림·영상 만들기'); gb.setAttribute('aria-pressed', 'false'); gb.style.display = 'none';
+        gb.innerHTML = '<span aria-hidden="true">🎨</span>만들기';
+        bi.insertBefore(gb, ci); el.gen = gb;
+        gb.addEventListener('click', function () { S.mode = S.mode === 'order' ? '' : 'order'; save(true); paintTop(); if (S.mode === 'order') { try { el.input.focus(); } catch (e) {} } });
+      }
+    }
     el.seg.addEventListener('click', function (ev) {
       var b = ev.target.closest('button'); if (!b || b.disabled) return;
       var m = b.getAttribute('data-m'); if (m === S.model) return;
@@ -662,7 +792,7 @@
     el.menuBtn.addEventListener('click', menuSheet);
     el.log.addEventListener('click', function (ev) {
       var b = ev.target.closest ? ev.target.closest('[data-act]') : null; if (!b) return;
-      onAct(b.getAttribute('data-act'), b.getAttribute('data-id'));
+      onAct(b.getAttribute('data-act'), b.getAttribute('data-id'), b.getAttribute('data-i'));
     });
     // 채팅 머리줄: 이름 글자를 누르면 상대 고르기(얼굴을 누르면 예전처럼 케이 프로필)
     var cv = $('chatView');
@@ -701,6 +831,6 @@
   global.JarvisChat = {
     init: init, open: open, back: back, isOpen: isOpen,
     sheetOpen: function () { return !!sheetEl; }, closeSheet: closeSheet,
-    _s: function () { return S; }, _st: function () { return ST; }, _send: send
+    _s: function () { return S; }, _st: function () { return ST; }, _send: send, _gen: function () { return GEN; }
   };
 })(window);
