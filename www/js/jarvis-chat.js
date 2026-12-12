@@ -95,6 +95,8 @@
       case 'gen_queued': return '컴퓨터가 다른 일을 마치기를 기다리는 중이에요';
       case 'gen_queued_ram': return '컴퓨터 메모리가 모자라요(다른 프로그램) · 여유가 생기면 시작해요';
       case 'gen_making': return '만드는 중이에요';
+      case 'gen_upscaling': return '화질을 올리는 중이에요';
+      case 'gen_finishing': return '마무리 손질 중이에요';
       case 'gen_paused_stt': return GEN_STT_LINE;
       default: return '기다리는 중이에요';
     }
