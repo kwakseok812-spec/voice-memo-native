@@ -276,6 +276,15 @@
     rows.pop();
     rows.forEach(function (r) { if (r[1]) h += '<div class="jv-card-r"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; });
     if (o.prompt_en) h += '<div class="jv-card-p">' + esc(o.prompt_en) + '</div>';
+    if (c.target_note) h += '<div class="jv-card-s jv-card-note">' + esc(c.target_note) + '</div>';                // O-1284: 2호관이 어려워 1호관으로 정했을 때 이유 한 줄
+    if (!t.went && c.alts && c.alts.length > 1) {                                                                   // O-1284: 그림은 만들 컴퓨터를 바꿀 수 있어요(영상은 1호관뿐이라 칸이 없음)
+      h += '<div class="jv-tg" role="group" aria-label="어디서 만들까요">';
+      c.alts.forEach(function (x, k) {
+        h += '<button type="button" class="jv-tgb' + (x.chosen ? ' on' : '') + (x.ok ? '' : ' off') + '" data-act="retarget" data-id="' + esc(t.id) + '" data-i="' + k + '" aria-pressed="' + (x.chosen ? 'true' : 'false') + '"' + (x.chosen ? '' : '') + '>' + esc(x.label || x.target) + '</button>';
+      });
+      h += '</div>';
+      c.alts.forEach(function (x) { if (!x.ok && x.why) h += '<div class="jv-card-s jv-tgw">' + esc(x.label || x.target) + ' · ' + esc(x.why) + (x.chosen ? '' : ' (눌러도 줄을 서서 기다려요)') + '</div>'; });
+    }
     if (c.daily_left != null) h += '<div class="jv-card-s">오늘 남은 횟수 ' + esc(c.daily_left) + '번</div>';
     if (c.note) h += '<div class="jv-card-s jv-card-note">' + esc(c.note) + '</div>';
     if (c.kind === 'video') h += '<div class="jv-card-s">영상은 기준 그림 1장에 정해진 움직임을 입혀요. 글만으로는 만들 수 없어요.</div>';
@@ -645,6 +654,14 @@
     var g = { id: uuid(), tok: uuid(), kind: 'gen', q: (o.card && o.card.recipe_label || '만들기') + ' 주문', a: '', ts: now(), model: S.model, st: 'send', prog: '', order: o.order, oid: o.order && o.order.id };
     S.turns.push(g); save(true); renderLog(); paintAll(); toBottom(); submit(g);
   }
+  function retarget(t, i) {                                                                                       // O-1284: 서버가 미리 검사해 둔 주문서(같은 번호·같은 seed)로 바꿔 끼운다. 보낼 때 응답기가 다시 검사한다
+    var c = t.card, x = c && c.alts && c.alts[i];
+    if (!x || t.went || x.chosen || !x.order) return;
+    c.alts.forEach(function (y, k) { y.chosen = (k === i); });
+    t.order = x.order; c.target_label = x.label || c.target_label; if (x.eta_min) c.eta_min = x.eta_min; if (x.daily_left != null) c.daily_left = x.daily_left;
+    c.target_note = x.ok ? '' : ((x.label || '') + '은(는) ' + (x.why || '지금 어려워요') + ' · 그래도 줄을 서서 기다려요');
+    save(true); paintTurn(t, true);
+  }
   function resendGen(item) {
     if (activeTurn()) { toast('앞 일이 끝나면 받을 수 있어요.'); return; }
     var g = { id: uuid(), tok: uuid(), kind: 'gen', resend: true, oid: item.id, q: '지난 결과 다시 받기', a: '', ts: now(), model: S.model, st: 'send', prog: '' };
@@ -661,6 +678,7 @@
     if (act === 'seen') { S.introSeen = true; save(true); var n = $('jvNote'); if (n) n.parentNode.removeChild(n); return; }
     if (!t) return;
     if (act === 'go') { goOrder(t); return; }
+    if (act === 'retarget') { retarget(t, Number(arguments[2])); return; }
     if (act === 'mk') { if (activeTurn()) { toast('앞 일이 끝나면 만들 수 있어요.'); return; } S.mode = 'order'; save(true); send(t.q); return; }
     if (act === 'discard') { var di = S.turns.indexOf(t); if (di >= 0) S.turns.splice(di, 1); queueAck(t.id); save(true); renderLog(); paintAll(); return; }
     if (act === 'gcancel') { bridge().sendJarvis({ id: uuid(), token: uuid(), op: 'gen_cancel', targetId: t.id, note: '' }).catch(function () {}); fail(t, 'gen_canceled', { msg: '주문을 취소했어요.' }); return; }

@@ -179,3 +179,12 @@ html[data-fs] .jv-tip{font-size:calc(13.5px * var(--fsx))}
 .jv-held { margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(128,128,160,.14); font-size: 13px; }
 .jv-doc { display: inline-block; margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .jv-genbtn { transition: none; } }
+
+/* O-1284 어디서 만들까요: 두 칸 고르기(그림 주문만). 누름 반응은 짧게, 움직임 줄이기 설정을 따른다 */
+.jv-tg { display: flex; gap: 8px; margin-top: 8px; }
+.jv-tgb { flex: 1 1 0; min-height: 44px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--jv-line, rgba(128,128,150,.35)); background: transparent; color: inherit; font: inherit; font-weight: 600; transition: transform .12s ease, background .12s ease; }
+.jv-tgb:active { transform: scale(.97); }
+.jv-tgb.on { background: rgba(20,184,166,.18); border-color: rgba(20,184,166,.7); }
+.jv-tgb.off:not(.on) { opacity: .6; }
+.jv-tgw { opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .jv-tgb { transition: none; } .jv-tgb:active { transform: none; } }
