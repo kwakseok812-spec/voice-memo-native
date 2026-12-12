@@ -8,6 +8,14 @@ function b64u(s: string): string {
   return b.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+// 받기 주소가 너무 길어지지 않게 이름 줄기를 80자로(확장자는 살림)
+function shortName(n: string): string {
+  const m = /(\.[A-Za-z0-9]{1,8})$/.exec(n);
+  const ext = m ? m[1] : '';
+  const stem = ext ? n.slice(0, n.length - ext.length) : n;
+  return (stem.length > 80 ? stem.slice(0, 80) : stem) + ext;
+}
+
 export function makeDriveFallback(opts: { url: string; key: string; secret: string; selfUrl: string; fetchImpl?: typeof fetch; now?: () => number; sign?: (d: string) => Promise<string> }) {
   const f = opts.fetchImpl || fetch;
   const now = opts.now || (() => Date.now());
@@ -20,7 +28,7 @@ export function makeDriveFallback(opts: { url: string; key: string; secret: stri
     return Array.from(sig).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
   // paths: 버킷 안 경로들 → {경로: 받기 주소} (드라이브에 있는 것만)
-  async function urlsFor(bucket: string, paths: string[], ttlS: number): Promise<Record<string, string>> {
+  async function urlsFor(bucket: string, paths: string[], ttlS: number, downloadName?: string | null): Promise<Record<string, string>> {
     const out: Record<string, string> = {};
     if (!enabled || !paths.length) return out;
     try {
@@ -32,7 +40,9 @@ export function makeDriveFallback(opts: { url: string; key: string; secret: stri
       const exp = Math.floor(now() / 1000) + ttlS;
       for (const r of rows || []) {
         if (!r || typeof r.path !== 'string' || typeof r.drive_id !== 'string') continue;
-        const payload = b64u(JSON.stringify({ id: r.drive_id, exp, sz: Number(r.size) || 0 }));
+        const tk: any = { id: r.drive_id, exp, sz: Number(r.size) || 0 };
+        if (downloadName) tk.nm = shortName(String(downloadName));      // 4단계: 내려받기 이름(드라이브 경로에서도 파일 이름이 붙게)
+        const payload = b64u(JSON.stringify(tk));
         out[r.path] = opts.selfUrl + '?t=' + payload + '.' + (await sign(payload));
       }
     } catch (_) {

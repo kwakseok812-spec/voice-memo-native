@@ -9,8 +9,16 @@ assert.ok(r['a/b.s.jpg'].startsWith('https://p.example/functions/v1/drive-gatewa
 const tok = new URL(r['a/b.s.jpg']).searchParams.get('t').split('.')[0];
 const p = JSON.parse(Buffer.from(tok.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString());
 assert.equal(p.id, 'DRIVEID12345'); assert.equal(p.exp, 1_800_003_600);
+const r2 = await fb.urlsFor('album-files', ['a/b.s.jpg'], 3600, '논문.pdf');
+const p2 = JSON.parse(Buffer.from(new URL(r2['a/b.s.jpg']).searchParams.get('t').split('.')[0].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString());
+assert.equal(p2.nm.length > 0, true); assert.equal(p.nm, undefined);
 const off = makeDriveFallback({ url: '', key: '', secret: '', selfUrl: 'x' });
 assert.deepEqual(await off.urlsFor('b', ['p'], 1), {});
 const broken = makeDriveFallback({ url: 'https://p', key: 'K', secret: 'S', selfUrl: 'x', fetchImpl: async () => { throw new Error('net'); } });
 assert.deepEqual(await broken.urlsFor('b', ['p'], 1), {});
-console.log('통과 drive_fallback 4건');
+console.log('통과 drive_fallback 5건');
+const r3 = await fb.urlsFor('album-files', ['a/b.s.jpg'], 3600, '가'.repeat(200) + '.pdf');
+const t3 = new URL(r3['a/b.s.jpg']).searchParams.get('t'); assert.ok(t3.length < 1200);
+const p3 = JSON.parse(Buffer.from(t3.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString());
+assert.equal(p3.nm, '가'.repeat(80) + '.pdf');
+console.log('통과 긴 이름 줄이기');

@@ -80,6 +80,25 @@ await t('GET ?t= 흘려 주기: 서명·만료·Range', async () => {
   assert.equal((await h(new Request(s.url))).status, 403);
   nowMs -= 3601 * 1000;
 });
+await t('4단계: 50MB 넘는 토큰은 302 링크 + 공유·이름 맞춤, 이하는 내려받기 이름 헤더', async () => {
+  drive['BIGFILE12345678'] = { size: String(200 * 1024 * 1024), md5Checksum: 'm' };
+  const mk = (o) => { const pl = Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return 'https://x.example/f?t=' + pl + '.sig' + pl.length; };
+  const before = calls.length;
+  const big = await h(new Request(mk({ id: 'BIGFILE12345678', exp: nowMs / 1000 + 100, sz: 200 * 1024 * 1024, nm: '논문 원본.pdf' })));
+  assert.equal(big.status, 302); assert.ok(big.headers.get('location').includes('id=BIGFILE12345678') && big.headers.get('location').includes('confirm=t'));
+  const cs = calls.slice(before);
+  assert.ok(cs.some((x) => x.method === 'POST' && x.url.includes('/permissions')), '공유 호출');
+  const pa = cs.find((x) => x.method === 'PATCH'); assert.ok(pa && JSON.parse(pa.body).name === '논문 원본.pdf');
+  assert.ok(!cs.some((x) => x.url.includes('alt=media')), '큰 파일은 흘려 주지 않음');
+  const nonm = await h(new Request(mk({ id: 'BIGFILE12345678', exp: nowMs / 1000 + 100, sz: 200 * 1024 * 1024 })));
+  assert.equal(nonm.status, 302);
+  drive['SMALLFILE123456'] = { size: '9', md5Checksum: 'm' };
+  const sm = await h(new Request(mk({ id: 'SMALLFILE123456', exp: nowMs / 1000 + 100, sz: 9, nm: '논문 원본.pdf' })));
+  assert.equal(sm.status, 200); assert.equal(await sm.text(), 'FILEBYTES');
+  assert.ok(sm.headers.get('content-disposition').startsWith("attachment; filename*=UTF-8''%EB%85%BC%EB%AC%B8"));
+  const nodn = await h(new Request(mk({ id: 'SMALLFILE123456', exp: nowMs / 1000 + 100, sz: 9 })));
+  assert.equal(nodn.headers.get('content-disposition'), null);
+});
 await t('safeName', async () => { assert.equal(safeName('a/b:c.pdf'), 'a_b_c.pdf'); assert.equal(safeName(''), 'file'); assert.ok(safeName('x'.repeat(300) + '.mp4').endsWith('.mp4') && safeName('x'.repeat(300) + '.mp4').length <= 180); });
 await t('암호가 로그·응답에 안 남음 + 잘못된 JSON·크기', async () => {
   assert.equal((await h(new Request('https://x/', { method: 'POST', body: 'zz' }))).status, 400);

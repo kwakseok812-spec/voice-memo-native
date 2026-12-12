@@ -9,7 +9,7 @@
 //   start_upload    {pass, name, size, mime}                            -> {ok, session_url, chunk}   (폰이 이 주소로 16MiB 조각을 직접 올린다)
 //   finish_upload   {pass, drive_id, bucket, path, name, size, share?}  -> {ok, drive_id, md5, size}  (크기·md5 를 드라이브에서 직접 확인한 뒤에만 기록)
 //   sign_download   {pass, bucket, path}                                -> {ok, mode:'stream'|'link', url, name, size, md5}
-// GET ?t=<토큰> : sign_download 가 준 짧은 주소 — 드라이브 파일을 이어받기(Range) 그대로 흘려 준다(작은 파일·사진용).
+// GET ?t=<토큰> : sign_download·album/ach 보조가 준 짧은 주소 — 50MB 이하는 드라이브 파일을 이어받기(Range) 그대로 흘려 주고, 넘으면 링크 주소로 302 (4단계, O-1276). 토큰의 nm 이 있으면 내려받기 이름을 붙인다.
 // error: bad_pass · bad_request · not_ready · too_big · mismatch · not_found · server
 
 export const CFG = {
@@ -198,6 +198,14 @@ export function makeHandler(deps: any) {
     try { p = JSON.parse(unb64u(payload)); } catch (_) { return json(400, { ok: false, error: 'bad_request' }); }
     if (!p || !ID_RE.test(String(p.id)) || typeof p.exp !== 'number') return json(400, { ok: false, error: 'bad_request' });
     if (p.exp * 1000 < now()) return json(403, { ok: false, error: 'expired' });
+    const nm = typeof p.nm === 'string' && p.nm ? safeName(p.nm) : '';
+    if (typeof p.sz === 'number' && p.sz > cfg.STREAM_MAX) {
+      // [O-1276 4단계] 50MB 넘는 파일은 이 함수가 흘려 주지 않고(Free 함수·전송 한도 보호) 「링크 있는 사람 보기」 주소로 보낸다(sign_download 의 link 방식과 같음).
+      // 처음이면 링크 공유를 켜고(이미 켜져 있으면 같은 결과), 내려받기 이름이 있으면 드라이브 파일 이름을 그것으로 맞춘다(구글 링크의 파일 이름이 곧 내려받는 이름).
+      await gjson('POST', GAPI + '/files/' + p.id + '/permissions?fields=id', { type: 'anyone', role: 'reader' });
+      if (nm) await gjson('PATCH', GAPI + '/files/' + p.id + '?fields=id', { name: nm });
+      return new Response(null, { status: 302, headers: { location: 'https://drive.usercontent.google.com/download?id=' + p.id + '&export=download&confirm=t', 'cache-control': 'no-store', ...CORS } });
+    }
     const range = req.headers.get('range');
     const res = await gcall('GET', GAPI + '/files/' + p.id + '?alt=media', undefined, range ? { range } : undefined);
     if (!res.ok && res.status !== 206) {
@@ -209,6 +217,7 @@ export function makeHandler(deps: any) {
       const v = res.headers.get(k);
       if (v) h[k] = v;
     }
+    if (nm) h['content-disposition'] = "attachment; filename*=UTF-8''" + encodeURIComponent(nm).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());   // 내려받기 이름(Supabase 의 download= 와 같은 효과)
     return new Response(res.body, { status: res.status, headers: h });
   }
 
@@ -217,7 +226,7 @@ export function makeHandler(deps: any) {
     const url = new URL(req.url);
     if (req.method === 'GET') {
       const t = url.searchParams.get('t');
-      if (!t || t.length > 600) return json(400, { ok: false, error: 'bad_request' });
+      if (!t || t.length > 1200) return json(400, { ok: false, error: 'bad_request' });
       try {
         const r = await stream(req, t);
         log('stream ' + r.status);

@@ -66,7 +66,7 @@ export function restDb(url: string, key: string, fetchImpl?: typeof fetch, fb?: 
         if (!(fb && fb.enabled && e && (e.status === 400 || e.status === 404))) throw e;      // 개체 없음(400/404)일 때만 드라이브를 본다
       }
       if (fb && fb.enabled) {
-        const m = await fb.urlsFor(BUCKET, [path], ttl);
+        const m = await fb.urlsFor(BUCKET, [path], ttl, downloadName);
         if (m[path]) return m[path];
       }
       throw new Error('sign failed');

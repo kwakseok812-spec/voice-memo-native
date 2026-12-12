@@ -1732,7 +1732,28 @@
       return _driveReadyVal;
     });
   }
-  function driveUseFor(file) { return DRIVE_BIG_ON === 'on' && (file && file.size || 0) > DRIVE_MIN_BYTES; }
+  /* 4단계 「돌리기 신호」: PC 가 서버 저장 공간을 재다가 960MB 를 넘으면 공개 파일 kchar/_state/storage_signal.json 에 divert:true 를 쓴다.
+   * 앱은 공유함에 올리기 직전에 이 파일을 읽고(5분 기억·4초 안에 못 읽으면 「아님」), true 면 크기와 상관없이 드라이브로 보낸다(드라이브가 준비되지 않았으면 예전 길).
+   * 파일이 없거나 이틀 넘게 갱신이 없으면 「아님」. 비밀값 없음(켜짐/꺼짐과 사용량 숫자만 든 공개 파일). */
+  var DRIVE_DIVERT_PATH = '/storage/v1/object/public/kchar/_state/storage_signal.json';
+  var DRIVE_DIVERT_STALE_MS = 2 * 86400000;
+  var _divAt = 0, _divVal = false;
+  function driveDivertParse(j, nowMs) {
+    if (!j || j.divert !== true) return false;
+    var at = j.at ? Date.parse(j.at) : NaN;
+    return !(isFinite(at) && nowMs - at > DRIVE_DIVERT_STALE_MS);
+  }
+  function driveDivert() {
+    if (DRIVE_BIG_ON !== 'on') return Promise.resolve(false);
+    if (Date.now() - _divAt < 300000) return Promise.resolve(_divVal);
+    var done = function (v) { _divAt = Date.now(); _divVal = v; return v; };
+    var get = fetch(CONFIG.url + DRIVE_DIVERT_PATH + '?m=' + Math.floor(Date.now() / 60000), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { return done(driveDivertParse(j, Date.now())); }, function () { return done(false); });
+    var timeout = new Promise(function (ok) { setTimeout(function () { ok(false); }, 4000); });
+    return Promise.race([get, timeout]);
+  }
+  function driveUseFor(file, divert) { var n = (file && file.size) || 0; return DRIVE_BIG_ON === 'on' && n > 0 && (n > DRIVE_MIN_BYTES || divert === true); }
   function driveResumeKey(file) { return 'drive_up_' + (file.name || '') + '_' + (file.size || 0) + '_' + (file.lastModified || 0); }
   // 조각 하나 PUT. 반환 Promise<{status, range, text}>. status 0 = 연결 실패. 진행률 onLoaded(조각 안 바이트).
   function drivePutChunk(sessionUrl, blob, start, total, onLoaded) {
@@ -1844,13 +1865,20 @@
       var ext = extForFile(f, 'locker');
       var key = memo.id + '/' + idx + '.' + ext;
       var nm = f.name || ('file' + idx + '.' + ext);
-      if (useDrive && driveUseFor(f)) {                  // O-1276: 큰 파일은 구글 드라이브로(저장 성공을 확인한 뒤에만 다음으로)
+      if (useDrive && driveUseFor(f, divert)) {          // O-1276: 큰 파일(또는 서버가 꽉 차 돌리기 신호가 켜졌을 때 모든 파일)은 구글 드라이브로(저장 성공을 확인한 뒤에만 다음으로)
+        var startDone = doneBytes;
         return uploadToDrive(f, function (loaded) {
           if (onProgress) onProgress(Math.min(totalBytes, doneBytes + loaded), totalBytes, idx, files.length);
         }, nm).then(function (up) { return driveFinish(up.drive_id, key, nm, f.size || 0); }).then(function (fin) {
           doneBytes += (f.size || 0);
           filesMeta.push({ key: key, ext: ext, name: nm, size: f.size || 0, mime: f.type || '', url: fin.url, store: 'drive', drive_id: fin.drive_id, md5: fin.md5 });
           idx++;
+          return step();
+        }, function (e) {
+          // 드라이브 쪽 문제(서버·구글 응답 이상)로 실패하면 예전 길(서버 저장소)로 한 번 돌아간다. 인터넷 끊김·멈춤은 서버로 가도 같으니 그대로 알린다.
+          var rs = e && e.reason;
+          if (rs === 'network' || rs === 'stalled' || rs === 'unreadable') throw e;
+          doneBytes = startDone; useDrive = false;
           return step();
         });
       }
@@ -1864,9 +1892,13 @@
         return step();
       });
     }
-    var anyBig = files.some(driveUseFor), useDrive = false;
-    if (!anyBig) return step();
-    return driveReady().then(function (r) { useDrive = r; return step(); });      // 함수·열쇠가 준비되지 않았으면 예전 길
+    var useDrive = false, divert = false;
+    var anyBig = files.some(function (f) { return driveUseFor(f, false); });
+    return driveDivert().then(function (d) {
+      divert = d;
+      if (!anyBig && !divert) return step();
+      return driveReady().then(function (r) { useDrive = r; return step(); });      // 함수·열쇠가 준비되지 않았으면 예전 길
+    });
   }
   function listLocker(since, pass) {
     return fetch(CONFIG.url + '/rest/v1/rpc/list_locker', {
@@ -2050,7 +2082,7 @@
     setStar: setStar, listStars: listStars,                                                   // v8.3: ⭐ 저장한 답
 
     sendLocker: sendLocker, listLocker: listLocker, lockerPublicUrl: lockerPublicUrl,
-    driveReady: driveReady, DRIVE_MIN_BYTES: DRIVE_MIN_BYTES,   // O-1276 큰 파일은 드라이브로(스위치 DRIVE_BIG_ON)
+    driveReady: driveReady, driveDivert: driveDivert, driveDivertParse: driveDivertParse, DRIVE_MIN_BYTES: DRIVE_MIN_BYTES,   // O-1276 큰 파일은 드라이브로(스위치 DRIVE_BIG_ON)
     LOCKER_MAX_BYTES: LOCKER_MAX_BYTES,   // v6.3: 공유함 한 파일 최대(서버 전역 한도와 같게)
     MAX_UPLOAD_BYTES: MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL: MAX_UPLOAD_LABEL,   // v6.6: 모든 파일 보내기 공용 상한(5GB)
     // v3.8 임시 저장: draft 스토어 저장/조회/삭제 + 발송 실패 시 pending 잔재 제거(dropPending)
