@@ -113,7 +113,7 @@
     } else if (m === 'note') {
       h = '<span class="jv-vt"><b>' + esc(V.note) + '</b></span>';
     }
-    if (m !== 'idle') h += '<button type="button" class="jv-vb end" data-v="end">끝내기</button>';
+    if (m !== 'idle' && m !== 'note') h += '<button type="button" class="jv-vb end" data-v="end">끝내기</button>';
     return h;
   }
   function hint35() { return (A && A.model && A.model() === '35b') ? '말로 할 땐 빠르게 답해요' : ''; }
