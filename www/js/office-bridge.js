@@ -797,6 +797,8 @@
     o = o || {};
     var meta = { app: 'voice-memo-test', op: o.op || 'chat', thread: 'jarvis' };
     if (o.model) meta.model = o.model;
+    if (o.speak) meta.speak = 1;                                   // O-1282 말로 한 질문(PC 가 문장마다 목소리 조각을 만든다)
+    if (o.vid != null && isFinite(Number(o.vid))) meta.vid = Number(o.vid);   // O-1282 자비스 목소리 고르기(번호만 — 글자 없음)
     if (o.watch) meta.watch = true;
     if (o.targetId) meta.target_id = o.targetId;
     return _insertRow({ id: o.id, title: '자비스', status: 'pending', kind: 'jarvis', note: o.note == null ? '' : o.note, client_token: o.token, meta: meta });

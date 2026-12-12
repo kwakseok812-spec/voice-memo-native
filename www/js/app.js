@@ -4246,6 +4246,7 @@
   APP_VERSION = 'v10.62';       // v10.62(O-1119): 「자비스」 방 — 채팅 머리줄 이름(케이 ▾)을 눌러 상대를 「자비스」로 바꾸면, 클로드를 거치지 않고 이 컴퓨터의 자체 AI 자비스와 글로 대화한다(빠름·깊게). 대화 기록은 이 폰 안에만(서버는 답을 받으면 줄을 지움). 새 파일 js/jarvis-chat.js·css/jarvis-chat.css, 스위치 JARVIS_CHAT(app.js, 기본 on; off 면 v10.61 과 똑같다 — 채팅 머리줄의 ▾도 없다). 새 권한 0 · 새 알림 0.
   APP_VERSION = 'v10.63';       // v10.63(O-1261): 케이 옷 2벌(더스티 핑크 보우 블라우스 · 샴페인 새틴 블라우스)의 얼굴이 인사 영상(손 흔들기 · 손 하트)과 같아지도록 전신 · 옷장 사진을 새 그림으로 바꿈(앱 안 파일 교체) + 「▶ 전체보기」 손 하트 영상 자르기 값 2벌 다시 잼. 화면 · 동작 · 문구 변경 없음 · versionCode 207
   APP_VERSION = 'v10.64';       // v10.64(O-1276): 큰 파일은 구글 드라이브로 — 공유함에 40MB 넘는 파일을 올리면 이어올리기(16MB 조각·끊겨도 받은 곳부터·앱을 다시 켜도 이어서)로 드라이브에 보내고, 서버가 꽉 차 PC가 「돌리기 신호」를 켜면 작은 파일도 드라이브로(스위치 DRIVE_BIG_ON, office-bridge.js). 서버 함수·열쇠가 준비되지 않았거나 드라이브가 이상하면 예전 길(서버 저장소) 그대로 · versionCode 208
+  APP_VERSION = 'v10.65';       // v10.65(O-1282): 「자비스」 방에서 말로 대화하기 — 입력 줄의 🎙을 누르면 폰이 말을 글로 바꿔(소리는 어디로도 올라가지 않음) 자비스에게 보내고, 자비스가 문장마다 목소리로 답한다 · 자비스 목소리 4종(여자8·여자7·남자2·남자4) 고르기 · 스위치 JARVIS_VOICE(js/jarvis-voice.js). 그 밖은 v10.64 와 같다
   // (v10.57 이전 설명)        v10.57(O-1130 시험판): 겉모습 「케이와 함께」 — 스튜디오 장면 그대로 건드리면 영상으로 반응하는 홈 + 기본 옷(버건디) 새 체형 그림·영상·자세 교체. 설치 뒤 처음 한 번 자동으로 뜨고 돌아가기 줄 10초. 스위치 skin-core.js SKIN_K · skins/_alive.js ALIVE_TAP/FX/BREATH/IDLE
   // (v10.56 이전 설명)        v10.56(O-1096 수정 4): 글씨 겹침 구조 수정 — 겉모습 3종 왼쪽 글을 흐름 배치로, 케이 몸 윤곽에서 8px 띄워 폭 맞춤, 자리가 모자라면 줄이는 순서(기본 조건 — 배율 1.0·보통·짧은 자료 — 에서는 전에 보이던 항목이 그대로 보임) — 케이의 방: 옷 이유→우산·체감→날씨→옷 액자→인사(다음 일정 말풍선은 끝까지 둠) / 화보: 옷 이유→둘째 나머지 일정→바로가기→나머지 일정 전부→날짜 숫자 크기 줄임→날씨→옷 이름→인사(다음 일정 칸은 끝까지 둠) / 오늘의 옷: 아래 일정 판(바로가기→일정 2건만→일정 1건만)을 먼저, 이어 왼쪽 글(견본 작게→체감→우산→옷 이유→견본 숨김→날씨→날짜→옷 이름→인사→말풍선), 긴 제목 2줄·말줄임, 글자 크기(가가) 따르기, 머리줄 버전 알약 감춤, 고르기 카드 2열
   // (v10.54 이전 설명)        v10.54(O-1087 수정): 설정 「케이 순간 연출」 스위치가 켜져 있어도 꺼진 모양으로 보이던 것을 고침(css/k-moment.css 에 켜짐 모양 규칙 추가). 앱 동작은 그대로
@@ -6033,7 +6034,7 @@
   var ks = { checked: false, ok: false, onDevice: false, fails: 0, off: false, p: null };
   // O-0189: stt.s = 말 끝 판정 상태(vad.js KVad.stt*) — 이어 붙인 글(acc)·지금 토막(cur)·마지막으로 말한 때·큰 소리 난 때
   var stt = { on: false, s: null, timer: null, finishing: false, finWait: null, why: '' };
-  function sttUsable() { return !!(VC.DEVICE_STT && KS && ks.ok && !ks.off && window.KVad && KVad.sttNew) && !(window.SmartMarkup && SmartMarkup.micOn && SmartMarkup.micOn()) && !(window.HealthVoice && HealthVoice.micOn && HealthVoice.micOn()); }   // O-0544: 수정 요청 메모 받아쓰기 중이면 채팅 받아쓰기를 켜지 않는다(녹음 경로로)
+  function sttUsable() { return !!(VC.DEVICE_STT && KS && ks.ok && !ks.off && window.KVad && KVad.sttNew) && !(window.SmartMarkup && SmartMarkup.micOn && SmartMarkup.micOn()) && !(window.HealthVoice && HealthVoice.micOn && HealthVoice.micOn()) && !(window.JarvisVoice && JarvisVoice.micOn && JarvisVoice.micOn()); }   // O-0544: 수정 요청 메모 받아쓰기 중이면 채팅 받아쓰기를 켜지 않는다(녹음 경로로)
   function ksInit() {
     if (!VC.DEVICE_STT || !KS) return Promise.resolve(false);
     if (ks.p) return ks.p;
@@ -6259,6 +6260,7 @@
   var REC_BUSY_VOICE = '회의 녹음 중에는 음성 대화를 쓸 수 없습니다. 글로 보내 주십시오.';
   function startConvo() {
     if (convoOn) return;
+    if (window.JarvisVoice && JarvisVoice.active && JarvisVoice.active()) { toast('자비스와 말로 대화하는 중이에요. 먼저 끝내 주세요.', 3000); return; }   // O-1282: 마이크는 하나 — 자비스 말로 대화가 켜져 있으면 막는다
     if (REC_ROAM_V2 && isRecording) { toast(REC_BUSY_VOICE, 3200); return; }   // v9.8: 켜졌다 꺼지지 않게 누르는 순간 막는다
     convoOn = true; convoMiss = 0; updateConvoToggle();
     restartChatReconcile();                       // O-0177: 음성 대화 중엔 답 확인을 빠르게
@@ -10868,11 +10870,22 @@
    *   채팅은 늘 케이 방으로 열린다(마지막 상대를 기억하지 않는다 — 자비스에게 쓸 글이 케이에게 가는 사고 방지).
    *   되돌리는 길: 이 값을 'off' 로 바꿔 새 번호로 낸다. 서버 쪽은 PC 의 jarvis_responder.OFF 파일이 「지금은 쉬고 있어요」로 답하게 한다. */
   var JARVIS_CHAT = 'on';
+  /* O-1282(v10.65) 스위치 JARVIS_VOICE: 'on' = 자비스 방 입력 줄에 🎙(말로 대화)와 목소리 고르기 · 'off' = v10.64 와 똑같이 글로만(js/jarvis-voice.js 가 쓰이지 않음).
+   *   PC 쪽은 jarvis_responder.voice.OFF 파일로 끈다(그러면 목소리 칸이 안 내려와 🎙 이 사라진다). 되돌리는 길: 이 값을 'off' 로 새 번호 재배포 또는 PC 파일 하나. */
+  var JARVIS_VOICE = 'on';
   if (JARVIS_CHAT !== 'off' && window.JarvisChat) {
     try {
       JarvisChat.init({ toast: toast, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); },
         openScreen: function () { openScreen($('jarvisView')); }, openChat: function () { openChat(); },
-        calm: function () { return !!(window.KScene && KScene.calm && KScene.calm()); } });
+        calm: function () { return !!(window.KScene && KScene.calm && KScene.calm()); },
+        voice: JARVIS_VOICE,         // O-1282: 'off' 면 자비스 방은 v10.64 와 똑같이 글로만
+        micBusy: function () {       // O-1282: 같은 마이크를 쓰는 다른 기능이 켜져 있으면 이유 한 줄(없으면 빈 글)
+          if (convoOn) return '케이와 음성 대화 중이라 마이크를 쓸 수 없어요 · 먼저 끝내 주세요';
+          if (window.HealthVoice && HealthVoice.micOn && HealthVoice.micOn()) return '건강 「말로 기록」이 켜져 있어요 · 먼저 끝내 주세요';
+          if (window.SmartMarkup && SmartMarkup.micOn && SmartMarkup.micOn()) return '수정 요청 받아쓰기가 켜져 있어요 · 먼저 끝내 주세요';
+          if (isRecording) return '회의 녹음 중이라 말로 대화를 쓸 수 없어요';
+          return '';
+        } });
     } catch (e) {}
   }
 

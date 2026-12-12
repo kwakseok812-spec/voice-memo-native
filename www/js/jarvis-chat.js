@@ -205,6 +205,7 @@
    * 3. 화면
    * ===================================================================*/
   var ctx = null, root = null, el = {};
+  var X = null;                                                            // O-1282 말로 대화(jarvis-voice.js) — 없거나 오류면 글로만 쓴다
   var ST = { link: null, at: 0, busy: false, tries: 0, err: false };      // 자비스 상태(status 답)
   var pollT = 0, statusT = 0, revealT = 0, tickT = 0, sheetEl = null, inited = false;
   function $(id) { return document.getElementById(id); }
@@ -269,7 +270,7 @@
   function introHtml() {
     var h = '<div class="jv-row j"><span class="jv-av" aria-hidden="true"></span><div class="jv-b j">안녕하세요, 대표님. 무엇이든 말씀하세요.<br>요약·번역·초안·아이디어 정리를 잘해요.<br>' + esc(INTRO_USE_WORK ? INTRO_WORK_LINE : INTRO_FILES_LINE) + '</div></div>';
     if (!S.introSeen) {
-      h += '<div class="jv-note" id="jvNote"><b>알아 두세요</b>이 대화는 클로드를 거치지 않고 자비스가 직접 답해요. 글은 스마트비서 서버(우체통)를 잠깐 지나가고, 바로 지우도록 되어 있어요. 걸러 주지 않는 AI라서 답은 직접 확인해 주세요.<br>키보드의 마이크를 누르면 말로도 입력할 수 있어요.' + (MEMORY_NOTE_ON ? '<br>' + esc(MEMORY_NOTE) : '') + '<button type="button" class="jv-act main" data-act="seen">알겠어요</button></div>';
+      h += '<div class="jv-note" id="jvNote"><b>알아 두세요</b>이 대화는 클로드를 거치지 않고 자비스가 직접 답해요. 글은 스마트비서 서버(우체통)를 잠깐 지나가고, 바로 지우도록 되어 있어요. 걸러 주지 않는 AI라서 답은 직접 확인해 주세요.<br>' + esc(X && X.noteLine ? X.noteLine() : '키보드의 마이크를 누르면 글을 말로 적을 수 있어요.') + (MEMORY_NOTE_ON ? '<br>' + esc(MEMORY_NOTE) : '') + '<button type="button" class="jv-act main" data-act="seen">알겠어요</button></div>';
     }
     return h;
   }
@@ -334,7 +335,7 @@
     el.longmsg.style.display = long ? '' : 'none';
     el.newBtn.classList.toggle('hot', long);
   }
-  function paintAll() { paintTop(); paintFoot(); }
+  function paintAll() { paintTop(); paintFoot(); if (X) { try { X.paint(); } catch (e) {} } }
 
   /* ---- 글자가 이어서 늘어나는 표시 ---- */
   function reveal() {
@@ -365,7 +366,8 @@
     if (text.length > MAX_Q_CHARS) { toast('글이 너무 길어요. 나눠서 보내 주세요.'); return false; }
     if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass('연동 암호를 넣어 주십시오.'); } catch (e) {} return false; }
     if (o.model) { S.model = o.model; }
-    var t = { id: uuid(), tok: uuid(), q: text, a: '', ts: now(), model: S.model, st: 'send', prog: '' };
+    var t = { id: uuid(), tok: uuid(), q: text, a: '', ts: now(), model: o.speak ? '12b' : S.model, st: 'send', prog: '' };   // 말로 한 질문은 늘 빠름(깊게 토글은 그대로 둔다)
+    if (o.speak) t.speak = 1;
     var h = buildHistory(S.turns, S.cutId); t.hist = h.ids;
     S.turns.push(t); save(true);
     el.input.value = ''; grow();
@@ -379,7 +381,7 @@
   }
   function submit(t) {
     t.st = 'send';
-    bridge().sendJarvis({ id: t.id, token: t.tok, op: 'chat', model: t.model, note: noteOf(t) }).then(function () {
+    bridge().sendJarvis({ id: t.id, token: t.tok, op: 'chat', model: t.model, speak: !!t.speak, note: noteOf(t) }).then(function () {
       t.st = 'wait'; t.sentAt = now(); t.live = now(); t.prog = ''; save(true); paintTurn(t); paintTop(); schedulePoll(300);
     }).catch(function (e) {
       t.st = 'err'; t.code = (e && e.badpass) ? 'bad_sender' : ((e && e.notready) ? 'notready' : 'offline'); save(true); paintTurn(t); paintAll();
@@ -391,6 +393,7 @@
     if (extra.text) { t.a = extra.text; t._shown = null; }
     t.wanted = extra.wanted || null; t.msg = extra.msg || '';
     save(true); paintTurn(t); paintAll();
+    if (X && t.speak) { try { X.onFail(t); } catch (e) {} }
     if (code !== 'gone' && code !== 'offline' && code !== 'notready') queueAck(t.id);
   }
   function succeed(t, r) {
@@ -404,6 +407,7 @@
     var cutBefore = el.log.querySelector('.jv-cut');
     save(true); startReveal(); paintTurn(t); paintAll();
     if (r.dropped > 0 && !cutBefore || (cutBefore && cutBefore.nextSibling && cutBefore.nextSibling.getAttribute('data-t') !== S.cutId + '-q')) renderLog();
+    if (X && t.speak) { try { X.onTurn(t, r, true); } catch (e) {} }
     queueAck(t.id);
   }
 
@@ -425,7 +429,7 @@
       return;
     }
     if (t.link) { t.link = ''; }
-    var sig = r.status + '|' + r.n + '|' + r.prog + '|' + (r.text || '').length;
+    var sig = r.status + '|' + r.n + '|' + r.prog + '|' + (r.text || '').length + '|' + (r.sj && r.sj.vparts || 0);
     if (sig !== t._sig) { t._sig = sig; t.live = now(); }
     if (r.prog) t.prog = r.prog;
     if (r.status === 'done' || r.status === 'rejected') {
@@ -438,6 +442,7 @@
     if (r.text && r.text !== t.a) {
       t.a = r.text; if (t._shown == null) t._shown = 0; startReveal(); save();
     }
+    if (X && t.speak) { try { X.onTurn(t, r, false); } catch (e) {} }
     if (now() - (t.live || t.sentAt || t.ts) > 120000) { fail(t, 'stalled', { text: t.a }); return; }
     paintTurn(t, true); paintTop();
   }
@@ -487,6 +492,7 @@
         var r = parseRes(res);
         if (r && r.status === 'done') {
           if (r.code && !r.state) return done(null, true);
+          if (X) { try { X.onStatus(r.sj && r.sj.voice); } catch (e) {} }
           return done({ state: r.state, model: r.model || (r.sj && r.sj.model) || null, label: r.label, window: r.window });
         }
         if (now() - t0 > 12000 && !ST.err) { ST.err = true; paintTop(); }      // 6초쯤 지나도 안 집으면 「연결이 멈춰 있어요」
@@ -553,10 +559,11 @@
     document.body.appendChild(d); sheetEl = d;
     var f = d.querySelector('button'); if (f) try { f.focus(); } catch (e) {}
   }
-  function closeSheet() { if (sheetEl && sheetEl.parentNode) sheetEl.parentNode.removeChild(sheetEl); sheetEl = null; }
+  function closeSheet() { var had = !!sheetEl; if (sheetEl && sheetEl.parentNode) sheetEl.parentNode.removeChild(sheetEl); sheetEl = null; if (had && X && X.onSheetClosed) { try { X.onSheetClosed(); } catch (e) {} } }
   function onSheetClick(ev) {
     var b = ev.target.closest ? ev.target.closest('[data-sh]') : null; if (!b) return;
     var a = b.getAttribute('data-sh');
+    if (a.indexOf('v:') === 0 && X && X.onSheet) { try { X.onSheet(a); } catch (e) {} return; }       // O-1282 목소리 고르는 창
     closeSheet();
     if (a === 'jarvis') { if (!isOpen()) open(); }
     else if (a === 'k') { if (isOpen()) ctx.openChat(); }
@@ -678,6 +685,16 @@
     global.addEventListener('online', function () { if (activeTurn()) schedulePoll(0); flushAcks(); if (isOpen()) wakeStatus(true); });
     tickT = setInterval(function () { var a = isOpen() && activeTurn(); if (a) { paintTop(); if (a.st === 'wait' && (a.prog === 'loading' || a.prog === 'switching' || !a.prog)) paintTurn(a, true); } }, 1000);
     if (activeTurn()) { resume(); }            // 앱을 껐다 켜도 이어서 받는다
+    if (global.JarvisVoice && global.JarvisVoice.attach && !(ctx && ctx.voice === 'off')) {       // O-1282 말로 대화 — 실패해도 글 대화는 그대로
+      try {
+        X = global.JarvisVoice;
+        X.attach({ root: root, el: el, ctx: ctx, send: send, toast: toast, bridge: bridge, uuid: uuid, isOpen: isOpen, activeTurn: activeTurn, calm: calm,
+                   openSheet: openSheet, closeSheet: closeSheet, progressText: progressText, parseRes: parseRes,
+                   model: function () { return S.model; }, lastTurn: function () { return S.turns[S.turns.length - 1] || null; },
+                   micBusy: function () { return ctx && ctx.micBusy ? ctx.micBusy() : ''; },
+                   refreshIntro: function () { if (!S.introSeen && isOpen()) renderLog(); } });
+      } catch (e) { X = null; }
+    }
     return true;
   }
 

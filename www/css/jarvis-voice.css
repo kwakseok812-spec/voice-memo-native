@@ -1,0 +1,74 @@
+/* ============================================================================
+ * jarvis-voice.css — 「자비스」 방의 말로 대화(🎙 · 줄 · 목소리 칩 · 목소리 고르는 창) (O-1282, v10.65)
+ * 색은 jarvis-chat.css 가 #jarvisView 안에 정한 변수(--jv-*)를 그대로 쓴다. 이 파일의 규칙은 jarvis-voice.js 가 칸을 그릴 때만 보인다.
+ * ==========================================================================*/
+
+/* 입력 줄: 줄(위) + 🎙 · 글 상자 · 보내기(아래) */
+#jarvisView .chatbar.jv-bar-in{flex-wrap:wrap}
+#jarvisView .jv-mic{flex:none; width:46px; height:46px; border-radius:50%; border:1px solid var(--jv-line); background:var(--glass); color:var(--jv-a2);
+  display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0; position:relative; transition:transform .12s ease, background .2s ease}
+#jarvisView .jv-mic[hidden]{display:none}
+#jarvisView .jv-mic svg{width:23px; height:23px}
+#jarvisView .jv-mic:active{transform:scale(.92)}
+#jarvisView .jv-mic.on{background:linear-gradient(135deg,var(--jv-me1),var(--jv-me2)); color:#fff; border-color:transparent; box-shadow:var(--glow-s)}
+#jarvisView .jv-mic.on::after{content:""; position:absolute; inset:-4px; border-radius:50%; border:2px solid var(--jv-a); opacity:.0; animation:jvMicRing 1.8s ease-out infinite}
+@keyframes jvMicRing{0%{transform:scale(.9); opacity:.55} 100%{transform:scale(1.28); opacity:0}}
+
+/* 말로 대화 줄 */
+#jarvisView .jv-vstrip{order:-1; flex:0 0 100%; display:flex; align-items:center; gap:11px; box-sizing:border-box; min-height:56px; margin:0 0 8px; padding:9px 11px 9px 14px;
+  border-radius:18px; border:1px solid var(--jv-line); background:var(--jv-card); color:var(--text); box-shadow:var(--glow-s); animation:jvStripIn .22s ease-out}
+#jarvisView .jv-vstrip[hidden]{display:none}
+@keyframes jvStripIn{0%{transform:translateY(8px); opacity:0} 100%{transform:none; opacity:1}}
+#jarvisView .jv-vt{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; line-height:1.3}
+#jarvisView .jv-vt b{font-size:15.5px; font-weight:800}
+#jarvisView .jv-vt small{font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#jarvisView .jv-vt small.pv{white-space:normal}
+#jarvisView .jv-vstrip[data-m="listen"] .jv-vt small{white-space:normal; max-height:2.7em}
+#jarvisView .jv-vb{flex:none; border:1px solid var(--jv-line); background:var(--glass); color:var(--text); font:inherit; font-weight:700; font-size:14px; min-height:40px; padding:0 13px; border-radius:12px; cursor:pointer}
+#jarvisView .jv-vb:active{transform:scale(.95)}
+#jarvisView .jv-vb.end{background:transparent; color:var(--muted)}
+#jarvisView .jv-vstrip[data-m="note"]{border-style:dashed}
+
+/* 듣는 중·말하는 중 물결 막대 */
+#jarvisView .jv-wv{flex:none; display:inline-flex; align-items:center; gap:3px; height:30px}
+#jarvisView .jv-wv i{width:5px; height:10px; border-radius:3px; background:var(--jv-a)}
+#jarvisView .jv-vstrip[data-m="listen"] .jv-wv i{animation:jvWv 1.05s ease-in-out infinite}
+#jarvisView .jv-vstrip[data-m="speak"] .jv-wv i{animation:jvWv .78s ease-in-out infinite; background:var(--jv-a2)}
+#jarvisView .jv-wv i:nth-child(2){animation-delay:.12s} #jarvisView .jv-wv i:nth-child(3){animation-delay:.24s} #jarvisView .jv-wv i:nth-child(4){animation-delay:.36s}
+@keyframes jvWv{0%,100%{height:8px} 50%{height:26px}}
+
+/* 목소리 칩(머리 부분) */
+#jarvisView .jv-vchip{margin-top:6px; border:1px solid var(--jv-line); background:var(--glass); color:var(--text); font:inherit; font-weight:700; font-size:13.5px; min-height:34px; padding:0 12px; border-radius:99px; cursor:pointer}
+#jarvisView .jv-vchip[hidden]{display:none}
+#jarvisView .jv-vchip:active{transform:scale(.96)}
+
+/* 목소리 고르는 창(.jv-sheet 는 body 에 붙는다) */
+.jv-sheet .jv-vg{font-size:12.5px; font-weight:800; opacity:.7; margin:8px 2px 5px}
+.jv-sheet .jv-vrow{display:flex; gap:8px; align-items:stretch; margin-bottom:8px}
+.jv-sheet .jv-vname{flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:8px; text-align:left; padding:0 14px; min-height:50px; border-radius:15px; border:1px solid rgba(94,234,212,.3);
+  background:rgba(94,234,212,.07); color:inherit; font:inherit; cursor:pointer}
+.jv-sheet .jv-vname b{font-size:17px; font-weight:800}
+.jv-sheet .jv-vname em{font-style:normal; font-size:11.5px; font-weight:800; padding:2px 8px; border-radius:99px; background:rgba(255,255,255,.16); white-space:nowrap}
+.jv-sheet .jv-vck{margin-left:auto; font-weight:900; opacity:0}
+.jv-sheet .jv-vrow.cur .jv-vname{outline:2px solid currentColor; outline-offset:-1px; background:rgba(45,212,191,.16)}
+.jv-sheet .jv-vrow.cur .jv-vck{opacity:1}
+.jv-sheet .jv-vplay{flex:none; min-width:84px; border-radius:15px; border:1px solid rgba(94,234,212,.3); background:transparent; color:inherit; font:inherit; font-weight:700; font-size:14.5px; cursor:pointer}
+.jv-sheet .jv-vplay:active, .jv-sheet .jv-vname:active{transform:scale(.97)}
+.jv-sheet .jv-vsame{min-height:1.3em; font-size:13px; opacity:.8; margin:2px 2px 10px}
+html[data-style="light"] .jv-sheet .jv-vname, html[data-style="light"] .jv-sheet .jv-vplay{border-color:rgba(15,118,110,.3)}
+html[data-style="light"] .jv-sheet .jv-vname em{background:rgba(15,118,110,.12)}
+html[data-style="light"] .jv-sheet .jv-vrow.cur .jv-vname{background:rgba(13,148,136,.12)}
+
+/* 글자 크기 「가가」 */
+html[data-fs] #jarvisView .jv-vt b{font-size:calc(15.5px * var(--fsx))}
+html[data-fs] #jarvisView .jv-vt small{font-size:calc(13px * var(--fsx))}
+
+/* 움직임 줄이기·케이 움직임 끔: 물결·고리·나타남 모두 멈춘다(글자·상태는 그대로 보인다) */
+#jarvisView[data-calm="1"] .jv-vstrip, #jarvisView[data-calm="1"] .jv-vstrip *, #jarvisView[data-calm="1"] .jv-mic, #jarvisView[data-calm="1"] .jv-mic::after{animation:none !important; transition:none !important}
+@media (prefers-reduced-motion: reduce){
+  #jarvisView .jv-vstrip, #jarvisView .jv-vstrip *, #jarvisView .jv-mic, #jarvisView .jv-mic::after{animation:none !important; transition:none !important}
+}
+
+/* 목소리 창은 body 에 붙어 #jarvisView 의 색 변수가 닿지 않는다 — 확인 단추 색을 직접 지정 */
+html .jv-sheet .jv-sh-a .jv-act.main{background:linear-gradient(135deg,#0F9F93,#0B7285); color:#fff; border-color:transparent; text-align:center}
+html .jv-sheet .jv-sh-a .jv-act{text-align:center}
