@@ -159,3 +159,14 @@ html[data-skinhome="on"] #homeView > *:not(#skinHome):not(#banner) { display:non
 
 /* 한글은 낱말 중간에서 끊지 않는다(E와 같은 방식) */
 .rm-home, .rm-home button { word-break:keep-all; overflow-wrap:break-word; }
+
+/* O-1292(v10.66) 자비스 입구: [케이 채팅 | 자비스 채팅 | 녹음] — html[data-jventry="on"] 일 때만 자비스 칸이 보인다 */
+.rm-jv { position:relative; }
+html[data-jventry="on"] .rm-acts { gap:8px; }
+html[data-jventry="on"] .rm-talk { min-width:0; padding:0 10px; gap:8px; min-height:64px; }
+html[data-jventry="on"] .rm-talk > span { min-width:0; }
+html[data-jventry="on"] .rm-talk .t1 { font-size:calc(14.5px * var(--fsx,1)); white-space:nowrap; }
+html[data-jventry="on"] .rm-talk .t2 { white-space:normal; line-height:1.25; word-break:keep-all; }
+html[data-jventry="on"][data-fs] .rm-talk .t2 { display:none; }
+html[data-jventry="on"] .rm-jv { border-color:rgba(45,212,191,.55); }
+html[data-jventry="on"] .rm-jv .jv-bdg { top:-7px; right:-5px; }

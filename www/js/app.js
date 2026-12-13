@@ -10205,6 +10205,10 @@
       showHome(); setStatus('대기 중', 'idle'); return true;
     }
     if (isOpen($('jarvisView'))) {     // O-1119 v10.62: 자비스 방 — 뒤로 = 케이 채팅(상대를 바꾸기 전 화면)
+      if (document.documentElement.getAttribute('data-jventry') === 'on') {   // O-1292 v10.66: 입구가 홈에 있으면 뒤로 = 홈(작은 창이 열려 있으면 그것만 닫는다)
+        if (window.JarvisChat && JarvisChat.sheetOpen && JarvisChat.sheetOpen()) { JarvisChat.closeSheet(); return true; }
+        showHome(); setStatus('대기 중', 'idle'); return true;
+      }
       if (window.JarvisChat && JarvisChat.back && JarvisChat.back()) return true;
       showHome(); setStatus('대기 중', 'idle'); return true;
     }
@@ -10896,6 +10900,20 @@
         },
         gen: JARVIS_GEN, download: function (u, n) { downloadAttachment(u, n); },
         queue: JARVIS_QUEUE, fix: JARVIS_FIX, roomSwitch: JARVIS_ROOM_SWITCH });       // O-1291
+    } catch (e) {}
+  }
+
+  /* ---- 홈 자비스 입구(O-1292 v10.66): 홈의 [케이 채팅 | 자비스 채팅] 두 칸 + 겉모습 속 자비스 입구 + 안 읽은 답 숫자 ----
+   *   스위치 HOME_JARVIS_ENTRY: 'on' = 홈에 「자비스 채팅」 칸이 생기고(겉모습 5종 모두 입구 있음) 방 안의 「이름 ▾ 바꾸기」·첫 안내 줄은 걷힌다(뒤로 = 홈) · 'off' = v10.65 와 똑같다(칸 없음, 방 안 바꾸기 그대로).
+   *   자비스 방 스위치(JARVIS_CHAT)가 꺼져 있거나 방이 켜지지 못했으면 이 값이 'on' 이어도 아무것도 바뀌지 않는다(들어갈 방이 없으므로).
+   *   안 읽은 답 숫자는 폰 안에서만 센다(js/jarvis-home.js · 서버·알림 권한 0). 되돌리는 길: 이 값을 'off' 로 새 번호 재배포. */
+  var HOME_JARVIS_ENTRY = 'on';
+  if (HOME_JARVIS_ENTRY !== 'off' && JARVIS_CHAT !== 'off' && window.JarvisChat && JarvisChat.isOpen && $('btnJarvisChat') && $('jarvisView')) {
+    try {
+      document.documentElement.setAttribute('data-jventry', 'on');
+      $('btnJarvisChat').addEventListener('click', function () { JarvisChat.open(); });
+      var jvNm = $('jvNameBtn'); if (jvNm) { jvNm.disabled = true; jvNm.setAttribute('aria-label', '자비스'); jvNm.tabIndex = -1; }   // 방 안 이름은 제목일 뿐(상대 바꾸기 없음)
+      if (window.JarvisHome && JarvisHome.start) JarvisHome.start();
     } catch (e) {}
   }
 

@@ -2699,3 +2699,67 @@ html.rec-v2.rec-chip .rec-indicator.paused{background-color:#F59E0B !important}
 .sk-bar-btn:focus-visible{outline:2px solid #fff}
 @keyframes skBarIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.sk-bar{animation:none}}
+
+/* ============================================================================
+   v10.66 (O-1292) 홈 입구 분리 — 케이 채팅 | 자비스 채팅 (같은 한 줄에 칸 나란히)
+   스위치 HOME_JARVIS_ENTRY(app.js) 'on' 이고 자비스 방이 켜져 있으면 app.js 가 <html data-jventry="on"> 를 단다 — 그때만 아래 규칙이 먹는다.
+   · 없으면 자비스 칸·겉모습의 자비스 입구는 보이지 않고, 방 안의 「이름 ▾ 바꾸기」가 v10.65 그대로 남는다(= 되돌리는 길).
+   · 안 읽은 답 숫자: js/jarvis-home.js 가 <html data-jvn="N"> 와 --jvn-txt 를 적는다. 배지 칸은 모두 .jv-bdg 한 가지 클래스(홈·겉모습 공통).
+   · 방 안의 상대 바꾸기(▾)·첫 안내 줄은 이 속성이 있을 때 CSS 로 걷는다(입구가 둘이 되지 않게).
+   ============================================================================ */
+.kh-j,.jv-ent{display:none}
+html:not([data-jventry="on"]) .jv-ent,html:not([data-jventry="on"]) .kh-j{display:none !important}   /* 겉모습 CSS 가 나중에 읽혀도 스위치가 꺼져 있으면 입구는 보이지 않는다 */
+.jv-orb-s{width:22px;height:22px;flex:none;border-radius:50%;display:inline-block;background:radial-gradient(circle at 34% 28%,#CCFBF1 0%,#2DD4BF 34%,#0E7490 76%,#053B47 100%);box-shadow:0 0 0 1.5px rgba(255,255,255,.55),0 0 8px rgba(45,212,191,.55)}
+.jv-bdg{display:none;position:absolute;top:8px;right:8px;min-width:24px;height:24px;padding:0 7px;box-sizing:border-box;border-radius:999px;background:var(--rec,#e11d48);color:#fff;font-size:13px;font-weight:800;line-height:24px;text-align:center;font-style:normal;font-variant-numeric:tabular-nums;pointer-events:none;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.jv-bdg::after{content:var(--jvn-txt,"")}
+html[data-jvn] .jv-bdg{display:block}
+@keyframes jhPop{0%{transform:scale(.3)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes jhBreath{0%,100%{box-shadow:0 0 0 2px rgba(255,255,255,.2),0 0 10px rgba(45,212,191,.45)}50%{box-shadow:0 0 0 2px rgba(255,255,255,.28),0 0 20px rgba(45,212,191,.8)}}
+html.jv-pop .jv-bdg{animation:jhPop .14s ease-out}
+html[data-jventry="on"] .jv-ent{display:flex}
+/* 방 안: 상대 바꾸기 걷기 */
+html[data-jventry="on"] #chatView.jv-on .khead-tx b::after{content:none}
+html[data-jventry="on"] #chatView .jv-tip{display:none}
+html[data-jventry="on"] #chatView.jv-on .khead-tx{pointer-events:none}
+html[data-jventry="on"] #jarvisView .jv-name{pointer-events:none;cursor:default}
+html[data-jventry="on"] #jarvisView .jv-name:disabled{opacity:1;color:inherit}
+html[data-jventry="on"] #jarvisView .jv-name > svg{display:none}
+/* 홈 기본 모습: [회의 녹음 | 케이 채팅 | 자비스 채팅] 세 칸(칸마다 같은 세로형 타일) */
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) #homeView,
+html.home-on[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) #homeView{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:8px}
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-hero .orbwrap.kh-k{grid-column:2}
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-hero .orbwrap.kh-j{position:static;display:flex;order:4;grid-column:3;margin-top:12px;min-width:0;width:100%;max-width:none;align-items:stretch}
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-j .jh-btn{position:relative;flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;width:100%;height:auto;min-height:112px;box-sizing:border-box;padding:14px 6px 12px;border-radius:20px;background-color:var(--glass);background-image:linear-gradient(rgba(45,212,191,.13),rgba(45,212,191,.13));border:1px solid rgba(45,212,191,.42);box-shadow:var(--card-sh);color:var(--text);font-family:inherit;transition:transform .12s ease,filter .12s ease}
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-j .jh-btn:active{transform:scale(.96);filter:brightness(.95)}
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-j .jh-btn:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.jh-in{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;width:100%}
+.jh-orb{width:46px;height:46px;flex:none;border-radius:50%;display:block;background:radial-gradient(circle at 34% 28%,#CCFBF1 0%,#2DD4BF 34%,#0E7490 76%,#053B47 100%);box-shadow:0 0 0 2px rgba(255,255,255,.2),0 0 14px rgba(45,212,191,.6);animation:jhBreath 3.4s ease-in-out infinite}
+.jh-tx{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:100%;line-height:1.25}
+.jh-tx b{font-size:16px;font-weight:800;letter-spacing:-.3px;word-break:keep-all}
+.jh-tx small{font-size:12px;font-weight:600;color:var(--muted);margin-top:3px;word-break:keep-all;line-height:1.3}
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .khbar-tx b,
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-reclab{font-size:16px;white-space:normal;word-break:keep-all}
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .khbar-tx small{font-size:12px}
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-hero #btnVoiceChat{padding:14px 6px 12px}
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .khbar-badge{top:6px;right:6px}
+html[data-jventry="on"] .kh-j .jv-bdg{top:6px;right:6px}
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-left #btnRecord{padding:14px 6px 12px}
+html[data-jventry="on"][data-fs]:not([data-homerow="off"]):not([data-homebar="off"]) .khbar-tx b,
+html[data-jventry="on"][data-fs]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-reclab,
+html[data-jventry="on"][data-fs] .jh-tx b{font-size:calc(16px * var(--fsx))}
+html[data-jventry="on"][data-fs]:not([data-homerow="off"]):not([data-homebar="off"]) .khbar-tx small,   /* 큰 글자: 작은 글자 줄을 접고 이름만 */
+html[data-jventry="on"][data-fs] .jh-tx small{display:none}
+@media (max-width:360px){
+  html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .khbar-tx b,
+  html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-reclab,
+  html[data-jventry="on"] .jh-tx b{font-size:14.5px}
+  html[data-jventry="on"] .jh-orb,html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .khbar-ic{width:40px;height:40px}
+}
+@media (min-width:700px){
+  html.home-on[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-j .jh-btn{min-height:120px}
+}
+@media (prefers-reduced-motion:reduce){
+  .jh-orb{animation:none}
+  html.jv-pop .jv-bdg{animation:none}
+  html[data-jventry="on"] .kh-j .jh-btn{transition:none}
+}
