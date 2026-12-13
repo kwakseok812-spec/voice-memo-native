@@ -188,3 +188,21 @@ html[data-fs] .jv-tip{font-size:calc(13.5px * var(--fsx))}
 .jv-tgb.off:not(.on) { opacity: .6; }
 .jv-tgw { opacity: .85; }
 @media (prefers-reduced-motion: reduce) { .jv-tgb { transition: none; } .jv-tgb:active { transform: none; } }
+
+/* ===== O-1291 이어 보내기(줄 서기)·말 보정 표시 (v10.66) ===== */
+#jarvisView .jv-b.me.q{opacity:.68; box-shadow:none; border:1px solid var(--jv-line); background:linear-gradient(135deg,var(--jv-me1),var(--jv-me2)); animation:jvQin .16s ease-out}
+#jarvisView .jv-row.jv-qrow{justify-content:flex-end; margin-top:-6px}
+#jarvisView .jv-qinfo{display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:4px 10px; font-size:13px; line-height:1.4; color:var(--muted); font-weight:600; max-width:92%}
+#jarvisView .jv-qb{border:0; background:transparent; color:var(--text); font:inherit; font-weight:800; font-size:13.5px; min-height:34px; padding:0 8px; border-radius:9px; text-decoration:underline; text-underline-offset:3px; cursor:pointer}
+#jarvisView .jv-qb:active{transform:scale(.95)}
+#jarvisView .jv-row.jv-fxrow{margin-top:-6px; justify-content:flex-end}
+#jarvisView .jv-fixed{font-size:12.5px; line-height:1.4; color:var(--muted); font-weight:600; padding-right:6px; max-width:92%; text-align:right}
+#jarvisView .jv-qstrip{margin:2px 0 8px; padding:10px 14px 12px; border-radius:16px; background:var(--glass); border:1px solid var(--jv-line)}
+#jarvisView .jv-qstrip[hidden]{display:none}
+#jarvisView .jv-qs-t{font-size:14.5px; line-height:1.45; font-weight:700; color:var(--text)}
+@keyframes jvQin{from{transform:translateY(12px); opacity:0} to{transform:none; opacity:.68}}
+/* 방 안 상대 바꾸기를 걷은 판(JARVIS_ROOM_SWITCH='off'): 이름은 누르는 단추처럼 보이지 않게 */
+#jarvisView[data-noswitch] .jv-name{cursor:default; pointer-events:none}
+#jarvisView[data-noswitch] .jv-name svg{display:none}
+html[data-fs] #jarvisView .jv-qinfo, html[data-fs] #jarvisView .jv-fixed{font-size:calc(13px * var(--fsx))}
+html[data-fs] #jarvisView .jv-qs-t{font-size:calc(14.5px * var(--fsx))}

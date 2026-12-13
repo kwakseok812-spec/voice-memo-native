@@ -12,6 +12,10 @@
  *   · 새 권한 0. 새 알림 0. 「PC 밖으로 나가지 않는다」는 말은 쓰지 않는다(글이 서버 우편함을 잠깐 지난다).
  * app.js 연결: JarvisChat.init({toast, getPass, askPass, openScreen, openChat, calm}) · open() · back() · isOpen() · sheetOpen() · closeSheet()
  * 시험: JarvisPure(순수 함수)를 밖으로 내놓았다.
+ * v10.66(O-1291): 이어 보내기 — 답하는 중에도 글·말을 보낼 수 있다. 폰이 줄(최대 5개)에 세워 두었다가 앞 답이 끝나면 곧바로 보낸다
+ *   (자비스는 지난 대화를 폰이 매번 싣는 구조라서, 앞 답이 끝난 뒤에 보내야 앞 답을 알고 이어 답한다 — 서버·PC 변경 0). 스위치 JARVIS_QUEUE.
+ *   말 보정 — 말로 한 말은 jarvis-fix.js 의 낱말표로 고쳐 보내고, 고친 곳을 보낸 말풍선 아래 한 줄로 알린다. 스위치 JARVIS_FIX.
+ *   방 안 상대 바꾸기(▾)는 스위치 JARVIS_ROOM_SWITCH='off' 면 걷는다(홈에 입구가 생긴 판에서). 안 읽은 답 숫자는 홈 쪽(jarvis-home.js)이 센다.
  * ==========================================================================*/
 (function (global) {
   'use strict';
@@ -30,6 +34,11 @@
   var MEMORY_NOTE_ON = true;                                                           // 기억 장치를 켜면 false (「기억해 두는 기능은 준비 중이에요」 줄이 빠진다)
   var MEMORY_NOTE = '기억해 두는 기능은 준비 중이에요.';
 
+  var QUEUE = 'off';              // O-1291: 이어 보내기(줄 서기). app.js 의 JARVIS_QUEUE 가 init 때 넘겨 준다('off' 면 v10.65 처럼 답하는 중엔 못 보낸다)
+  var FIX = 'off';                // O-1291: 말 보정(jarvis-fix.js). app.js 의 JARVIS_FIX
+  var ROOM_SWITCH = 'on';         // O-1291: 방 안 상대 바꾸기(▾·안내 줄). app.js 의 JARVIS_ROOM_SWITCH — 'off' 면 걷고 뒤로 = 홈
+  var QUEUE_MAX = 5;              // 줄에 세울 수 있는 말 수
+  var QUEUE_STALE_MS = 10 * 60000;   // 줄에서 이만큼 오래 기다린 말은 저절로 보내지 않고 물어본다(PC 도 5분 지난 글은 버린다)
   var GEN = 'off';                // O-1259: 그림·영상 주문. app.js 의 JARVIS_GEN 스위치가 init 때 넘겨 준다('off' 면 v10.62 와 똑같다)
   var GEN_KEEP_LINE = '24시간 안에 받아 두세요. 그 뒤에는 서버에서 지워져요.';
   var GEN_DISCLAIMER = '사무소 검토 없이 자비스가 만든 그대로예요';
@@ -193,7 +202,7 @@
    * 2. 저장(폰 안에만)
    * ===================================================================*/
   var KEY = 'smart_jarvis_v1';
-  var S = { v: 1, model: '12b', turns: [], cutId: null, introSeen: false, tipSeen: false, acks: [], genHist: [], held: null, mode: '' };
+  var S = { v: 1, model: '12b', turns: [], cutId: null, introSeen: false, tipSeen: false, acks: [], genHist: [], held: null, mode: '', qhold: '' };
   function load() {
     try {
       var d = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -202,6 +211,7 @@
         S.turns = d.turns.filter(function (t) { return isObj(t) && t.id; });
         S.cutId = d.cutId || null; S.introSeen = !!d.introSeen; S.tipSeen = !!d.tipSeen; S.acks = Array.isArray(d.acks) ? d.acks.slice(0, 50) : [];
         S.genHist = Array.isArray(d.genHist) ? d.genHist.slice(0, 30) : []; S.held = typeof d.held === 'string' ? d.held : null;
+        S.qhold = (d.qhold === 'err' || d.qhold === 'stale') ? d.qhold : '';
       }
     } catch (e) {}
   }
@@ -214,7 +224,7 @@
     S.turns = turns;
     try {
       localStorage.setItem(KEY, JSON.stringify({ v: 1, model: S.model, turns: turns.map(function (t) {
-        var o = {}; for (var k in t) if (k.charAt(0) !== '_') o[k] = t[k]; return o; }), cutId: S.cutId, introSeen: S.introSeen, tipSeen: S.tipSeen, acks: S.acks, genHist: S.genHist, held: S.held }));
+        var o = {}; for (var k in t) if (k.charAt(0) !== '_') o[k] = t[k]; return o; }), cutId: S.cutId, introSeen: S.introSeen, tipSeen: S.tipSeen, acks: S.acks, genHist: S.genHist, held: S.held, qhold: S.qhold }));
     } catch (e) {}
   }
 
@@ -232,6 +242,7 @@
   function toast(m, ms) { try { ctx && ctx.toast && ctx.toast(m, ms); } catch (e) {} }
   function calm() { try { return !!(ctx && ctx.calm && ctx.calm()); } catch (e) { return false; } }
   function activeTurn() { for (var i = S.turns.length - 1; i >= 0; i--) { var t = S.turns[i]; if (t.st === 'send' || t.st === 'wait') return t; } return null; }
+  function queued() { return S.turns.filter(function (t) { return t.st === 'queue'; }); }
   function turnById(id) { for (var i = 0; i < S.turns.length; i++) if (S.turns[i].id === id) return S.turns[i]; return null; }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function hhmm(ts) { var d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
@@ -248,8 +259,10 @@
     var h = '';
     if (!prevTs || dayKey(prevTs) !== dayKey(t.ts)) h += '<div class="jv-day">' + esc(dayLabel(t.ts)) + '</div>';
     if (S.cutId === t.id) h += '<div class="jv-cut" role="note">여기 앞부분은 기억하지 못해요</div>';
-    h += '<div class="jv-row me" data-t="' + esc(t.id) + '-q"><div class="jv-b me">' + (t.kind === 'order' ? '🎨 ' : '') + fmt(t.q) + '</div></div>';
-    h += '<div class="jv-row j" data-t="' + esc(t.id) + '-a">' + answerHtml(t) + '</div>';
+    h += '<div class="jv-row me" data-t="' + esc(t.id) + '-q"><div class="jv-b me' + (t.st === 'queue' ? ' q' : '') + '">' + (t.kind === 'order' ? '🎨 ' : '') + fmt(t.q) + '</div></div>';
+    var fx = (t.fixes && t.fixes.length) || t.filler ? (global.JarvisFix ? JarvisFix.note(t.fixes, t.filler) : '') : '';
+    if (fx) h += '<div class="jv-row me jv-fxrow"><span class="jv-fixed">고쳐 들었어요 · ' + esc(fx) + '</span></div>';
+    h += '<div class="jv-row j' + (t.st === 'queue' ? ' jv-qrow' : '') + '" data-t="' + esc(t.id) + '-a">' + answerHtml(t) + '</div>';
     return h;
   }
   /* 「그려 줘」「영상 만들어 줘」 같은 말이면 답 아래에 [🎨 만들기] 를 붙인다(누르면 같은 글로 주문서를 쓴다) */
@@ -302,6 +315,7 @@
     return h;
   }
   function answerHtml(t) {
+    if (t.st === 'queue') return '<div class="jv-qinfo"><span>순서 기다리는 중 · 앞 답이 끝나면 보내져요</span><button type="button" class="jv-qb" data-act="qedit" data-id="' + esc(t.id) + '">고치기</button><button type="button" class="jv-qb" data-act="qdel" data-id="' + esc(t.id) + '">지우기</button></div>';
     if (t.kind === 'order' && t.st === 'done' && t.card) return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j">' + (t.a ? '<div class="jv-tx">' + fmt(t.a) + '</div>' : '') + cardHtml(t) + '</div>';
     if (t.kind === 'gen' && t.st === 'wait') return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j">' + genProgHtml(t) + '</div>';
     if (t.kind === 'gen' && t.st === 'done') return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j">' + genBox(t) + '</div>';
@@ -356,6 +370,11 @@
 
   /* ---- 위쪽: 빠름/깊게 + 상태 ---- */
   function curInfo() {
+    var inf = curInfo0(), qn = queued().length;
+    if (qn && inf.dot !== 'off') inf = { dot: inf.dot, text: inf.text + ' · 기다리는 말 ' + qn + '개' };
+    return inf;
+  }
+  function curInfo0() {
     var a = activeTurn();
     if (a && a.kind === 'gen' && a.st === 'wait') {
       var gg = a.gen || {};
@@ -385,7 +404,8 @@
     root.setAttribute('data-calm', calm() ? '1' : '');
     var f = el.seg.querySelectorAll('button');
     f[0].setAttribute('aria-pressed', S.model === '12b' ? 'true' : 'false'); f[1].setAttribute('aria-pressed', S.model === '35b' ? 'true' : 'false');
-    f[0].disabled = f[1].disabled = busy;
+    var qn = queued().length, qon = QUEUE === 'on';
+    f[0].disabled = f[1].disabled = busy || qn > 0;
     var hint = '';
     if (S.model === '35b') hint = '조금 더 꼼꼼해요. 켜는 데 1~2분 걸려요.';
     else hint = '빠르게 답해요.';
@@ -398,9 +418,10 @@
     var off = ST.link && ST.link.state === 'off';
     var mk = GEN === 'on' && ST.link && ST.link.state === 'making';
     var genAct = GEN === 'on' && act && act.kind === 'gen';
-    el.send.setAttribute('aria-disabled', ((busy && !genAct) || off || (mk && !genAct)) ? 'true' : 'false');
-    el.send.classList.toggle('dim', (busy && !genAct) || !!off || (mk && !genAct));
-    el.input.placeholder = off ? '지금은 쉬고 있어요' : (genAct || mk ? '만드는 중이에요 · 쓴 글은 끝난 뒤 보내요' : (S.mode === 'order' ? '만들 그림·영상을 말해 주세요' : '자비스에게 말하기'));
+    var sdim = qon ? (!!off || (mk && !genAct)) : ((busy && !genAct) || !!off || (mk && !genAct));       // 이어 보내기가 켜져 있으면 답하는 중에도 보내기 단추는 켜져 있다
+    el.send.setAttribute('aria-disabled', sdim ? 'true' : 'false');
+    el.send.classList.toggle('dim', sdim);
+    el.input.placeholder = off ? '지금은 쉬고 있어요' : (genAct || mk ? '만드는 중이에요 · 쓴 글은 끝난 뒤 보내요' : (S.mode === 'order' ? '만들 그림·영상을 말해 주세요' : (qon && busy ? '이어서 써도 돼요 · 앞 답이 끝나면 보내요' : '자비스에게 말하기')));
     if (el.gen) { var gi = ST.link && ST.link.gen; var ok = !!(gi && gi.on && gi.targets && gi.targets.length); el.gen.style.display = GEN === 'on' && ok ? '' : 'none'; el.gen.setAttribute('aria-pressed', S.mode === 'order' ? 'true' : 'false'); el.gen.classList.toggle('on', S.mode === 'order'); }
   }
   function paintFoot() {
@@ -415,7 +436,18 @@
     el.longmsg.style.display = long ? '' : 'none';
     el.newBtn.classList.toggle('hot', long);
   }
-  function paintAll() { paintTop(); paintFoot(); if (X) { try { X.paint(); } catch (e) {} } }
+  function paintAll() { paintTop(); paintFoot(); paintQ(); if (X) { try { X.paint(); } catch (e) {} } }
+  /* 줄이 멈춰 있을 때(앞 질문이 끝나지 않았거나 오래 기다린 말) 입력 줄 위에 한 줄 + 단추 */
+  function paintQ() {
+    if (!el.q) return;
+    var n = queued().length;
+    if (S.qhold && !n) { S.qhold = ''; }
+    if (!n || !S.qhold) { el.q.hidden = true; el.q.innerHTML = ''; return; }
+    var stale = S.qhold === 'stale';
+    el.q.hidden = false;
+    el.q.innerHTML = '<div class="jv-qs-t">' + esc(stale ? '오래 기다린 말이 ' + n + '개 있어요' : '앞 질문이 끝나지 않았어요 · 기다리는 말 ' + n + '개') + '</div>' +
+      '<div class="jv-acts"><button type="button" class="jv-act main" data-act="qgo">' + (stale ? '보내기' : '이어 보내기') + '</button><button type="button" class="jv-act" data-act="qclear">' + (stale ? '지우기' : '줄 지우기') + '</button></div>';
+  }
 
   /* ---- 글자가 이어서 늘어나는 표시 ---- */
   function reveal() {
@@ -444,13 +476,31 @@
     if (ST.link && ST.link.state === 'off') { toast('지금은 쉬고 있어요.'); return false; }
     var act0 = activeTurn();
     if (GEN === 'on' && act0 && act0.kind === 'gen') { S.held = text; save(true); el.input.value = ''; grow(); paintTurn(act0, true); toast('만드는 중이라 끝나면 보낼게요.'); return false; }
-    if (act0) { toast('앞 질문에 답하는 중이에요. 끝나면 보낼 수 있어요.'); return false; }
-    if (GEN === 'on' && ST.link && ST.link.state === 'making') { toast('지금 만드는 중이라 끝나면 보낼 수 있어요.'); return false; }
+    var qn0 = queued().length;
+    var wantQ = QUEUE === 'on' && !o.direct && (!!act0 || qn0 > 0);       // 답하는 중이거나 줄이 있으면 줄 뒤에 선다(순서를 지킨다)
+    if (act0 && !wantQ) { toast('앞 질문에 답하는 중이에요. 끝나면 보낼 수 있어요.'); return false; }
+    if (!wantQ && GEN === 'on' && ST.link && ST.link.state === 'making') { toast('지금 만드는 중이라 끝나면 보낼 수 있어요.'); return false; }
     if (text.length > MAX_Q_CHARS) { toast('글이 너무 길어요. 나눠서 보내 주세요.'); return false; }
     if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass('연동 암호를 넣어 주십시오.'); } catch (e) {} return false; }
+    if (wantQ) {
+      if (S.mode === 'order') { toast('앞 일이 끝나면 만들 수 있어요.'); return false; }
+      if (qn0 >= QUEUE_MAX) { toast('기다리는 말이 많아요. 앞 답이 끝나면 보낼 수 있어요.'); return false; }
+      var qt = { id: uuid(), tok: uuid(), q: text, a: '', ts: now(), model: o.speak ? '12b' : S.model, st: 'queue', prog: '' };
+      if (o.speak) qt.speak = 1;
+      if (o.heard != null) qt.heard = String(o.heard).slice(0, 2000);
+      if (o.fixes && o.fixes.length) qt.fixes = o.fixes;
+      if (o.filler) qt.filler = 1;
+      S.turns.push(qt); save(true);
+      el.input.value = ''; grow();
+      renderLog(); paintAll(); toBottom();
+      return true;
+    }
     if (o.model) { S.model = o.model; }
     var t = { id: uuid(), tok: uuid(), q: text, a: '', ts: now(), model: o.speak ? '12b' : S.model, st: 'send', prog: '' };   // 말로 한 질문은 늘 빠름(깊게 토글은 그대로 둔다)
     if (o.speak) t.speak = 1;
+    if (o.heard != null) t.heard = String(o.heard).slice(0, 2000);          // O-1291: 말로 들은 그대로(폰 안에만 · 낱말표에 채울 틀린 말을 모으려고)
+    if (o.fixes && o.fixes.length) t.fixes = o.fixes;
+    if (o.filler) t.filler = 1;
     if (GEN === 'on' && S.mode === 'order') { t.kind = 'order'; S.mode = ''; paintFoot(); }
     if (o.fromHeld != null) t.fromHeld = o.fromHeld;
     var h = buildHistory(S.turns, S.cutId); t.hist = h.ids;
@@ -459,6 +509,20 @@
     renderLog(); paintAll(); toBottom();
     submit(t);
     return true;
+  }
+  /* ---- 줄(O-1291): 앞 답이 끝나면 맨 앞의 말을 보낸다. 앞 질문이 실패로 끝났으면 멈추고 물어본다 ---- */
+  function pumpQueue() {
+    if (QUEUE !== 'on' || S.qhold || activeTurn()) return;
+    var q = queued()[0]; if (!q) return;
+    if (now() - q.ts > QUEUE_STALE_MS) { S.qhold = 'stale'; save(true); paintQ(); return; }
+    var h = buildHistory(S.turns, S.cutId); q.hist = h.ids;                // 이 시점의 끝난 턴 = 앞 답까지 들어 있다
+    q.st = 'send'; q.ts = now(); q.prog = '';
+    save(true); renderLog(); paintAll(); toBottom();
+    submit(q);
+  }
+  function dropQ(t) {                                                      // 줄의 말 하나를 뺀다(서버에 간 적이 없어 ack 가 필요 없다)
+    var i = S.turns.indexOf(t); if (i >= 0) S.turns.splice(i, 1);
+    if (X && t.speak && X.onDrop) { try { X.onDrop(t); } catch (e) {} }
   }
   function noteOf(t) {
     if (t.kind === 'order') return JSON.stringify({ text: t.q });
@@ -490,6 +554,10 @@
     if (X && t.speak) { try { X.onFail(t); } catch (e) {} }
     if (code !== 'gone' && code !== 'offline' && code !== 'notready') queueAck(t.id);
     if (t.kind === 'gen') sendHeld();
+    if (QUEUE === 'on' && queued().length) {
+      if (code === 'cancel' || code === 'gen_canceled') pumpQueue();          // 내가 멈춘 것은 줄을 계속 보낸다
+      else { S.qhold = S.qhold || 'err'; save(true); paintQ(); paintTop(); }  // 줄줄이 실패하지 않게 멈추고 물어본다
+    }
   }
   function succeed(t, r) {
     t.st = 'done'; t.code = null; t.model = r.model || t.model; t.trunc = !!r.trunc; t.prog = '';
@@ -504,6 +572,7 @@
     if (r.dropped > 0 && !cutBefore || (cutBefore && cutBefore.nextSibling && cutBefore.nextSibling.getAttribute('data-t') !== S.cutId + '-q')) renderLog();
     if (X && t.speak) { try { X.onTurn(t, r, true); } catch (e) {} }
     queueAck(t.id);
+    S.qhold = ''; pumpQueue();
   }
 
   function succeedGen(t, r) {
@@ -513,7 +582,7 @@
     t.genInfo = sj.gen || {}; t.saved = {};
     var id = t.genInfo.id || t.oid;
     if (id && !S.genHist.some(function (h) { return h.id === id; })) { S.genHist.unshift({ id: id, ts: now(), kind: t.genInfo.kind || 'video', label: t.genInfo.recipe_label || '' }); S.genHist = S.genHist.slice(0, 30); }
-    save(true); paintTurn(t); paintAll(); toBottom(); sendHeld();
+    save(true); paintTurn(t); paintAll(); toBottom(); sendHeld(); pumpQueue();
   }
   /* 보류한 글 보내기. 주문을 취소해도 PC 가 ComfyUI 를 끌 때까지 수 초~수십 초 「만드는 중」이 남는다 →
    * 상태 조회에서 풀린 것을 본 뒤에 보내고, 그래도 PC 가 making 으로 거절하면 글을 되살려 3.5초 뒤 다시(최대 8번, 그 뒤엔 입력칸에 돌려놓고 안내). */
@@ -645,6 +714,7 @@
     if (S.cutId === old) S.cutId = null;
     if (t.seen || t.sentAt) queueAck(old);
     save(true); renderLog(); paintAll();
+    if (!activeTurn()) o.direct = true;                  // 지금 보낼 수 있으면 줄을 건너뛰고 바로(고치려는 그 말이니까). 답하는 중이면 줄 뒤에 선다
     send(q, o);
   }
   function goOrder(o) {
@@ -676,7 +746,16 @@
   function onAct(act, id, idx) {
     var t = turnById(id);
     if (act === 'seen') { S.introSeen = true; save(true); var n = $('jvNote'); if (n) n.parentNode.removeChild(n); return; }
+    if (act === 'qgo') { queued().forEach(function (q) { q.ts = now(); }); S.qhold = ''; save(true); paintQ(); paintTop(); pumpQueue(); return; }
+    if (act === 'qclear') { queued().forEach(dropQ); S.qhold = ''; save(true); renderLog(); paintAll(); return; }
     if (!t) return;
+    if (act === 'qdel' || act === 'qedit') {
+      if (t.st !== 'queue') return;
+      dropQ(t); save(true);
+      if (act === 'qedit') { el.input.value = el.input.value ? t.q + '\n' + el.input.value : t.q; grow(); try { el.input.focus(); } catch (e) {} }
+      if (!queued().length) S.qhold = '';
+      save(true); renderLog(); paintAll(); return;
+    }
     if (act === 'go') { goOrder(t); return; }
     if (act === 'retarget') { retarget(t, Number(idx)); return; }
     if (act === 'mk') { if (activeTurn()) { toast('앞 일이 끝나면 만들 수 있어요.'); return; } S.mode = 'order'; save(true); send(t.q); return; }
@@ -699,11 +778,12 @@
   function newChat() {
     var a = activeTurn();
     if (a) { toast('답하는 중에는 지울 수 없어요.'); return; }
-    openSheet('<div class="jv-sh-t">새 대화를 시작할까요?</div><div class="jv-sh-d">지금까지의 자비스 대화가 이 폰에서 지워져요. 되돌릴 수 없어요.</div>' +
+    var qn = queued().length;
+    openSheet('<div class="jv-sh-t">새 대화를 시작할까요?</div><div class="jv-sh-d">지금까지의 자비스 대화가 이 폰에서 지워져요.' + (qn ? ' 기다리는 말 ' + qn + '개도 함께 지워져요.' : '') + ' 되돌릴 수 없어요.</div>' +
       '<div class="jv-sh-a"><button type="button" class="jv-act main" data-sh="clear">새 대화 시작</button><button type="button" class="jv-act" data-sh="close">그대로 두기</button></div>');
   }
   function doClear() {
-    S.turns = []; S.cutId = null; S.acks = S.acks.slice(0, 50); save(true);
+    S.turns = []; S.cutId = null; S.qhold = ''; S.acks = S.acks.slice(0, 50); save(true);
     renderLog(); paintAll(); toBottom(); toast('새 대화를 시작했어요.');
   }
 
@@ -758,7 +838,9 @@
     wakeStatus(true);
     resume();
     flushAcks();
+    pumpQueue();
   }
+
   function resume() {
     var changed = false;
     S.turns.forEach(function (t) {
@@ -797,6 +879,7 @@
   function back() {
     if (sheetEl) { closeSheet(); return true; }
     if (!isOpen()) return false;
+    if (ROOM_SWITCH === 'off') return false;      // O-1291: 홈에 입구가 있는 판 — 뒤로 = 홈(app.js 가 홈을 연다)
     ctx.openChat();           // 자비스 방의 뒤로 = 케이 채팅(상대를 바꾼 쪽으로)
     return true;
   }
@@ -808,9 +891,22 @@
            bar: $('jvBar'), longmsg: $('jvLong'), newBtn: $('jvNew'), nameBtn: $('jvNameBtn'), menuBtn: $('jvMenuBtn') };
     for (var k in el) if (!el[k]) return false;
     GEN = (c && c.gen === 'on') ? 'on' : 'off';
+    QUEUE = (c && c.queue === 'on') ? 'on' : 'off';
+    FIX = (c && c.fix === 'on') ? 'on' : 'off';
+    ROOM_SWITCH = (c && c.roomSwitch === 'off') ? 'off' : 'on';
+    try { if (global.JarvisFix && JarvisFix.setOn) JarvisFix.setOn(FIX === 'on'); } catch (e) {}
     load();
     if (GEN !== 'on') { S.held = null; S.mode = ''; }
+    if (QUEUE !== 'on' && queued().length) {                // 스위치가 꺼졌는데 줄에 말이 남아 있으면 입력칸에 돌려놓는다
+      var back0 = queued().map(function (t) { return t.q; }).join('\n');
+      S.turns = S.turns.filter(function (t) { return t.st !== 'queue'; }); S.qhold = '';
+      setTimeout(function () { if (el.input && !el.input.value) { el.input.value = back0; grow(); } }, 0);
+    }
     inited = true;
+    if (ROOM_SWITCH === 'off') root.setAttribute('data-noswitch', '1');
+    var qEl = document.createElement('div'); qEl.id = 'jvQ'; qEl.className = 'jv-qstrip'; qEl.hidden = true; qEl.setAttribute('role', 'status');
+    if (el.log && el.log.parentNode) el.log.parentNode.insertBefore(qEl, el.log.nextSibling);
+    el.q = qEl;
     if (GEN === 'on') {
       var bi = root.querySelector('.jv-bar-in'), ci = bi && bi.querySelector('.chatinput');
       if (bi && ci) {
@@ -835,15 +931,17 @@
     el.input.addEventListener('input', function () { grow(); paintFoot(); });
     el.input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && (global.innerWidth > 700)) { ev.preventDefault(); el.send.click(); } });
     el.newBtn.addEventListener('click', newChat);
-    el.nameBtn.addEventListener('click', function () { switchSheet(true); });
+    el.nameBtn.addEventListener('click', function () { if (ROOM_SWITCH === 'off') return; switchSheet(true); });
     el.menuBtn.addEventListener('click', menuSheet);
-    el.log.addEventListener('click', function (ev) {
+    function onLogClick(ev) {
       var b = ev.target.closest ? ev.target.closest('[data-act]') : null; if (!b) return;
       onAct(b.getAttribute('data-act'), b.getAttribute('data-id'), b.getAttribute('data-i'));
-    });
+    }
+    el.log.addEventListener('click', onLogClick);
+    el.q.addEventListener('click', onLogClick);
     // 채팅 머리줄: 이름 글자를 누르면 상대 고르기(얼굴을 누르면 예전처럼 케이 프로필)
     var cv = $('chatView');
-    if (cv) {
+    if (cv && ROOM_SWITCH !== 'off') {
       cv.classList.add('jv-on');
       tipWatch(cv);
       var sb = cv.querySelector('.subbar');
@@ -862,11 +960,13 @@
     global.addEventListener('online', function () { if (activeTurn()) schedulePoll(0); flushAcks(); if (isOpen()) wakeStatus(true); });
     tickT = setInterval(function () { var a = isOpen() && activeTurn(); if (a) { paintTop(); if (a.st === 'wait' && (a.prog === 'loading' || a.prog === 'switching' || !a.prog)) paintTurn(a, true); } }, 1000);
     if (activeTurn()) { resume(); }            // 앱을 껐다 켜도 이어서 받는다
+    else if (queued().length) { setTimeout(pumpQueue, 400); }
     if (global.JarvisVoice && global.JarvisVoice.attach && !(ctx && ctx.voice === 'off')) {       // O-1282 말로 대화 — 실패해도 글 대화는 그대로
       try {
         X = global.JarvisVoice;
         X.attach({ root: root, el: el, ctx: ctx, send: send, toast: toast, bridge: bridge, uuid: uuid, isOpen: isOpen, activeTurn: activeTurn, calm: calm,
                    openSheet: openSheet, closeSheet: closeSheet, progressText: progressText, parseRes: parseRes,
+                   queueOn: function () { return QUEUE === 'on'; }, fixOn: function () { return FIX === 'on'; },
                    model: function () { return S.model; }, lastTurn: function () { return S.turns[S.turns.length - 1] || null; },
                    micBusy: function () { return ctx && ctx.micBusy ? ctx.micBusy() : ''; },
                    refreshIntro: function () { if (!S.introSeen && isOpen()) renderLog(); } });
@@ -878,6 +978,6 @@
   global.JarvisChat = {
     init: init, open: open, back: back, isOpen: isOpen,
     sheetOpen: function () { return !!sheetEl; }, closeSheet: closeSheet,
-    _s: function () { return S; }, _st: function () { return ST; }, _send: send, _gen: function () { return GEN; }
+    _s: function () { return S; }, _st: function () { return ST; }, _send: send, _gen: function () { return GEN; }, _queue: function () { return QUEUE; }
   };
 })(window);

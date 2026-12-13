@@ -9,6 +9,8 @@
  * 구조: jarvis-chat.js 가 init 끝에서 attach(api) 를 부른다. 이 파일이 없거나 오류가 나면 자비스 방은 v10.64 와 똑같이 글로만 쓴다.
  * 끄는 법: app.js 의 스위치 JARVIS_VOICE='off'(이 파일이 불리지 않음) · PC 의 jarvis_responder.voice.OFF(칸이 안 내려와 🎙 이 사라짐).
  * 마이크: 케이 음성 대화·건강 「말로 기록」·수정 요청 받아쓰기와 동시에 켜지지 않는다(양쪽 모두 막고 한 줄 안내).
+ * v10.66(O-1291): 들은 말은 jarvis-fix.js 의 낱말표로 고쳐 보낸다(고친 곳은 보낸 말풍선 아래에 알림). 답하는 중에도 🎙을 눌러 말할 수 있고,
+ *   그 말은 줄에 서서 앞 답이 끝나면 간다. 소리가 나오는 동안 마이크가 꺼져 있는 것은 그대로다(스피커 소리를 자기 말로 알아듣지 않게 — 「건너뛰기」를 누르면 바로 듣는다).
  * ==========================================================================*/
 (function (global) {
   'use strict';
@@ -68,8 +70,9 @@
     paint();
     if (had !== available() && A && A.refreshIntro) A.refreshIntro();
   }
+  function fixOn() { return !!(A && A.fixOn && A.fixOn() && global.JarvisFix); }
   function noteLine() {        // 「알아 두세요」 에 들어갈 마이크 안내(칸이 없으면 글만 말로 적는다는 안내만)
-    if (available()) return '🎙을 누르면 자비스와 말로 주고받아요. 키보드의 마이크는 글만 말로 적어 줘요. 말하는 목소리는 자비스 AI 음성이에요.';
+    if (available()) return '🎙을 누르면 자비스와 말로 주고받아요. 키보드의 마이크는 글만 말로 적어 줘요. 말하는 목소리는 자비스 AI 음성이에요.' + (fixOn() ? ' 말씀하신 것은 정해 둔 낱말표로 고쳐서 보내요(자비스 AI로 고치기는 다음 판).' : '');
     return '키보드의 마이크를 누르면 글을 말로 적을 수 있어요.';
   }
 
@@ -182,7 +185,9 @@
       L = { on: true, s: KVad.sttNew(now()), timer: null, finishing: false, finWait: null, why: '' };
       V.skip = false; setMode('listen');
       var me = L;
-      KS.start({ lang: 'ko-KR', partial: true, continuous: true, muteRestart: false, sfx: 'soft', completeMs: w + 1500, possiblyMs: w + 1000, minMs: 3000 })
+      var so = { lang: 'ko-KR', partial: true, continuous: true, muteRestart: false, sfx: 'soft', completeMs: w + 1500, possiblyMs: w + 1000, minMs: 3000 };
+      if (fixOn()) { try { so.hints = JarvisFix.hints(); } catch (e) {} }       // 낱말표의 바른말을 인식기에 미리 알려 준다(안드로이드 13+ 인식기가 받아 줄 때만 효과)
+      KS.start(so)
         .then(function (r) { if (me === L && r && typeof r.onDevice === 'boolean') { V.onDevice = r.onDevice; paint(); } })
         .catch(function (e) { if (me === L) onErr({ reason: (e && e.code) || 'start' }); });
       L.timer = setInterval(tick, 150);
@@ -240,7 +245,9 @@
    * ===================================================================*/
   function sendTurn(text) {
     var inp = A.el && A.el.input, keep = inp ? inp.value : '';
-    var ok = A.send(text, { speak: true });
+    var so = { speak: true, heard: text };
+    if (fixOn()) { try { var fx = JarvisFix.fix(text); if (fx && fx.text) { text = fx.text; so.fixes = fx.changes; so.filler = fx.filler; } } catch (e) {} }
+    var ok = A.send(text, so);
     if (inp) { inp.value = keep; try { inp.dispatchEvent(new Event('input')); } catch (e) {} }
     if (!ok) { endVoice('sendfail'); return; }
     V.turn = A.lastTurn(); V.finalSeen = false; V.playedAny = false; V.playFailNote = false;
@@ -269,6 +276,10 @@
     afterEnd();
   }
   function flashKeep(text) { V.note = text; V.mode = 'note'; paint(); }
+  function onDrop(t) {            // 줄에 서 있던 내 말이 지워지거나 입력칸으로 돌아갔다 — 기다리던 입 띠를 풀고 다시 듣는다
+    if (!V.on || t !== V.turn) return;
+    V.turn = null; V.finalSeen = false; relisten(300);
+  }
   function onFail(t) {
     if (!V.on || t !== V.turn) return;
     V.errs++; V.finalSeen = true; stopSound();
@@ -321,7 +332,7 @@
   function onMic() {
     if (V.on) { endVoice('manual'); return; }
     if (!available()) return;
-    if (A.activeTurn()) { A.toast('앞 질문에 답하는 중이에요. 끝나면 말로 할 수 있어요.', 2600); return; }
+    if (A.activeTurn() && !(A.queueOn && A.queueOn())) { A.toast('앞 질문에 답하는 중이에요. 끝나면 말로 할 수 있어요.', 2600); return; }
     var c = micConflict();
     if (c) { A.toast(c, 3000); return; }
     if (!plugin()) { A.toast('이 폰에서는 말로 대화를 쓸 수 없어요', 3000); return; }
@@ -349,7 +360,7 @@
    * 6. 목소리 고르는 창
    * ===================================================================*/
   function sheetHtml(first) {
-    var h = '<div class="jv-sh-t">자비스 목소리</div><div class="jv-sh-d">' + (first ? '말로 대화하기 전에 목소리를 골라 주세요. 듣기를 눌러 들어 볼 수 있어요.' : '듣기를 눌러 들어 보고 골라 주세요. 고른 목소리로 자비스가 말해요.') + '</div>';
+    var h = '<div class="jv-sh-t">자비스 목소리</div><div class="jv-sh-d">' + (first ? '말로 대화하기 전에 목소리를 골라 주세요. 듣기를 눌러 들어 볼 수 있어요.' + (fixOn() ? ' 말씀하신 것은 정해 둔 낱말표로 고쳐서 보내고, 고친 곳은 보낸 말 아래에 알려 드려요.' : '') : '듣기를 눌러 들어 보고 골라 주세요. 고른 목소리로 자비스가 말해요.') + '</div>';
     [['f', '여자 목소리'], ['m', '남자 목소리']].forEach(function (g) {
       var rs = (V.rows || []).filter(function (r) { return r.g === g[0]; }); if (!rs.length) return;
       h += '<div class="jv-vg">' + g[1] + '</div>';
@@ -437,7 +448,7 @@
   function stop() { if (V.on) endVoice('x'); }
 
   global.JarvisVoice = {
-    attach: attach, onStatus: onStatus, onTurn: onTurn, onFail: onFail, onSheet: onSheet, onSheetClosed: onSheetClosed, onSkippedFinal: onSkippedFinal,
+    attach: attach, onStatus: onStatus, onTurn: onTurn, onFail: onFail, onDrop: onDrop, onSheet: onSheet, onSheetClosed: onSheetClosed, onSkippedFinal: onSkippedFinal,
     noteLine: noteLine, paint: paint, micOn: micOn, active: function () { return V.on; }, stop: stop,
     _v: function () { return V; }, _l: function () { return L; }
   };

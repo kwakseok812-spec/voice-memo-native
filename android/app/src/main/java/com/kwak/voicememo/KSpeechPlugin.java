@@ -22,6 +22,7 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -209,6 +210,17 @@ public class KSpeechPlugin extends Plugin {
         final int completeMs = call.getInt("completeMs", 0);
         final int possiblyMs = call.getInt("possiblyMs", 0);
         final int minMs = call.getInt("minMs", 0);
+        // O-1291 v10.66: 인식기에 미리 알려 줄 낱말(낱말표의 바른말). 안드로이드 13+ 인식기가 받아 주면 효과, 아니면 무시된다. 없으면 예전과 같다
+        final ArrayList<String> hintList = new ArrayList<String>();
+        try {
+            JSArray ha = call.getArray("hints");
+            if (ha != null) {
+                for (int hi = 0; hi < ha.length() && hintList.size() < 100; hi++) {
+                    String hs = ha.optString(hi, "");
+                    if (hs != null && hs.length() > 0 && hs.length() <= 40) hintList.add(hs);
+                }
+            }
+        } catch (Exception ignored) { }
         getActivity().runOnUiThread(new Runnable() {
             public void run() {
                 destroyRec();
@@ -228,6 +240,7 @@ public class KSpeechPlugin extends Plugin {
                 if (completeMs > 0) it.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, (long) completeMs);
                 if (possiblyMs > 0) it.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, (long) possiblyMs);
                 if (minMs > 0) it.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, (long) minMs);
+                if (!hintList.isEmpty()) it.putStringArrayListExtra("android.speech.extra.BIASING_STRINGS", hintList);
                 lastIntent = it;
                 if (!createRec()) { call.reject("이 기기에서는 받아쓰기를 쓸 수 없습니다.", "unavailable"); return; }
                 String dgBefore = "";
