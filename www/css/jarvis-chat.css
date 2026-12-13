@@ -206,3 +206,5 @@ html[data-fs] .jv-tip{font-size:calc(13.5px * var(--fsx))}
 #jarvisView[data-noswitch] .jv-name svg{display:none}
 html[data-fs] #jarvisView .jv-qinfo, html[data-fs] #jarvisView .jv-fixed{font-size:calc(13px * var(--fsx))}
 html[data-fs] #jarvisView .jv-qs-t{font-size:calc(14.5px * var(--fsx))}
+/* O-1291 v10.66: 입력 줄에 [🎙]까지 4개가 들어가므로 좁은 폰(430px 이하)에서는 「만들기」 글자를 접고 그림 단추만 둔다 — 입력칸 폭 확보 */
+@media (max-width: 430px) { .jv-genbtn .jv-gl { display: none; } .jv-genbtn { padding: 0 11px; margin-right: 4px; } }

@@ -911,7 +911,7 @@
       var bi = root.querySelector('.jv-bar-in'), ci = bi && bi.querySelector('.chatinput');
       if (bi && ci) {
         var gb = document.createElement('button'); gb.type = 'button'; gb.id = 'jvGenBtn'; gb.className = 'jv-genbtn'; gb.setAttribute('aria-label', '그림·영상 만들기'); gb.setAttribute('aria-pressed', 'false'); gb.style.display = 'none';
-        gb.innerHTML = '<span aria-hidden="true">🎨</span>만들기';
+        gb.innerHTML = '<span aria-hidden="true">🎨</span><span class="jv-gl">만들기</span>';
         bi.insertBefore(gb, ci); el.gen = gb;
         gb.addEventListener('click', function () { S.mode = S.mode === 'order' ? '' : 'order'; save(true); paintTop(); if (S.mode === 'order') { try { el.input.focus(); } catch (e) {} } });
       }
