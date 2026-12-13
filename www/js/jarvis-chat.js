@@ -536,6 +536,7 @@
       t.st = 'wait'; t.sentAt = now(); t.live = now(); t.prog = ''; save(true); paintTurn(t); paintTop(); schedulePoll(300);
     }).catch(function (e) {
       t.st = 'err'; t.code = (e && e.badpass) ? 'bad_sender' : ((e && e.notready) ? 'notready' : 'offline'); save(true); paintTurn(t); paintAll();
+      if (QUEUE === 'on' && queued().length) { S.qhold = S.qhold || 'err'; save(true); paintQ(); paintTop(); }     // 줄에서 보내다 끊겨도 뒤에 선 말이 조용히 기다리지 않게 멈추고 물어본다
     });
   }
   function fail(t, code, extra) {
@@ -714,7 +715,7 @@
     if (S.cutId === old) S.cutId = null;
     if (t.seen || t.sentAt) queueAck(old);
     save(true); renderLog(); paintAll();
-    if (!activeTurn()) o.direct = true;                  // 지금 보낼 수 있으면 줄을 건너뛰고 바로(고치려는 그 말이니까). 답하는 중이면 줄 뒤에 선다
+    if (!activeTurn() && !queued().length) o.direct = true;    // 지금 보낼 수 있고 줄에 기다리는 말도 없으면 바로(고치려는 그 말이니까). 답하는 중이거나 줄이 있으면 줄 뒤에 선다(순서를 지킨다)
     send(q, o);
   }
   function goOrder(o) {
