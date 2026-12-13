@@ -63,7 +63,7 @@
       '</div>' +
       '<div class="rm-ctop" aria-hidden="true"></div>' +
       '<div class="rm-cbody">' +
-        '<div class="rm-acts"><button type="button" class="rm-talk" data-act="chat">' + K.svg('chat', 'rm-ic') + '<span><span class="t1">케이에게 말하기</span><span class="t2">궁금한 것 · 시킬 일</span></span></button><div class="rm-recw"></div></div>' +
+        '<div class="rm-acts"><button type="button" class="rm-talk" data-act="chat">' + K.svg('chat', 'rm-ic') + '<span><span class="t1">케이 채팅</span><span class="t2">무엇이든 시키기</span></span></button><button type="button" class="rm-talk rm-jv jv-ent" data-act="jarvis" aria-label="자비스"><span class="jv-orb-s" aria-hidden="true"></span><span><span class="t1">자비스 채팅</span><span class="t2">이 컴퓨터의 AI</span></span><i class="jv-bdg" aria-hidden="true"></i></button><div class="rm-recw"></div></div>' +
         '<div class="rm-alerts"><div class="rm-say"></div><div class="rm-prog"></div></div>' +
         '<section class="rm-board" aria-label="오늘 일정">' +
           '<div class="rm-bh"><b>오늘 일정 <small></small></b><button type="button" class="rm-rf" data-act="rf" aria-label="오늘 일정 새로 고침">' + K.svg('refresh', 'rm-ic') + '</button></div>' +

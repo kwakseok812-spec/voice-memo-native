@@ -164,3 +164,16 @@ html.k-calm .ky-media, html[data-motion="off"] .ky-media { animation:none !impor
 .ky-home.in .ky-hd, .ky-home.in .ky-pills, .ky-home.in .ky-bub { animation:kyIn .4s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes kyIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion:reduce) { .ky-vid, .ky-vid.on { transition:opacity .12s linear; } .ky-bub.swap, .ky-talk.pulse { animation:none; } }
+
+/* O-1292(v10.66) 자비스 입구: [케이 채팅 | 자비스 채팅 | 녹음] — html[data-jventry="on"] 일 때만 자비스 칸이 보인다 */
+.ky-jv { position:relative; }
+html[data-jventry="on"] .ky-deck { gap:8px; padding-left:16px; padding-right:16px; }
+html[data-jventry="on"] .ky-talk { padding:0 10px; gap:8px; min-height:64px; }
+html[data-jventry="on"] .ky-talk > span { min-width:0; }
+html[data-jventry="on"] .ky-talk .t1 { font-size:calc(14.5px * var(--fsx,1)); white-space:nowrap; }
+html[data-jventry="on"] .ky-talk .t2 { white-space:normal; line-height:1.25; word-break:keep-all; }
+html[data-jventry="on"][data-fs] .ky-talk .t2 { display:none; }
+html[data-jventry="on"] .ky-jv { border-color:rgba(45,212,191,.6); }
+html[data-jventry="on"] .ky-jv { order:2; }
+html[data-jventry="on"] .ky-recw { order:3; }
+html[data-jventry="on"] .ky-jv .jv-bdg { top:-7px; right:-5px; }

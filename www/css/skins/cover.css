@@ -146,3 +146,9 @@ html[data-skinhome="on"] #homeView > *:not(#skinHome):not(#banner) { display:non
 
 /* 한글은 낱말 중간에서 끊지 않는다(E와 같은 방식) */
 .cv-home, .cv-home button { word-break:keep-all; overflow-wrap:break-word; }
+
+/* O-1292(v10.66) 자비스 입구: 아래 줄 [목차 | 녹음 | 케이 | 자비스] — html[data-jventry="on"] 일 때만 자비스가 보인다 */
+.cv-jv { position:relative; }
+html[data-jventry="on"] .cv-dock { padding-left:8px; padding-right:8px; }
+html[data-jventry="on"] .cv-dk { flex-direction:column; gap:3px; min-width:54px; font-size:calc(12.5px * var(--fsx,1)); }
+html[data-jventry="on"] .cv-jv .jv-bdg { top:0; right:2px; }

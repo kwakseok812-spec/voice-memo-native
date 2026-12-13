@@ -201,6 +201,7 @@
     var first = [];
     prim.forEach(function (id) {
       if (id === 'btnVoiceChat') first.push({ id: id, name: '케이 대화', icon: '#i-chat' });
+      else if (id === 'btnJarvisChat') { if (root.getAttribute('data-jventry') === 'on') first.push({ id: id, name: '자비스 대화', icon: '#i-chat' }); }   // O-1292
       else if (id === 'btnRecord') first.push({ id: id, name: '회의 녹음', icon: '#i-mic' });
       else if (byId[id]) first.push({ id: id, name: byId[id].name, icon: byId[id].icon });
     });
@@ -216,6 +217,7 @@
       var a = b.getAttribute('data-act');
       if (a === 'oc') U().press($('kSetBtn'));
       else if (a === 'kay' || a === 'chat') U().press($('btnVoiceChat'));
+      else if (a === 'jarvis') U().press($('btnJarvisChat'));   // O-1292 겉모습 속 자비스 입구
       else if (a === 'meetings') U().press($('btnMeetings'));
       else if (a === 'bub') { var kb = $('kBubble'); if (S.bubKind === 'unread' && kb) U().press(kb); else U().press($('btnMeetings')); }
       else if (a === 'wx') U().td('wx');
