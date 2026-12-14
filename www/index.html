@@ -735,16 +735,20 @@
          구독 사용량이 가득 차도 쓰는 방. PC 가 월 API 크레딧으로 답한다. 이번 판은 글 채팅만. 대화 사본은 이 폰 안에만 둔다. -->
     <section id="creditView" style="display:none;">
       <div class="subbar"><button class="back" data-back><svg><use href="#i-chev-l"/></svg>뒤로</button><span class="modeseg" id="crModeSeg" role="group" aria-label="답하는 방식"><button type="button" aria-pressed="false" data-mode="k">케이</button><button type="button" aria-pressed="true" data-mode="credit">크레딧</button></span><span class="spacer end"></span></div>
+      <button type="button" class="cr-band" id="crBand" aria-expanded="false" title="누르면 자세히"><span id="crB1">남은 크레딧(추정) · PC에서 확인하는 중</span><span id="crB2"></span></button>
+      <div class="cr-more" id="crMore" style="display:none;"></div>
       <div class="cr-top">
         <div class="cr-seg" id="crSeg" role="group" aria-label="모델 고르기"><button type="button" data-m="haiku" aria-pressed="false">가볍게</button><button type="button" data-m="sonnet" aria-pressed="true">보통</button><button type="button" data-m="opus" aria-pressed="false">깊게</button></div>
         <div class="cr-st" aria-live="polite"><i class="cr-dot unk" id="crDot"></i><span id="crStatusTx">PC 상태를 확인하는 중이에요</span></div>
-        <div class="cr-use" id="crUse"></div>
         <div class="cr-hint" id="crHint" style="display:none;"></div>
-        <div class="cr-note">구독 사용량은 쓰지 않아요 · 글로만 대화해요(파일·사진은 다음 판) · 학생·개인 정보는 보내지 마세요</div>
+        <div class="cr-note">구독 사용량은 쓰지 않아요 · 사진·파일에 학생 얼굴·이름·학번·성적이 있으면 안 돼요</div>
       </div>
       <div id="crLog" class="cr-log" aria-live="polite"></div>
+      <div class="cr-chips" id="crChips" style="display:none;"></div>
       <div class="cr-foot"><button type="button" class="cr-new" id="crNew">새 대화</button></div>
       <div class="chatbar">
+        <button type="button" id="crAdd" class="iconbtn chatattach" aria-label="파일·사진 붙이기" title="파일·사진 붙이기"><svg><use href="#i-plus"/></svg></button>
+        <input type="file" id="crFile" multiple accept=".txt,.md,.csv,.tsv,.json,.docx,.xlsx,.pptx,.pdf,image/png,image/jpeg,image/webp,image/gif" style="display:none">
         <div class="input chatinput"><textarea id="crInput" rows="1" placeholder="크레딧으로 물어보기"></textarea></div>
         <button id="crSend" class="chatsend" aria-label="보내기" aria-disabled="false"><svg><use href="#i-send"/></svg></button>
       </div>

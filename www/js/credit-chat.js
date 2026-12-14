@@ -1,7 +1,7 @@
 /* ============================================================================
- * credit-chat.js — 「크레딧 채팅」 방 (O-1300, v10.68 시험판)
+ * credit-chat.js — 「크레딧 채팅」 방 (O-1300 v10.68 · O-1301 v10.70)
  * 구독 사용량이 가득 차도 쓸 수 있는 방. PC 의 응답기(credit_responder.py)가 월 API 크레딧으로 답한다.
- * 이번 판은 글 채팅만(파일·사진·잔액 표시는 다음 판). 대화 기록은 이 폰 안에 사본으로 두고, 질문·답 글자는 서버 줄의 note·content_md 에만(곧 비워짐).
+ * v10.70: 늘 보이는 위 띠(남은 크레딧 추정·사용액) · 파일/사진 올리기 · 만든/고친 파일 받기 · PC 문서 고치기. 대화 기록은 이 폰 안에 사본으로 두고, 질문·답 글자는 서버 줄의 note·content_md 에만(곧 비워짐).
  * 서버 줄: kind='credit', op = ask | status | ack. 연동 암호 확인 RPC(submit_memo)로만 보낸다.
  * 스위치 CREDIT_ROOM(app.js): 'off' 면 홈 칸이 보이지 않는다. 알림·접근성·문자 권한을 쓰지 않는다.
  * ==========================================================================*/
@@ -9,6 +9,9 @@
   'use strict';
   var KEY = 'smart_credit_v1', MAXT = 60, WAIT_MS = 600000, NOPICK_MS = 90000;
   var ctx = null, root = null, el = null, inited = false, pollT = 0, statT = 0;
+  var PEND = {}, ATT = [];                        // 첨부 원본은 메모리에만(폰 저장소에 안 남김)
+  var UP_DEF = { max_mb: 20, max_files: 5, total_mb: 40, images: true, img_edge: 1568, img_n: 4 };
+  var OK_EXT = /\.(txt|md|csv|tsv|json|docx|xlsx|pptx|pdf|png|jpe?g|webp|gif)$/i, IMG_EXT = /\.(png|jpe?g|webp|gif)$/i;
   var S = { conv: '', model: 'sonnet', turns: [], acks: [] };
   var ST = { room: null, at: 0, err: false, busy: false };
 
@@ -40,6 +43,7 @@
     timeout: '오래 기다려서 취소했어요. 다시 보내 보세요.', restarted: '연결이 잠깐 끊겼어요. 다시 보내 보세요.',
     bad_sender: '연동 암호가 맞지 않아요. 설정에서 다시 넣어 주세요.', offline: '인터넷이 끊겨서 보내지 못했어요. 연결을 확인하고 다시 보내 주세요.',
     notready: '연동 암호를 먼저 넣어 주세요.', nopc: 'PC가 응답하지 않아요. PC가 켜져 있는지 확인해 주세요.', internal: '처리 중 문제가 생겼어요. 다시 보내 보세요.',
+    upload_lost: '첨부가 남아 있지 않아요. 파일을 다시 골라 보내 주세요.', upload_fail: '파일을 올리지 못했어요. 연결을 확인하고 다시 보내 주세요.',
     daycap: '오늘 크레딧 한도에 닿았어요.', cyclecap: '이번 달 크레딧 한도에 닿았어요.', sensitive: '학생·개인 정보가 들어 있어 크레딧으로는 답하지 않아요.'
   };
   function errText(code, r) { return (r && r.text) || (r && r.msg) || ERR[code] || '답을 받지 못했어요. 다시 보내 보세요.'; }
@@ -51,27 +55,58 @@
     if (st === 'off') return { cls: 'off', tx: '크레딧 방이 쉬는 중이에요' };
     return { cls: 'off', tx: room.human || '크레딧 방이 꺼져 있어요' };
   }
-  global.CreditPure = { parseRes: parseRes, errText: errText, stateText: stateText, fmt: fmt, esc: esc, money: money };
+  function fsize(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
+  function usd(v) { return '$' + (Number(v) || 0).toFixed(2); }
+  // 위 띠 두 줄. u = { month_used, day_used, balance:{total, asof, asof_text, stale, needs_refresh, main} }
+  function bandLines(u, t) {
+    var b = u && u.balance, l1;
+    if (!u) l1 = '남은 크레딧(추정) · PC에서 확인하는 중';
+    else if (!b) l1 = '남은 크레딧: Console에서 확인';
+    else if (b.total == null) l1 = b.needs_refresh ? '남은 크레딧: 새 기준을 읽어야 해요' : '남은 크레딧: 어림하지 못했어요';
+    else {
+      var old = b.stale || (b.asof && (t || now()) - Date.parse(b.asof) > 7 * 86400000);
+      l1 = '남은 크레딧(추정) 약 ' + usd(b.total) + (old ? ' · 오래됨(' + String(b.asof_text || '').split(' ')[0] + ')' : ' · 기준 ' + (b.asof_text || ''));
+    }
+    return [l1, u ? '이번 달 사용 ' + usd(u.month_used) + ' · 오늘 ' + usd(u.day_used) : ''];
+  }
+  // 올리기 전 검사: 문제 없으면 '' , 있으면 안내 글
+  function fileProblem(f, have, up) {
+    up = up || UP_DEF;
+    var nm = String(f && f.name || '');
+    if (!OK_EXT.test(nm)) return nm + ': 이 형식은 올릴 수 없어요(글·워드·엑셀·PPT·PDF·그림만).';
+    if (have.length >= up.max_files) return '한 번에 ' + up.max_files + '개까지만 붙일 수 있어요.';
+    var img = IMG_EXT.test(nm);
+    if (img && up.images === false) return '지금은 사진 올리기가 꺼져 있어요.';
+    if (img && have.filter(function (x) { return IMG_EXT.test(x.name); }).length >= up.img_n) return '그림은 한 번에 ' + up.img_n + '장까지예요.';
+    if (!img && f.size > up.max_mb * 1048576) return nm + ': 파일이 너무 커요(최대 ' + up.max_mb + 'MB).';
+    var sum = have.reduce(function (a, x) { return a + (x.size || 0); }, 0);
+    if (!img && sum + f.size > (up.total_mb || 40) * 1048576) return '첨부 합계가 너무 커요(최대 ' + (up.total_mb || 40) + 'MB).';
+    return '';
+  }
+  global.CreditPure = { parseRes: parseRes, errText: errText, stateText: stateText, fmt: fmt, esc: esc, money: money, bandLines: bandLines, fileProblem: fileProblem };
 
   /* ---- 화면 ---- */
   function turnById(id) { for (var i = 0; i < S.turns.length; i++) if (S.turns[i].id === id) return S.turns[i]; return null; }
   function active() { for (var i = S.turns.length - 1; i >= 0; i--) if (S.turns[i].st === 'send' || S.turns[i].st === 'wait') return S.turns[i]; return null; }
   function bubble(t) {
-    var h = '<div class="cr-row me"><div class="cr-b me">' + fmt(t.q) + '</div></div>';
+    var an = (t.atts || []).map(function (a) { return '<span class="cr-att">' + esc(a.name) + '</span>'; }).join('');
+    var h = '<div class="cr-row me"><div class="cr-b me">' + (an ? '<div class="cr-atts">' + an + '</div>' : '') + fmt(t.q) + '</div></div>';
     if (t.st === 'send' || t.st === 'wait') {
-      var w = t.st === 'send' ? '보내는 중…' : (t.net ? '연결을 다시 잡는 중…' : (t.prog ? progText(t.prog) : (t.live && now() - t.sentAt > NOPICK_MS ? 'PC가 아직 못 받았어요 · 조금만 기다려 주세요' : '크레딧으로 생각하는 중…')));
+      var w = t.st === 'send' ? (t.atts && t.atts.length ? '파일을 올리고 보내는 중…' : '보내는 중…') : (t.net ? '연결을 다시 잡는 중…' : (t.prog ? progText(t.prog) : (t.live && now() - t.sentAt > NOPICK_MS ? 'PC가 아직 못 받았어요 · 조금만 기다려 주세요' : '크레딧으로 생각하는 중…')));
       h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k wait"><span class="cr-dots"><i></i><i></i><i></i></span> <span>' + esc(w) + '</span></div></div>';
     } else if (t.st === 'err') {
       h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k err">' + fmt(t.a || errText(t.code)) + '<div class="cr-act"><button type="button" class="cr-retry" data-retry="' + esc(t.id) + '">다시 보내기</button></div></div></div>';
     } else {
       var meta = t.cost != null ? '<div class="cr-meta">이번 답 ' + esc(money(t.cost)) + (t.searches ? ' · 검색 ' + t.searches + '번' : '') + (t.files ? ' · 파일 ' + t.files + '개 읽음' : '') + '</div>' : '';
-      h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k">' + fmt(t.a) + meta + '</div></div>';
+      var outs = (t.outs || []).map(function (o, i) { return '<button type="button" class="cr-dl" data-dl="' + esc(t.id) + '" data-i="' + i + '">받기 · ' + esc(o.name) + ' <small>' + esc(fsize(o.size)) + '</small></button>'; }).join('');
+      if (outs) outs = '<div class="cr-outs">' + outs + '</div>';
+      h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k">' + fmt(t.a) + outs + meta + '</div></div>';
     }
     return h;
   }
-  function progText(p) { return ({ received: '받았어요 · 생각하는 중…', queued: '순서를 기다리는 중…', read: '파일 읽는 중…', find: '파일 찾는 중…', search: '웹에서 찾는 중…', write: '파일 만드는 중…', send: '앱으로 보내는 중…', retry: '잠시 뒤 다시 시도하는 중…', summarizing: '정리하는 중…', thinking: '생각하는 중…', gen: '그림 주문 넣는 중…' })[p] || '생각하는 중…'; }
+  function progText(p) { return ({ received: '받았어요 · 생각하는 중…', queued: '순서를 기다리는 중…', read: '파일 읽는 중…', find: '파일 찾는 중…', search: '웹에서 찾는 중…', write: '파일 만드는 중…', send: '앱으로 보내는 중…', retry: '잠시 뒤 다시 시도하는 중…', summarizing: '정리하는 중…', thinking: '생각하는 중…', gen: '그림 주문 넣는 중…', edit: '파일 고치는 중…', move: '파일 옮기는 중…', offer: '받을 파일 준비하는 중…', attach: '첨부 읽는 중…' })[p] || '생각하는 중…'; }
   function renderLog() {
-    if (!S.turns.length) { el.log.innerHTML = '<div class="cr-empty"><span class="cr-orb" aria-hidden="true"></span><b>크레딧 채팅</b><span>구독 한도가 차도 쓸 수 있어요.<br>월 크레딧으로 답하고, 이번 판은 글 채팅만 돼요.</span></div>'; return; }
+    if (!S.turns.length) { el.log.innerHTML = '<div class="cr-empty"><span class="cr-orb" aria-hidden="true"></span><b>크레딧</b></div>'; return; }
     el.log.innerHTML = S.turns.map(function (t) { return '<div class="cr-turn" data-t="' + esc(t.id) + '">' + bubble(t) + '</div>'; }).join('');
   }
   function paintTurn(t) { var n = el.log.querySelector('[data-t="' + t.id + '"]'); if (!n) { renderLog(); } else n.innerHTML = bubble(t); }
@@ -80,8 +115,14 @@
     var s = stateText(ST.err ? null : ST.room);
     if (ST.err) s = { cls: 'unk', tx: 'PC와 연결이 멈춰 있어요' };
     el.dot.className = 'cr-dot ' + s.cls; el.stx.textContent = s.tx;
-    var u = ST.room && ST.room.usage;
-    el.use.textContent = u ? ('오늘 ' + money(u.day_used) + ' / ' + money(u.day_cap) + ' · 이번 달 ' + money(u.month_used) + ' / ' + money(u.month_cap)) : '';
+    var u = (ST.room && ST.room.usage) || S.usage || null;
+    var bl = bandLines(u);
+    el.b1.textContent = bl[0]; el.b2.textContent = bl[1];
+    var more = [];
+    if (u && u.balance && u.balance.sub) more = more.concat(u.balance.sub);
+    if (u) more.push('이 방 한도: 오늘 ' + usd(u.day_cap) + ' · 이번 달 ' + usd(u.month_cap) + ' · 한 번 ' + usd(u.per_ask_cap));
+    more.push('남은 금액은 어림이에요. 정확한 값은 Console(platform.claude.com)에서 확인하세요.');
+    el.more.innerHTML = more.map(esc).join('<br>');
     var btns = el.seg.querySelectorAll('button');
     for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-m') === S.model ? 'true' : 'false');
     var busy = !!active();
@@ -91,28 +132,84 @@
   }
 
   /* ---- 보내기·받기 ---- */
+  function uploadAll(t) {
+    var files = PEND[t.id] || [], out = [];
+    return files.reduce(function (p, f, i) {
+      return p.then(function () { return bridge().uploadCredit(t.id, i, f.blob, f.name).then(function (key) { out.push({ key: key, name: f.name }); }); });
+    }, Promise.resolve()).then(function () { return out; });
+  }
   function submit(t) {
     t.st = 'send'; save(); paintTurn(t);
-    bridge().sendCredit({ id: t.id, token: t.tok, op: 'ask', model: t.model, conv: S.conv, note: t.q }).then(function () {
+    if (t.atts && t.atts.length && !PEND[t.id]) { t.st = 'err'; t.code = 'upload_lost'; t.a = ''; save(); paintTurn(t); paintTop(); return; }
+    var stage = 'upload';
+    uploadAll(t).then(function (keys) {
+      stage = 'send';
+      return bridge().sendCredit({ id: t.id, token: t.tok, op: 'ask', model: t.model, conv: S.conv, note: t.q, files: keys });
+    }).then(function () {
       t.st = 'wait'; t.sentAt = now(); t.live = true; t.prog = ''; save(); paintTurn(t); paintTop(); schedulePoll(400);
     }).catch(function (e) {
-      t.st = 'err'; t.code = (e && e.badpass) ? 'bad_sender' : ((e && e.notready) ? 'notready' : 'offline'); t.a = ''; save(); paintTurn(t); paintTop();
+      t.st = 'err'; t.code = (e && e.badpass) ? 'bad_sender' : ((e && e.notready) ? 'notready' : (stage === 'upload' ? 'upload_fail' : 'offline')); t.a = ''; save(); paintTurn(t); paintTop();
     });
   }
   function ask(text) {
     text = String(text || '').trim();
-    if (!text || active()) return;
+    if ((!text && !ATT.length) || active()) return;
     if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass && ctx.askPass('크레딧 채팅을 쓰려면 연동 암호가 필요해요'); } catch (e) {} return; }
-    var t = { id: uuid(), tok: uuid(), q: text, a: '', st: 'send', ts: now(), model: S.model };
+    var t = { id: uuid(), tok: uuid(), q: text || '(첨부만 보냄)', a: '', st: 'send', ts: now(), model: S.model };
+    if (ATT.length) { t.atts = ATT.map(function (f) { return { name: f.name }; }); PEND[t.id] = ATT; ATT = []; paintChips(); }
     S.turns.push(t); save(); renderLog(); paintTop(); toBottom();
     el.input.value = ''; grow();
     submit(t);
+  }
+  /* ---- 첨부 ---- */
+  function upRules() { return (ST.room && ST.room.up) || UP_DEF; }
+  function say(m) { if (ctx.toast) ctx.toast(m, 4000); }
+  function paintChips() {
+    el.chips.innerHTML = ATT.map(function (f, i) { return '<span class="cr-chip"><span>' + esc(f.name) + '</span><button type="button" data-rm="' + i + '" aria-label="빼기">×</button></span>'; }).join('');
+    el.chips.style.display = ATT.length ? '' : 'none';
+  }
+  // 큰 사진은 폰에서 긴 변 img_edge 로 줄여 보낸다(올리는 시간·PC 상한). 줄이지 못하면 원본 그대로.
+  function shrink(file, edge) {
+    return new Promise(function (resolve) {
+      var keep = { blob: file, name: file.name, size: file.size };
+      if (!/\.(png|jpe?g|webp)$/i.test(file.name)) return resolve(keep);
+      var url = URL.createObjectURL(file), img = new Image();
+      function done(v) { URL.revokeObjectURL(url); resolve(v); }
+      img.onerror = function () { done(keep); };
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight, r = Math.min(1, edge / Math.max(w, h));
+        if (r >= 1 && file.size <= 3 * 1048576) return done(keep);
+        try {
+          var cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w * r)); cv.height = Math.max(1, Math.round(h * r));
+          var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+          cv.toBlob(function (b) { done(b ? { blob: b, name: file.name.replace(/\.[^.]+$/, '') + '.jpg', size: b.size } : keep); }, 'image/jpeg', 0.85);
+        } catch (e) { done(keep); }
+      };
+      img.src = url;
+    });
+  }
+  function addFiles(list) {
+    var arr = Array.prototype.slice.call(list || []);
+    if (!arr.length) return;
+    var up = upRules();
+    if (arr.some(function (f) { return IMG_EXT.test(f.name); }) && up.images !== false && S.photoOk !== S.conv) {
+      if (!global.confirm('이 사진에는 학생 얼굴·이름·학번·성적 정보가 없나요?\n(있으면 「취소」를 눌러 주세요)')) arr = arr.filter(function (f) { return !IMG_EXT.test(f.name); });
+      else { S.photoOk = S.conv; save(); }
+    }
+    arr.reduce(function (p, f) {
+      return p.then(function () {
+        var bad = fileProblem(f, ATT, up);
+        if (bad) { say(bad); return; }
+        return shrink(f, up.img_edge || 1568).then(function (x) { if (ATT.length < up.max_files) { ATT.push(x); paintChips(); } });
+      });
+    }, Promise.resolve());
   }
   function fail(t, code, r) { t.st = 'err'; t.code = code; t.a = errText(code, r); save(); paintTurn(t); paintTop(); if (code !== 'offline' && code !== 'notready') queueAck(t.id); }
   function succeed(t, r) {
     t.st = 'done'; t.a = r.text; t.prog = '';
     var sj = r.sj || {}; t.cost = sj.cost != null ? sj.cost : null; t.searches = sj.searches || 0; t.files = sj.files || 0;
-    if (isObj(sj.usage) && ST.room) { ST.room.usage = sj.usage; }
+    t.outs = Array.isArray(sj.outs) ? sj.outs.slice(0, 3) : []; delete PEND[t.id];
+    if (isObj(sj.usage)) { S.usage = sj.usage; if (ST.room) ST.room.usage = sj.usage; }
     save(); paintTurn(t); paintTop(); toBottom(); queueAck(t.id);
   }
   function applyRes(t, res) {
@@ -151,7 +248,7 @@
     if (!(ctx && ctx.getPass && ctx.getPass()) || !bridge() || !bridge().sendCredit) return;
     ST.busy = true;
     var id = uuid(), tok = uuid(), t0 = now();
-    function done(room, err) { ST.busy = false; if (room) { ST.room = room; ST.err = false; ST.at = now(); } else if (err) ST.err = true; paintTop(); arm(err ? 45000 : 60000); }
+    function done(room, err) { ST.busy = false; if (room) { ST.room = room; ST.err = false; ST.at = now(); if (isObj(room.usage)) { S.usage = room.usage; save(); } } else if (err) ST.err = true; paintTop(); arm(err ? 45000 : 60000); }
     function look() {
       if (!isOpen()) { ST.busy = false; return; }
       bridge().poll(id, tok).then(function (res) {
@@ -170,24 +267,37 @@
   function grow() { try { el.input.style.height = 'auto'; el.input.style.height = Math.min(el.input.scrollHeight, 140) + 'px'; } catch (e) {} }
   function newChat() {
     if (active()) { ctx.toast && ctx.toast('답하는 중에는 새 대화를 시작할 수 없어요'); return; }
-    S.conv = uuid().replace(/-/g, '').slice(0, 16); S.turns = []; save(); renderLog(); paintTop();
+    S.conv = uuid().replace(/-/g, '').slice(0, 16); S.turns = []; ATT = []; PEND = {}; paintChips(); save(); renderLog(); paintTop();
   }
   function open() { if (!inited) return; ctx.openScreen(); renderLog(); paintTop(); setTimeout(toBottom, 30); ST.err = false; statusTick(); var t = active(); if (t) { if (t.st === 'send') submit(t); else schedulePoll(0); } flushAcks(); }
   function back() { return false; }
   function init(c) {
     if (inited) return true;
     ctx = c || {}; root = $('creditView'); if (!root) return false;
-    el = { log: $('crLog'), input: $('crInput'), send: $('crSend'), dot: $('crDot'), stx: $('crStatusTx'), seg: $('crSeg'), hint: $('crHint'), use: $('crUse'), newBtn: $('crNew') };
+    el = { log: $('crLog'), input: $('crInput'), send: $('crSend'), dot: $('crDot'), stx: $('crStatusTx'), seg: $('crSeg'), hint: $('crHint'), newBtn: $('crNew'),
+      band: $('crBand'), b1: $('crB1'), b2: $('crB2'), more: $('crMore'), add: $('crAdd'), file: $('crFile'), chips: $('crChips') };
     for (var k in el) if (!el[k]) return false;
     load();
     S.turns.forEach(function (t) { if (t.st === 'send' && now() - t.ts > 300000) { t.st = 'err'; t.code = 'offline'; } });
     inited = true;
     el.send.addEventListener('click', function () { ask(el.input.value); });
     el.input.addEventListener('input', grow);
+    el.add.addEventListener('click', function () { if (!active()) el.file.click(); });
+    el.file.addEventListener('change', function () { addFiles(el.file.files); el.file.value = ''; });
+    el.chips.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-rm]'); if (!b) return; ATT.splice(Number(b.getAttribute('data-rm')), 1); paintChips(); });
+    el.band.addEventListener('click', function () { var o = el.band.getAttribute('aria-expanded') !== 'true'; el.band.setAttribute('aria-expanded', o ? 'true' : 'false'); el.more.style.display = o ? '' : 'none'; });
+    root.addEventListener('dragover', function (e) { e.preventDefault(); });
+    root.addEventListener('drop', function (e) { e.preventDefault(); if (!active() && e.dataTransfer) addFiles(e.dataTransfer.files); });
     el.input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && global.innerWidth > 700) { e.preventDefault(); ask(el.input.value); } });
     el.newBtn.addEventListener('click', newChat);
     el.seg.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-m]'); if (!b || active()) return; S.model = b.getAttribute('data-m'); save(); paintTop(); });
-    el.log.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-retry]'); if (!b) return; var t = turnById(b.getAttribute('data-retry')); if (t && !active()) { t.id = uuid(); t.tok = uuid(); t.ts = now(); t.a = ''; t.code = null; submit(t); } });
+    el.log.addEventListener('click', function (e) {
+      var d = e.target.closest && e.target.closest('[data-dl]');
+      if (d) { var x = turnById(d.getAttribute('data-dl')), o = x && x.outs && x.outs[Number(d.getAttribute('data-i'))]; if (o && ctx.download) ctx.download(o.url, o.name); return; }
+      var b = e.target.closest && e.target.closest('[data-retry]'); if (!b) return;
+      var t = turnById(b.getAttribute('data-retry'));
+      if (t && !active()) { var old = t.id; t.id = uuid(); if (PEND[old]) { PEND[t.id] = PEND[old]; delete PEND[old]; } t.tok = uuid(); t.ts = now(); t.a = ''; t.code = null; submit(t); }
+    });
     document.addEventListener('visibilitychange', function () { if (!document.hidden && isOpen()) { statusTick(); if (active()) schedulePoll(0); flushAcks(); } });
     return true;
   }
