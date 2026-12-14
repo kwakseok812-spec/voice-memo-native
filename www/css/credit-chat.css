@@ -1,0 +1,58 @@
+/* ============================================================================
+ * credit-chat.css — 「크레딧 채팅」 방 (O-1300, v10.68) — 호박색 계열(케이 방 남보라·자비스 방 청록과 한눈에 다르게)
+ * 색은 이 방(#creditView) 안에서만 바꾼다. 움직임은 짧게(0.2초), 「움직임 줄이기」를 지킨다.
+ * ==========================================================================*/
+#creditView{--cr-a:#F59E0B; --cr-deep:#B45309; --cr-card:rgba(58,40,12,.88); --cr-line:rgba(251,191,36,.28);
+  --text:#FFF4DF; --muted:#E6C98F; --dim:#C9A766; --p1:#F59E0B; --p2:#B45309; --bg1:#241706; --glass:rgba(251,191,36,.08); --glass-b:rgba(251,191,36,.28);
+  --float-bg:rgba(48,32,8,.96); --cr-me1:#D97706; --cr-me2:#B45309;
+  display:flex; flex-direction:column; min-height:calc(100vh - 150px); position:relative; color:var(--text)}
+html[data-style="light"] #creditView{--cr-card:#FFFFFF; --cr-line:rgba(180,83,9,.24); --text:#3B2606; --muted:#7A5A24; --dim:#8A6A32; --bg1:#FFF3DC; --glass:rgba(255,255,255,.9); --glass-b:rgba(180,83,9,.26); --float-bg:rgba(255,255,255,.97); --cr-me1:#D97706; --cr-me2:#B45309}
+#creditView::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:radial-gradient(120% 60% at 15% 0%, rgba(251,191,36,.20), transparent 60%), linear-gradient(180deg,#1C1204 0%,#2A1A06 55%,#1F1405 100%)}
+html[data-style="light"] #creditView::before{background:radial-gradient(120% 60% at 15% 0%, rgba(251,191,36,.34), transparent 60%), linear-gradient(180deg,#FFF6E4 0%,#FDEBCB 60%,#F9E0B5 100%)}
+#creditView .subbar .back{white-space:nowrap; flex:none}
+#creditView .cr-title{display:inline-flex; align-items:center; gap:9px; height:46px; padding:0 14px 0 8px; border-radius:16px; border:1px solid var(--glass-b); background:var(--float-bg); color:var(--text); min-width:0}
+#creditView .cr-title b{font-size:17px; font-weight:800}
+#creditView .cr-title small{display:block; font-size:11.5px; font-weight:600; color:var(--muted); white-space:nowrap}
+.cr-orb{width:30px; height:30px; flex:none; border-radius:50%; display:inline-block; background:radial-gradient(circle at 34% 28%, #FEF3C7 0%, #FBBF24 36%, #B45309 78%, #4A2503 100%); box-shadow:0 0 0 2px rgba(255,255,255,.2), 0 0 14px rgba(245,158,11,.55)}
+#creditView .cr-top{padding:6px 2px 4px; display:flex; flex-direction:column; gap:6px}
+#creditView .cr-seg{display:inline-flex; gap:4px; padding:3px; border-radius:14px; background:var(--glass); border:1px solid var(--glass-b); align-self:flex-start}
+#creditView .cr-seg button{border:0; background:transparent; color:var(--muted); font:inherit; font-size:14px; font-weight:700; padding:7px 14px; border-radius:11px; min-height:36px}
+#creditView .cr-seg button[aria-pressed="true"]{background:linear-gradient(135deg,var(--cr-me1),var(--cr-me2)); color:#fff}
+#creditView .cr-st{display:flex; align-items:center; gap:8px; font-size:14px; font-weight:700; color:var(--text)}
+#creditView .cr-dot{width:10px; height:10px; border-radius:50%; background:#9CA3AF; flex:none}
+#creditView .cr-dot.ok{background:#34D399} #creditView .cr-dot.busy{background:#FBBF24} #creditView .cr-dot.off{background:#F87171} #creditView .cr-dot.unk{background:#9CA3AF}
+#creditView .cr-use{font-size:12.5px; color:var(--muted); font-weight:600}
+#creditView .cr-note{font-size:12.5px; color:var(--muted); font-weight:600; line-height:1.45}
+#creditView .cr-hint{font-size:13px; color:var(--cr-a); font-weight:700}
+html[data-style="light"] #creditView .cr-hint{color:var(--cr-deep)}
+#creditView .cr-log{flex:1; display:flex; flex-direction:column; gap:9px; padding:8px 0 12px}
+#creditView .cr-turn{display:flex; flex-direction:column; gap:9px}
+#creditView .cr-row{display:flex; align-items:flex-end; gap:8px; animation:crIn .2s ease-out}
+#creditView .cr-row.me{justify-content:flex-end}
+#creditView .cr-av{width:28px; height:28px; border-radius:50%; flex:none; margin-bottom:3px; background:radial-gradient(circle at 34% 28%, #FEF3C7 0%, #FBBF24 36%, #B45309 78%, #4A2503 100%)}
+#creditView .cr-b{max-width:84%; padding:11px 15px; border-radius:18px; font-size:16px; line-height:1.58; word-break:break-word; overflow-wrap:anywhere; -webkit-user-select:text; user-select:text}
+#creditView .cr-b.me{background:linear-gradient(135deg,var(--cr-me1),var(--cr-me2)); color:#fff; border-bottom-right-radius:6px}
+#creditView .cr-b.k{background:var(--cr-card); color:var(--text); border:1px solid var(--cr-line); border-bottom-left-radius:6px}
+#creditView .cr-b.k.err{border-color:rgba(251,146,60,.7)}
+#creditView .cr-b b{font-weight:800}
+#creditView .cr-meta{margin-top:6px; font-size:12px; color:var(--muted); font-weight:600}
+#creditView .cr-act{margin-top:8px}
+#creditView .cr-retry{border:1px solid var(--cr-a); background:transparent; color:var(--cr-a); border-radius:12px; padding:8px 14px; font:inherit; font-size:14px; font-weight:700; min-height:40px}
+html[data-style="light"] #creditView .cr-retry{color:var(--cr-deep); border-color:var(--cr-deep)}
+#creditView .cr-retry:active, #creditView .chatsend:active, #creditView .cr-new:active{transform:scale(.96)}
+#creditView .cr-empty{margin:36px auto; max-width:300px; display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; color:var(--muted); font-size:14.5px; line-height:1.55}
+#creditView .cr-empty .cr-orb{width:64px; height:64px}
+#creditView .cr-empty b{color:var(--text); font-size:18px}
+#creditView .cr-dots i{display:inline-block; width:6px; height:6px; margin:0 2px; border-radius:50%; background:var(--muted); animation:crB 1s infinite}
+#creditView .cr-dots i:nth-child(2){animation-delay:.15s} #creditView .cr-dots i:nth-child(3){animation-delay:.3s}
+#creditView .cr-foot{display:flex; align-items:center; justify-content:flex-end; padding:2px 2px 0}
+#creditView .cr-new{border:1px solid var(--glass-b); background:var(--glass); color:var(--muted); border-radius:12px; padding:6px 12px; font:inherit; font-size:13px; font-weight:700; min-height:34px}
+#creditView .chatbar{background:linear-gradient(180deg, transparent, var(--bg1) 34%)}
+#creditView .chatsend[aria-disabled="true"]{opacity:.45}
+@keyframes crIn{from{opacity:0; transform:translateY(5px)} to{opacity:1; transform:none}}
+@keyframes crB{0%,60%,100%{opacity:.25} 30%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#creditView *{animation:none !important; transition:none !important}}
+html[data-fs] #creditView .cr-b{font-size:calc(16px * var(--fsx))}
+/* 홈 칸 */
+#btnCreditChat .ic.amber{background:linear-gradient(135deg,#F59E0B,#B45309); color:#fff}

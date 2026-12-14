@@ -290,7 +290,7 @@
   }
 
   /* ---------- 화면 전환(홈 ↔ 서브화면) ---------- */
-  var SUBS = [recPrep, recView, recordedPanel, filePanelRef(), searchPanelRef(), $('chatView'), $('lockerView'), $('meetingsView'), $('ideasView'), $('healthView'), $('achView'), $('albumView'), $('pcView'), $('jarvisView'), $('mangaView'), $('hubView'), $('promoView'), $('payView'), $('docsView'), $('ordersView'), $('kWardrobeView'), $('remindersView'), $('starsView'), processing, resultWrap, $('rcbWrap')];   // v6.0: kWardrobeView(케이 꾸미기)   // v5.5: ideasView(아이디어 수첩) 등록 · v5.8: ordersView(작업 현황)
+  var SUBS = [recPrep, recView, recordedPanel, filePanelRef(), searchPanelRef(), $('chatView'), $('lockerView'), $('meetingsView'), $('ideasView'), $('healthView'), $('achView'), $('albumView'), $('pcView'), $('jarvisView'), $('creditView'), $('mangaView'), $('hubView'), $('promoView'), $('payView'), $('docsView'), $('ordersView'), $('kWardrobeView'), $('remindersView'), $('starsView'), processing, resultWrap, $('rcbWrap')];   // v6.0: kWardrobeView(케이 꾸미기)   // v5.5: ideasView(아이디어 수첩) 등록 · v5.8: ordersView(작업 현황)
   function filePanelRef() { return $('filePanel'); }
   function searchPanelRef() { return $('searchPanel'); }
   var homeFooter = $('homeFooter');
@@ -4248,6 +4248,7 @@
   APP_VERSION = 'v10.64';       // v10.64(O-1276): 큰 파일은 구글 드라이브로 — 공유함에 40MB 넘는 파일을 올리면 이어올리기(16MB 조각·끊겨도 받은 곳부터·앱을 다시 켜도 이어서)로 드라이브에 보내고, 서버가 꽉 차 PC가 「돌리기 신호」를 켜면 작은 파일도 드라이브로(스위치 DRIVE_BIG_ON, office-bridge.js). 서버 함수·열쇠가 준비되지 않았거나 드라이브가 이상하면 예전 길(서버 저장소) 그대로 · versionCode 208
   APP_VERSION = 'v10.65';       // v10.65(O-1282): 「자비스」 방에서 말로 대화하기 — 입력 줄의 🎙을 누르면 폰이 말을 글로 바꿔(소리는 어디로도 올라가지 않음) 자비스에게 보내고, 자비스가 문장마다 목소리로 답한다 · 자비스 목소리 4종(여자8·여자7·남자2·남자4) 고르기 · 스위치 JARVIS_VOICE(js/jarvis-voice.js). 그 밖은 v10.64 와 같다
   APP_VERSION = 'v10.66';       // v10.66(O-1284 · O-1291): 「자비스」 방 — ① 그림·영상 만들기를 켬(스위치 JARVIS_GEN: [🎨 만들기]로 주문서 → 1호관·2호관 고르기 → 만들기, 컴퓨터가 안 켜져 있으면 단추가 안 보임) ② 이어 보내기: 자비스가 답하는 중에도 글·말을 보낼 수 있다(폰이 줄 최대 5개에 세워 두었다가 앞 답이 끝나면 곧바로 보냄, 앞 질문이 실패하면 멈추고 물어봄, 줄에서 고치기·지우기 · 멈추는 단추는 다음 판 · 스위치 JARVIS_QUEUE) ③ 말 보정: 말로 한 말을 정해 둔 낱말표(js/jarvis-fix.js)로 고쳐 보내고 고친 곳을 보낸 말풍선 아래에 알림, 인식기에 낱말 힌트 전달(안드로이드 13+) · 자비스 AI로 고치기는 다음 판 · 스위치 JARVIS_FIX ④ 방 안 상대 바꾸기(▾) 걷기 스위치 JARVIS_ROOM_SWITCH(기본 on — 홈 입구가 켜지면 입구 쪽 HOME_JARVIS_ENTRY 가 ▾를 가린다). 그 밖은 v10.65 와 같다 · versionCode 210
+  APP_VERSION = 'v10.68';       // v10.68(O-1300): 「크레딧 채팅」 방 — 홈 도구의 「크레딧 채팅」 칸. 구독 사용량이 가득 차도 PC 가 월 API 크레딧으로 답하는 글 채팅(스위치 CREDIT_ROOM · PC 응답기 credit_responder.py · 서버 kind='credit'). 파일·사진·잔액 표시는 다음 판 · versionCode 212 (바탕: v10.66/210 O-1292, main e699dbd)
   // (v10.57 이전 설명)        v10.57(O-1130 시험판): 겉모습 「케이와 함께」 — 스튜디오 장면 그대로 건드리면 영상으로 반응하는 홈 + 기본 옷(버건디) 새 체형 그림·영상·자세 교체. 설치 뒤 처음 한 번 자동으로 뜨고 돌아가기 줄 10초. 스위치 skin-core.js SKIN_K · skins/_alive.js ALIVE_TAP/FX/BREATH/IDLE
   // (v10.56 이전 설명)        v10.56(O-1096 수정 4): 글씨 겹침 구조 수정 — 겉모습 3종 왼쪽 글을 흐름 배치로, 케이 몸 윤곽에서 8px 띄워 폭 맞춤, 자리가 모자라면 줄이는 순서(기본 조건 — 배율 1.0·보통·짧은 자료 — 에서는 전에 보이던 항목이 그대로 보임) — 케이의 방: 옷 이유→우산·체감→날씨→옷 액자→인사(다음 일정 말풍선은 끝까지 둠) / 화보: 옷 이유→둘째 나머지 일정→바로가기→나머지 일정 전부→날짜 숫자 크기 줄임→날씨→옷 이름→인사(다음 일정 칸은 끝까지 둠) / 오늘의 옷: 아래 일정 판(바로가기→일정 2건만→일정 1건만)을 먼저, 이어 왼쪽 글(견본 작게→체감→우산→옷 이유→견본 숨김→날씨→날짜→옷 이름→인사→말풍선), 긴 제목 2줄·말줄임, 글자 크기(가가) 따르기, 머리줄 버전 알약 감춤, 고르기 카드 2열
   // (v10.54 이전 설명)        v10.54(O-1087 수정): 설정 「케이 순간 연출」 스위치가 켜져 있어도 꺼진 모양으로 보이던 것을 고침(css/k-moment.css 에 켜짐 모양 규칙 추가). 앱 동작은 그대로
@@ -10204,6 +10205,9 @@
       if (window.PayTab && PayTab.back && PayTab.back()) return true;
       showHome(); setStatus('대기 중', 'idle'); return true;
     }
+    if (isOpen($('creditView'))) {     // O-1300 v10.68: 크레딧 채팅 방 — 뒤로 = 홈
+      showHome(); setStatus('대기 중', 'idle'); return true;
+    }
     if (isOpen($('jarvisView'))) {     // O-1119 v10.62: 자비스 방 — 뒤로 = 케이 채팅(상대를 바꾸기 전 화면)
       if (document.documentElement.getAttribute('data-jventry') === 'on') {   // O-1292 v10.66: 입구가 홈에 있으면 뒤로 = 홈(작은 창이 열려 있으면 그것만 닫는다)
         if (window.JarvisChat && JarvisChat.sheetOpen && JarvisChat.sheetOpen()) { JarvisChat.closeSheet(); return true; }
@@ -10908,6 +10912,17 @@
    *   자비스 방 스위치(JARVIS_CHAT)가 꺼져 있거나 방이 켜지지 못했으면 이 값이 'on' 이어도 아무것도 바뀌지 않는다(들어갈 방이 없으므로).
    *   안 읽은 답 숫자는 폰 안에서만 센다(js/jarvis-home.js · 서버·알림 권한 0). 되돌리는 길: 이 값을 'off' 로 새 번호 재배포. */
   var HOME_JARVIS_ENTRY = 'on';
+  /* ---- 크레딧 채팅 방(O-1300 v10.68): 구독 사용량이 가득 차도 PC 가 월 API 크레딧으로 답하는 방. 홈 「도구」의 「크레딧 채팅」 칸으로 들어간다.
+   *   스위치 CREDIT_ROOM: 'on' = 칸이 보이고 열린다 · 'off' = 칸이 보이지 않는다(v10.66 과 똑같다). 이번 판은 글 채팅만(파일·사진·잔액 표시는 다음 판).
+   *   서버 줄 kind='credit'(연동 암호 확인 RPC) · PC 응답기 credit_responder.py 가 없거나 쉬면 방 안에 「PC 상태」로 보인다. 되돌리는 길: 'off' 로 새 번호 재배포. */
+  var CREDIT_ROOM = 'on';
+  if (CREDIT_ROOM !== 'off' && window.CreditChat && $('creditView') && $('btnCreditChat')) {
+    try {
+      CreditChat.init({ toast: toast, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); }, openScreen: function () { openScreen($('creditView')); } });
+      $('btnCreditChat').style.display = '';
+      $('btnCreditChat').addEventListener('click', function () { CreditChat.open(); });
+    } catch (e) {}
+  }
   if (HOME_JARVIS_ENTRY !== 'off' && JARVIS_CHAT !== 'off' && window.JarvisChat && JarvisChat.isOpen && $('btnJarvisChat') && $('jarvisView')) {
     try {
       document.documentElement.setAttribute('data-jventry', 'on');

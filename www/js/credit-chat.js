@@ -1,0 +1,195 @@
+/* ============================================================================
+ * credit-chat.js — 「크레딧 채팅」 방 (O-1300, v10.68 시험판)
+ * 구독 사용량이 가득 차도 쓸 수 있는 방. PC 의 응답기(credit_responder.py)가 월 API 크레딧으로 답한다.
+ * 이번 판은 글 채팅만(파일·사진·잔액 표시는 다음 판). 대화 기록은 이 폰 안에 사본으로 두고, 질문·답 글자는 서버 줄의 note·content_md 에만(곧 비워짐).
+ * 서버 줄: kind='credit', op = ask | status | ack. 연동 암호 확인 RPC(submit_memo)로만 보낸다.
+ * 스위치 CREDIT_ROOM(app.js): 'off' 면 홈 칸이 보이지 않는다. 알림·접근성·문자 권한을 쓰지 않는다.
+ * ==========================================================================*/
+(function (global) {
+  'use strict';
+  var KEY = 'smart_credit_v1', MAXT = 60, WAIT_MS = 600000, NOPICK_MS = 90000;
+  var ctx = null, root = null, el = null, inited = false, pollT = 0, statT = 0;
+  var S = { conv: '', model: 'sonnet', turns: [], acks: [] };
+  var ST = { room: null, at: 0, err: false, busy: false };
+
+  function $(i) { return document.getElementById(i); }
+  function now() { return Date.now(); }
+  function uuid() { return (global.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(s) { return esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); }
+  function isObj(x) { return x && typeof x === 'object'; }
+  function bridge() { return global.OfficeBridge; }
+  function money(v) { v = Number(v) || 0; return '$' + (v < 1 ? v.toFixed(2) : v.toFixed(v < 10 ? 2 : 0)); }
+
+  /* ---- 저장 ---- */
+  function load() { try { var d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (isObj(d) && Array.isArray(d.turns)) { S = d; S.acks = S.acks || []; S.model = S.model || 'sonnet'; } } catch (e) {} if (!S.conv) S.conv = uuid().replace(/-/g, '').slice(0, 16); }
+  function save() { try { S.turns = S.turns.slice(-MAXT); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+  /* ---- 순수 부분(시험용) ---- */
+  function parseRes(res) {
+    if (!isObj(res)) return null;
+    var sj = isObj(res.summary_json) ? res.summary_json : {};
+    var code = sj.code || res.error || null;
+    var status = String(res.status || '');
+    if (status === 'rejected' && !code) code = 'bad_sender';
+    return { status: status, code: code, text: typeof res.content_md === 'string' ? res.content_md : '', prog: res.progress_msg || '', n: Number(res.progress) || 0, msg: sj.msg || '', sj: sj };
+  }
+  var ERR = {
+    busy: '앞 질문에 답하는 중이에요. 잠시 뒤에 다시 보내 주세요.',
+    off: '크레딧 방이 쉬는 중이에요.', room_off: '크레딧 방이 지금 꺼져 있어요.',
+    timeout: '오래 기다려서 취소했어요. 다시 보내 보세요.', restarted: '연결이 잠깐 끊겼어요. 다시 보내 보세요.',
+    bad_sender: '연동 암호가 맞지 않아요. 설정에서 다시 넣어 주세요.', offline: '인터넷이 끊겨서 보내지 못했어요. 연결을 확인하고 다시 보내 주세요.',
+    notready: '연동 암호를 먼저 넣어 주세요.', nopc: 'PC가 응답하지 않아요. PC가 켜져 있는지 확인해 주세요.', internal: '처리 중 문제가 생겼어요. 다시 보내 보세요.',
+    daycap: '오늘 크레딧 한도에 닿았어요.', cyclecap: '이번 달 크레딧 한도에 닿았어요.', sensitive: '학생·개인 정보가 들어 있어 크레딧으로는 답하지 않아요.'
+  };
+  function errText(code, r) { return (r && r.text) || (r && r.msg) || ERR[code] || '답을 받지 못했어요. 다시 보내 보세요.'; }
+  function stateText(room) {
+    if (!room) return { cls: 'unk', tx: 'PC 상태를 확인하는 중이에요' };
+    var st = String(room.state || '');
+    if (st === 'ready') return { cls: 'ok', tx: '크레딧으로 답할 준비가 됐어요' };
+    if (st === 'busy') return { cls: 'busy', tx: '앞 질문에 답하는 중이에요' };
+    if (st === 'off') return { cls: 'off', tx: '크레딧 방이 쉬는 중이에요' };
+    return { cls: 'off', tx: room.human || '크레딧 방이 꺼져 있어요' };
+  }
+  global.CreditPure = { parseRes: parseRes, errText: errText, stateText: stateText, fmt: fmt, esc: esc, money: money };
+
+  /* ---- 화면 ---- */
+  function turnById(id) { for (var i = 0; i < S.turns.length; i++) if (S.turns[i].id === id) return S.turns[i]; return null; }
+  function active() { for (var i = S.turns.length - 1; i >= 0; i--) if (S.turns[i].st === 'send' || S.turns[i].st === 'wait') return S.turns[i]; return null; }
+  function bubble(t) {
+    var h = '<div class="cr-row me"><div class="cr-b me">' + fmt(t.q) + '</div></div>';
+    if (t.st === 'send' || t.st === 'wait') {
+      var w = t.st === 'send' ? '보내는 중…' : (t.net ? '연결을 다시 잡는 중…' : (t.prog ? progText(t.prog) : (t.live && now() - t.sentAt > NOPICK_MS ? 'PC가 아직 못 받았어요 · 조금만 기다려 주세요' : '크레딧으로 생각하는 중…')));
+      h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k wait"><span class="cr-dots"><i></i><i></i><i></i></span> <span>' + esc(w) + '</span></div></div>';
+    } else if (t.st === 'err') {
+      h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k err">' + fmt(t.a || errText(t.code)) + '<div class="cr-act"><button type="button" class="cr-retry" data-retry="' + esc(t.id) + '">다시 보내기</button></div></div></div>';
+    } else {
+      var meta = t.cost != null ? '<div class="cr-meta">이번 답 ' + esc(money(t.cost)) + (t.searches ? ' · 검색 ' + t.searches + '번' : '') + (t.files ? ' · 파일 ' + t.files + '개 읽음' : '') + '</div>' : '';
+      h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k">' + fmt(t.a) + meta + '</div></div>';
+    }
+    return h;
+  }
+  function progText(p) { return ({ received: '받았어요 · 생각하는 중…', queued: '순서를 기다리는 중…', read: '파일 읽는 중…', find: '파일 찾는 중…', search: '웹에서 찾는 중…', write: '파일 만드는 중…', send: '앱으로 보내는 중…', retry: '잠시 뒤 다시 시도하는 중…', summarizing: '정리하는 중…', thinking: '생각하는 중…', gen: '그림 주문 넣는 중…' })[p] || '생각하는 중…'; }
+  function renderLog() {
+    if (!S.turns.length) { el.log.innerHTML = '<div class="cr-empty"><span class="cr-orb" aria-hidden="true"></span><b>크레딧 채팅</b><span>구독 한도가 차도 쓸 수 있어요.<br>월 크레딧으로 답하고, 이번 판은 글 채팅만 돼요.</span></div>'; return; }
+    el.log.innerHTML = S.turns.map(function (t) { return '<div class="cr-turn" data-t="' + esc(t.id) + '">' + bubble(t) + '</div>'; }).join('');
+  }
+  function paintTurn(t) { var n = el.log.querySelector('[data-t="' + t.id + '"]'); if (!n) { renderLog(); } else n.innerHTML = bubble(t); }
+  function toBottom() { try { var s = document.scrollingElement || document.documentElement; s.scrollTop = s.scrollHeight; } catch (e) {} }
+  function paintTop() {
+    var s = stateText(ST.err ? null : ST.room);
+    if (ST.err) s = { cls: 'unk', tx: 'PC와 연결이 멈춰 있어요' };
+    el.dot.className = 'cr-dot ' + s.cls; el.stx.textContent = s.tx;
+    var u = ST.room && ST.room.usage;
+    el.use.textContent = u ? ('오늘 ' + money(u.day_used) + ' / ' + money(u.day_cap) + ' · 이번 달 ' + money(u.month_used) + ' / ' + money(u.month_cap)) : '';
+    var btns = el.seg.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-m') === S.model ? 'true' : 'false');
+    var busy = !!active();
+    el.send.setAttribute('aria-disabled', busy ? 'true' : 'false');
+    el.hint.textContent = (ST.room && ST.room.notice) ? ST.room.notice : '';
+    el.hint.style.display = el.hint.textContent ? '' : 'none';
+  }
+
+  /* ---- 보내기·받기 ---- */
+  function submit(t) {
+    t.st = 'send'; save(); paintTurn(t);
+    bridge().sendCredit({ id: t.id, token: t.tok, op: 'ask', model: t.model, conv: S.conv, note: t.q }).then(function () {
+      t.st = 'wait'; t.sentAt = now(); t.live = true; t.prog = ''; save(); paintTurn(t); paintTop(); schedulePoll(400);
+    }).catch(function (e) {
+      t.st = 'err'; t.code = (e && e.badpass) ? 'bad_sender' : ((e && e.notready) ? 'notready' : 'offline'); t.a = ''; save(); paintTurn(t); paintTop();
+    });
+  }
+  function ask(text) {
+    text = String(text || '').trim();
+    if (!text || active()) return;
+    if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass && ctx.askPass('크레딧 채팅을 쓰려면 연동 암호가 필요해요'); } catch (e) {} return; }
+    var t = { id: uuid(), tok: uuid(), q: text, a: '', st: 'send', ts: now(), model: S.model };
+    S.turns.push(t); save(); renderLog(); paintTop(); toBottom();
+    el.input.value = ''; grow();
+    submit(t);
+  }
+  function fail(t, code, r) { t.st = 'err'; t.code = code; t.a = errText(code, r); save(); paintTurn(t); paintTop(); if (code !== 'offline' && code !== 'notready') queueAck(t.id); }
+  function succeed(t, r) {
+    t.st = 'done'; t.a = r.text; t.prog = '';
+    var sj = r.sj || {}; t.cost = sj.cost != null ? sj.cost : null; t.searches = sj.searches || 0; t.files = sj.files || 0;
+    if (isObj(sj.usage) && ST.room) { ST.room.usage = sj.usage; }
+    save(); paintTurn(t); paintTop(); toBottom(); queueAck(t.id);
+  }
+  function applyRes(t, res) {
+    var r = parseRes(res);
+    if (!r) { if (now() - t.ts > WAIT_MS) fail(t, 'timeout'); return; }
+    t.net = false;
+    if (r.status === 'done') {
+      if (r.code && r.code !== 'canceled') return fail(t, r.code, r);
+      return succeed(t, r);
+    }
+    if (r.status === 'rejected') return fail(t, r.code || 'bad_sender', r);
+    if (r.status === 'processing' && r.prog && r.prog !== t.prog) { t.prog = r.prog; paintTurn(t); }
+    if (r.status === 'processing') t.live = false;
+    if (now() - t.ts > WAIT_MS) return fail(t, 'nopc');
+    if (r.status === 'pending' && now() - t.sentAt > NOPICK_MS * 2) return fail(t, 'nopc');
+  }
+  function schedulePoll(ms) { if (pollT) return; pollT = setTimeout(pollTick, ms == null ? 1500 : ms); }
+  function pollTick() {
+    pollT = 0;
+    var t = active(); if (!t || t.st !== 'wait') return;
+    bridge().poll(t.id, t.tok).then(function (res) { applyRes(t, res); }, function () { if (!t.net) { t.net = true; paintTurn(t); } })
+      .then(function () { if (active()) schedulePoll(); });
+  }
+  var ackBusy = false;
+  function queueAck(id) { if (S.acks.indexOf(id) < 0) S.acks.push(id); save(); flushAcks(); }
+  function flushAcks() {
+    if (ackBusy || !S.acks.length || !bridge() || !(ctx && ctx.getPass && ctx.getPass())) return;
+    var id = S.acks[0]; ackBusy = true;
+    bridge().sendCredit({ id: uuid(), token: uuid(), op: 'ack', targetId: id, note: '' }).then(function () { S.acks = S.acks.filter(function (x) { return x !== id; }); save(); ackBusy = false; if (S.acks.length) flushAcks(); }).catch(function () { ackBusy = false; });
+  }
+
+  /* ---- 상태 보기(status) — 방이 열려 있는 동안만 ---- */
+  function statusTick() {
+    statT = 0;
+    if (!isOpen() || document.hidden || ST.busy) return arm(30000);
+    if (!(ctx && ctx.getPass && ctx.getPass()) || !bridge() || !bridge().sendCredit) return;
+    ST.busy = true;
+    var id = uuid(), tok = uuid(), t0 = now();
+    function done(room, err) { ST.busy = false; if (room) { ST.room = room; ST.err = false; ST.at = now(); } else if (err) ST.err = true; paintTop(); arm(err ? 45000 : 60000); }
+    function look() {
+      if (!isOpen()) { ST.busy = false; return; }
+      bridge().poll(id, tok).then(function (res) {
+        var r = parseRes(res);
+        if (r && r.status === 'done') { if (r.sj && r.sj.room) return done(r.sj.room); return done(null, true); }
+        if (now() - t0 > 40000) return done(null, true);
+        setTimeout(look, 1200);
+      }, function () { if (now() - t0 > 20000) return done(null, true); setTimeout(look, 2000); });
+    }
+    bridge().sendCredit({ id: id, token: tok, op: 'status', watch: true, note: '' }).then(look).catch(function () { done(null, true); });
+  }
+  function arm(ms) { if (statT) clearTimeout(statT); if (isOpen()) statT = setTimeout(statusTick, ms); }
+  function isOpen() { return !!(root && root.style.display !== 'none' && root.offsetParent !== null); }
+
+  /* ---- 입력 ---- */
+  function grow() { try { el.input.style.height = 'auto'; el.input.style.height = Math.min(el.input.scrollHeight, 140) + 'px'; } catch (e) {} }
+  function newChat() {
+    if (active()) { ctx.toast && ctx.toast('답하는 중에는 새 대화를 시작할 수 없어요'); return; }
+    S.conv = uuid().replace(/-/g, '').slice(0, 16); S.turns = []; save(); renderLog(); paintTop();
+  }
+  function open() { if (!inited) return; ctx.openScreen(); renderLog(); paintTop(); setTimeout(toBottom, 30); ST.err = false; statusTick(); var t = active(); if (t) { if (t.st === 'send') submit(t); else schedulePoll(0); } flushAcks(); }
+  function back() { return false; }
+  function init(c) {
+    if (inited) return true;
+    ctx = c || {}; root = $('creditView'); if (!root) return false;
+    el = { log: $('crLog'), input: $('crInput'), send: $('crSend'), dot: $('crDot'), stx: $('crStatusTx'), seg: $('crSeg'), hint: $('crHint'), use: $('crUse'), newBtn: $('crNew') };
+    for (var k in el) if (!el[k]) return false;
+    load();
+    S.turns.forEach(function (t) { if (t.st === 'send' && now() - t.ts > 300000) { t.st = 'err'; t.code = 'offline'; } });
+    inited = true;
+    el.send.addEventListener('click', function () { ask(el.input.value); });
+    el.input.addEventListener('input', grow);
+    el.input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && global.innerWidth > 700) { e.preventDefault(); ask(el.input.value); } });
+    el.newBtn.addEventListener('click', newChat);
+    el.seg.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-m]'); if (!b || active()) return; S.model = b.getAttribute('data-m'); save(); paintTop(); });
+    el.log.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-retry]'); if (!b) return; var t = turnById(b.getAttribute('data-retry')); if (t && !active()) { t.id = uuid(); t.tok = uuid(); t.ts = now(); t.a = ''; t.code = null; submit(t); } });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && isOpen()) { statusTick(); if (active()) schedulePoll(0); flushAcks(); } });
+    return true;
+  }
+  global.CreditChat = { init: init, open: open, back: back, isOpen: isOpen, Pure: global.CreditPure };
+})(window);
