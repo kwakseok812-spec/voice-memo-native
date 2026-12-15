@@ -13,11 +13,11 @@
   var ctx = null, root = null, el = null, inited = false, pollT = 0, statT = 0;
   var PEND = {}, ATT = [];                        // 첨부 원본은 메모리에만(폰 저장소에 안 남김)
   var UP_DEF = { max_mb: 20, max_files: 5, total_mb: 40, images: true, img_edge: 1568, img_n: 4 };
-  var OK_EXT = /\.(txt|md|csv|tsv|json|docx|xlsx|pptx|pdf|png|jpe?g|webp|gif)$/i, IMG_EXT = /\.(png|jpe?g|webp|gif)$/i;
+  var OK_EXT = /\.(txt|md|csv|tsv|json|html?|rtf|docx?|xlsx?|pptx?|od[tsp]|hwpx?|pdf|zip|log|xml|ya?ml|png|jpe?g|webp|gif|bmp)$/i, IMG_EXT = /\.(png|jpe?g|webp|gif|bmp)$/i;   // O-1331: PC 가 읽는 형식 모두
   var S = { conv: '', model: 'sonnet', turns: [], acks: [] };
   var ST = { room: null, at: 0, err: false, busy: false };
   var MODELS = [{ k: 'haiku', label: 'Haiku', hint: '빠름' }, { k: 'sonnet', label: 'Sonnet', hint: '기본' }, { k: 'opus', label: 'Opus', hint: '꼼꼼' }];   // PC 화면과 같은 이름(서버 MODELS 가 다른 값을 주면 그것을 따른다)
-  var FKIND = { docx: ['DOC', '워드'], pptx: ['PPT', '발표'], xlsx: ['XLS', '엑셀'], pdf: ['PDF', 'PDF'], md: ['MD', '글'], txt: ['TXT', '글'], csv: ['CSV', '표'], png: ['IMG', '그림'], jpg: ['IMG', '그림'], jpeg: ['IMG', '그림'], gif: ['IMG', '그림'], webp: ['IMG', '그림'], hwp: ['HWP', '한글'], hwpx: ['HWP', '한글'] };
+  var FKIND = { docx: ['DOC', '워드'], pptx: ['PPT', '발표'], xlsx: ['XLS', '엑셀'], pdf: ['PDF', 'PDF'], md: ['MD', '글'], txt: ['TXT', '글'], csv: ['CSV', '표'], png: ['IMG', '그림'], jpg: ['IMG', '그림'], jpeg: ['IMG', '그림'], gif: ['IMG', '그림'], webp: ['IMG', '그림'], hwp: ['HWP', '한글'], hwpx: ['HWP', '한글'], doc: ['DOC', '워드'], xls: ['XLS', '엑셀'], ppt: ['PPT', '발표'], rtf: ['RTF', '글'], json: ['JSON', '자료'], html: ['HTML', '웹'], tsv: ['TSV', '표'], zip: ['ZIP', '묶음'], bmp: ['IMG', '그림'], odt: ['ODT', '문서'], ods: ['ODS', '표'], odp: ['ODP', '발표'], log: ['LOG', '기록'], xml: ['XML', '자료'], yaml: ['YAML', '자료'], yml: ['YAML', '자료'] };
   var VIEW_EXT = /\.(docx?|pptx?|xlsx?|pdf|hwpx?)$/i;   // 앱 문서 뷰어로 여는 형식(채팅 첨부 [⬇ 다운로드]와 같은 길)
 
   function $(i) { return document.getElementById(i); }
@@ -106,7 +106,7 @@
   function fileProblem(f, have, up) {
     up = up || UP_DEF;
     var nm = String(f && f.name || '');
-    if (!OK_EXT.test(nm)) return nm + ': 이 형식은 올릴 수 없어요(글·워드·엑셀·PPT·PDF·그림만).';
+    if (!OK_EXT.test(nm)) return nm + ': 이 형식은 올릴 수 없어요(문서·한글·PDF·그림·zip 만).';
     if (have.length >= up.max_files) return '한 번에 ' + up.max_files + '개까지만 붙일 수 있어요.';
     var img = IMG_EXT.test(nm);
     if (img && up.images === false) return '지금은 사진 올리기가 꺼져 있어요.';
@@ -257,7 +257,7 @@
   function shrink(file, edge) {
     return new Promise(function (resolve) {
       var keep = { blob: file, name: file.name, size: file.size };
-      if (!/\.(png|jpe?g|webp)$/i.test(file.name)) return resolve(keep);
+      if (!/\.(png|jpe?g|webp|bmp)$/i.test(file.name)) return resolve(keep);
       var url = URL.createObjectURL(file), img = new Image();
       function done(v) { URL.revokeObjectURL(url); resolve(v); }
       img.onerror = function () { done(keep); };
@@ -290,7 +290,7 @@
   function succeed(t, r) {
     t.st = 'done'; t.a = r.text; t.prog = ''; t.stopping = false; t.canceled = !!(r.sj && r.sj.canceled); t.steps = Number((r.sj && r.sj.steps) || t.n) || 0; if (r.late) t.late = true;
     var sj = r.sj || {}; t.cost = sj.cost != null ? sj.cost : null; t.searches = sj.searches || 0; t.files = sj.files || 0;
-    t.outs = Array.isArray(sj.outs) ? sj.outs.slice(0, 3) : []; delete PEND[t.id];
+    t.outs = Array.isArray(sj.outs) ? sj.outs.slice(0, 5) : []; delete PEND[t.id];
     if (isObj(sj.usage)) { S.usage = sj.usage; if (ST.room) ST.room.usage = sj.usage; }
     save(); paintTurn(t); paintTop(); toBottom(); queueAck(t.id);
   }
