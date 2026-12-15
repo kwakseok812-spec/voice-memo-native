@@ -304,6 +304,8 @@
     inited = true;
     el.send.addEventListener('click', function () { ask(el.input.value); });
     el.input.addEventListener('input', grow);
+    // O-1321 v10.74: 폰 네이티브 입력 바(native-input.js)의 ＋ 는 웹 파일칸을 대신 누를 수 없어 이 입구로 파일을 넘긴다(케이 채팅 SmartAttach.chat 과 같은 방식)
+    if (global.SmartAttach) global.SmartAttach.credit = function (files) { if (!active()) addFiles(files); };
     el.add.addEventListener('click', function () { if (!active()) el.file.click(); });
     el.file.addEventListener('change', function () { addFiles(el.file.files); el.file.value = ''; });
     el.chips.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-rm]'); if (!b) return; ATT.splice(Number(b.getAttribute('data-rm')), 1); paintChips(); });
