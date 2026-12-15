@@ -178,6 +178,17 @@
     resetZoom(false);
     startEnsure(false);                                    // 먼저 받기를 시작해 둔다(큰 자리가 「받지 못했습니다」를 잘못 그리지 않게)
     buildGrid(); paintHead(); showItem(false); paintLight();
+    prepare16(id);
+  }
+  // O-1298 추가 자세 16장의 목록(드라이브)은 늦게 올 수 있다: 오면 칸 16개를 맨 아래에 더하고(위 칸은 밀리지 않는다) 받기를 이어 한다. 못 받으면 아무 일도 없다.
+  function prepare16(id) {
+    if (!G().prepare) return;
+    G().prepare(id).then(function (changed) {
+      if (!changed || !S.open || S.id !== id) return;
+      var key = curKey(), grp = curItem() ? curItem().group : '';
+      S.items = G().items(id); S.idx = pickKeep(S.items, key, grp);
+      buildGrid(); showItemSoft(); paintCap(); startEnsure(false);      // paintCap: 큰 사진 아래 「n/전체」 숫자도 새 개수로
+    }, function () {});
   }
   function outfitName() { var o = outfitById(S.id); return o ? o.name : ''; }
   function outfitById(id) { var l = K().outfits(), i; for (i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
@@ -201,7 +212,7 @@
   }
 
   /* ---------------- 격자 ---------------- */
-  var GROUPS = [['expr', '표정'], ['body', '전신·자세'], ['vid', '영상']];
+  var GROUPS = [['expr', '표정'], ['body', '전신·자세'], ['vid', '영상'], ['p16', '']];      // O-1298: 추가 자세 16장은 영상 칸 뒤에 이어 붙는다(제목 글자·구분선 없음)
   function groupOf(it) { return (it.group === 'pose' || it.group === 'body') ? 'body' : it.group; }
   function buildGrid() {
     var h = '', gi, i, items = S.items;
@@ -212,7 +223,7 @@
         part += '<button type="button" class="kgx-t ' + it.group + '" data-gi="' + i + '" aria-label="' + esc(it.label) + (it.kind === 'vid' ? ' 영상' : '') + '"><img alt="" decoding="async" draggable="false">' +
           (it.kind === 'vid' ? '<span class="kgx-tp">' + glyph('play') + '</span>' : '') + '<span class="kgx-tf">' + glyph('redo') + '</span><span class="kgx-tl">' + esc(it.label) + '</span></button>';
       }
-      if (part) h += '<div class="kgx-gh">' + GROUPS[gi][1] + '</div><div class="kgx-grid g-' + GROUPS[gi][0] + '">' + part + '</div>';
+      if (part) h += (GROUPS[gi][1] ? '<div class="kgx-gh">' + GROUPS[gi][1] + '</div>' : '') + '<div class="kgx-grid g-' + GROUPS[gi][0] + '">' + part + '</div>';
     }
     el.grid.innerHTML = h || '<div class="kgx-empty">사진이 없습니다</div>';
     el.tiles = el.grid.querySelectorAll('.kgx-t');
@@ -229,10 +240,28 @@
       var i = +t.getAttribute('data-gi'), it = S.items[i]; if (!it) return;
       var u = it.kind === 'vid' ? (G().url(S.id, it.poster) || firstPhotoUrl()) : G().url(S.id, it.ref);
       var im = t.firstChild;
-      if (u) { if (im.getAttribute('src') !== u) im.setAttribute('src', u); t.classList.remove('wait'); t.classList.remove('fail'); }
-      else { if (im.hasAttribute('src')) im.removeAttribute('src'); t.classList.toggle('fail', fail); t.classList.toggle('wait', !fail && it.kind === 'img'); }
+      if (u) { if (im.getAttribute('src') !== u) { if (it.p16) { t.style.background = ''; im.onload = function () { tint16(t, im); }; } im.setAttribute('src', u); } t.classList.remove('wait'); t.classList.remove('fail'); }
+      else { if (im.hasAttribute('src')) im.removeAttribute('src'); if (it.p16) t.style.background = ''; t.classList.toggle('fail', fail); t.classList.toggle('wait', !fail && it.kind === 'img'); }
       t.classList.toggle('sel', i === S.idx);
     });
+  }
+
+  // O-1298: 추가 자세 작은 판은 세로로 길어 네모 칸 양옆이 빈다. 그 빈 곳을 그림마다 왼쪽 · 오른쪽 가장자리의 실제 배경색(위→아래)으로 칠해 세로 띠가 안 보이게 한다.
+  //   아래 20% 는 팔 · 옷이 가장자리에 닿을 수 있어 80% 높이의 색을 그대로 잇는다. 못 읽으면 CSS 기본색.
+  function tint16(t, im) {
+    try {
+      var w = im.naturalWidth, h = im.naturalHeight, N = 10; if (!w || !h) return;
+      var c = document.createElement('canvas'); c.width = 2; c.height = N;
+      var x = c.getContext('2d');
+      x.drawImage(im, 0, 0, 2, h * .8, 0, 0, 1, N); x.drawImage(im, w - 2, 0, 2, h * .8, 1, 0, 1, N);
+      var d = x.getImageData(0, 0, 2, N).data;
+      function grad(col) {
+        var st = [], i, k;
+        for (i = 0; i < N; i++) { k = (i * 2 + col) * 4; st.push('rgb(' + d[k] + ',' + d[k + 1] + ',' + d[k + 2] + ') ' + (((i + .5) / N) * 80).toFixed(1) + '%'); }
+        return 'linear-gradient(180deg,' + st.join(',') + ')';
+      }
+      t.style.background = grad(0) + ' left top / 51% 100% no-repeat, ' + grad(1) + ' right top / 51% 100% no-repeat';
+    } catch (e) {}
   }
 
   /* ---------------- 큰 사진 ---------------- */

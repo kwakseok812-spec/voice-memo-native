@@ -29,6 +29,8 @@
   var POSE = { listen: 'note', think: 'clip', talk: 'guide', idle: 'guide' };   // ② 상태별 허리 위 자세 그림
   var host = null, vids = [], cur = -1, state = 'idle', on = false, lastTalk = '', loopT = null, token = 0, shownKind = '';
   var HOLD_MAX = 1000;               // 밑에 깔아 둔 영상을 치우는 안전망(ms) — 평소에는 새 영상이 다 올라온 때(transitionend)에 치운다
+  var talkPick = '';                 // O-1298: 말하기를 시작할 때 고른 22/23번 그림 주소(그 말하는 동안은 그대로 · 없으면 '' = 지금처럼 guide)
+  var p16Use = false, p16Outfit = '';  // O-1298: 이번 통화에서 22/23을 쓰는가(통화 시작 때 · 옷이 바뀔 때만 정한다 — 도중에 받아져도 바꾸지 않는다) · 그때의 옷
   var held = null, heldT = null, heldOff = null;     // 짧게 넘기는 동안 밑에 깔아 둔(멈춘) 나가는 영상 · 안전망 타이머 · 걸어 둔 「다 올라옴」 듣기를 떼는 함수
   function $(id) { return document.getElementById(id); }
   function calm() { try { return !window.KChar || !KChar.motionOn() || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return true; } }
@@ -63,6 +65,8 @@
   // 정지 그림 고르기: 포스터 → 허리 위 자세 그림 → 전신 위쪽 절반 → 얼굴 사진
   function paintStill(st, set) {
     var K = window.KChar; if (!K) return;
+    // O-1298: 말하는 중 + 말하는 세로 영상이 없을 때만 22/23번(번갈아). 영상이 있는 옷·움직임 끔이 아닌 때는 영상 밑그림이라 건드리지 않는다
+    if (st === 'talk' && talkPick && !(set && set.talk && set.talk.length && !calm() && (host._fail || 0) < 3)) { showStill('p16', talkPick, 'p16'); return; }
     if (set && set.poster) { showStill('poster', set.poster); return; }
     var p = K.poseUrl ? K.poseUrl(POSE[st] || 'guide') : '';
     if (p) { showStill('pose', p, POSE[st] || 'guide'); return; }
@@ -70,6 +74,16 @@
     if (fb) { showStill('full', fb); return; }
     showStill('face', K.exprUrl('smile', null, false, true));
   }
+  function outfitId() { try { var o = window.KChar && KChar.outfit && KChar.outfit(); return (o && o.id) || ''; } catch (e) { return ''; } }
+  function decideP16() {
+    p16Outfit = outfitId(); talkPick = ''; p16Use = false;
+    try {
+      if (!window.KPose || !p16Outfit) return;
+      p16Use = KPose.callReady(p16Outfit);
+      if (!p16Use) KPose.prefetchCall(p16Outfit);        // 이번 통화는 지금 그림 · 다음 통화를 위해 받아 둔다
+    } catch (e) { p16Use = false; }
+  }
+  function pickTalk() { try { talkPick = (p16Use && window.KPose) ? KPose.nextTalkUrl() : ''; } catch (e) { talkPick = ''; } }
   function clearLoop() { if (loopT) { clearTimeout(loopT); loopT = null; } }
   // 밑에 깔아 둔 나가는 영상을 치운다(흐려지는 시간 없이 바로 — 이미 새 영상이 다 덮었다)
   function dropHeld() {
@@ -144,6 +158,7 @@
     if (!on) { state = st; return; }
     if (st === state && cur >= 0) return;                  // 같은 상태 — 지금 도는 것을 그대로
     var prev = state; state = st;
+    if (st === 'talk' && prev !== 'talk') pickTalk();
     // 생각하는 모습이 따로 없는 옷(듣는 모습을 같이 쓴다): 듣는 중 ↔ 답하는 중 사이에는 지금 도는 듣는 영상을 끊지 않고 그대로 둔다(처음부터 다시 틀지 않는다)
     if (cur >= 0 && st !== 'talk' && prev !== 'talk' && host && host.classList.contains('vid')) {
       var K = window.KChar, set = (K && K.callSet) ? K.callSet() : null;
@@ -152,14 +167,18 @@
     startState(st, false, true);                           // 짧게 넘기는 것은 여기(상태가 바뀔 때)뿐
   }
   function start(st) {
-    on = true; state = st || state || 'idle'; if (host) host._fail = 0; startState(state, false);
+    on = true; state = st || state || 'idle'; if (host) host._fail = 0; decideP16(); if (state === 'talk') pickTalk(); startState(state, false);
     // 통화를 시작했는데 지금 입은 옷의 세로 영상을 아직 못 받았으면(앱을 켤 때 연결이 끊겼던 경우 등) 지금 받기 시작한다.
     // 받는 대로 refresh() 가 그림 → 포스터 → 영상으로 바꿔 준다. 꾸미기를 열 때와 같은 길(목록은 1분에 한 번만 새로 본다 · 데이터 절약 모드면 영상은 받지 않는다).
     try { var K = window.KChar; if (K && K.assets && K.assets.ensureThumbs && !(K.callSet && K.callSet())) K.assets.ensureThumbs(); } catch (e) {}
   }
   function stop() { on = false; token++; stopVideos(); }
   // 옷·머리를 바꿨거나 서버 자산을 다 받았을 때: 지금 상태를 새 자산으로 다시
-  function refresh() { if (on) startState(state, false); }
+  function refresh() {
+    if (!on) return;
+    if (outfitId() !== p16Outfit) { decideP16(); if (state === 'talk') pickTalk(); }   // O-1298: 통화 중 옷이 바뀌면 곧바로 새 옷 기준(받아 둔 것이 있으면 그 그림, 없으면 지금 그림)
+    startState(state, false);
+  }
   if (window.KChar) { try { KChar.onChange(refresh); } catch (e) {} }
   document.addEventListener('visibilitychange', function () { if (!on) return; if (document.hidden) stopVideos(); else startState(state, false); });
   window.KCall = { start: start, stop: stop, sync: sync, refresh: refresh, active: function () { return on; },

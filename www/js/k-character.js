@@ -558,6 +558,7 @@
     });
   }
   function kaFetchFile(name) {
+    if (window.KPose && KPose.owns(name)) return KPose.fetchFile(name);       // O-1298: 추가 자세 그림은 드라이브에서(서버 목록·kassets 와 무관)
     var S = window.KStore; if (!S || !ka.m || !ka.m.base) return Promise.resolve(false);
     if (S.has(name)) return S.load([name]).then(function (r) { return r.length > 0; });
     if (ka.busy[name]) return ka.busy[name];
@@ -652,6 +653,7 @@
    *   새 목록의 묶음(next)이 지금 쓰는 묶음(eff)과 다르면: KA_NEXT_FIRST 'on' = 위 (O-0551) · 'off' = 새 파일을 다 받은 뒤에 바꾼다. */
   function ensureOutfit(id, opt) {
     opt = opt || {};
+    try { if (window.KPose) KPose.prefetchCall(id); } catch (e) {}                  // O-1298: 음성 대화용 22 · 23번 그림을 뒤에서 받아 둔다(못 받아도 통화는 지금처럼)
     if (!ka.m || !window.KStore) return Promise.resolve(false);
     var next = null; (ka.m.outfits || []).forEach(function (e) { if (e && e.id === id) next = e; });
     if (!next) return Promise.resolve(false);
@@ -750,7 +752,7 @@
     var keep = {};
     Object.keys(ka.eff).forEach(function (id) { kaNames(ka.eff[id]).forEach(function (n) { keep[n] = 1; }); });
     (ka.m.outfits || []).forEach(function (e) { kaNames(e).forEach(function (n) { keep[n] = 1; }); });
-    var drop = S.names().filter(function (n) { return !keep[n]; });
+    var drop = S.names().filter(function (n) { return !keep[n] && !(window.KPose && KPose.owns(n)); });   // O-1298: 추가 자세 그림은 KPose 가 따로 정리한다
     if (drop.length) S.del(drop);
   }
   // 새 목록을 받아들인다: 처음 보는 옷은 바로 새 묶음, 이미 쓰던 옷은 그대로 두고(입었을 때 새 파일을 다 받으면 바뀐다) 없어진 옷은 뺀다
@@ -861,9 +863,10 @@
   function uniq(a) { return a.filter(function (n, i, x) { return n && x.indexOf(n) === i; }); }
   function nameOf(ref) { return isKs(ref) ? ref.slice(3) : ''; }
   function jobCalc(j) {
-    var S = window.KStore, by = (ka.m && ka.m.bytes) || {}, bytes = j.names.every(function (n) { return by[n] > 0; });
+    var S = window.KStore, by = (ka.m && ka.m.bytes) || {}, size = function (n) { return by[n] > 0 ? by[n] : (window.KPose && KPose.owns(n) ? KPose.sizeGuess : 0); };   // O-1298: 추가 자세 작은 판은 목록에 크기가 없어 평균값(용량 기준 진행률 유지)
+    var bytes = j.names.every(function (n) { return size(n) > 0; });
     var tot = 0, got = 0, d = 0;
-    j.names.forEach(function (n) { var x = bytes ? by[n] : 1; tot += x; if (S && S.url(n)) { got += x; d++; } });
+    j.names.forEach(function (n) { var x = bytes ? size(n) : 1; tot += x; if (S && S.url(n)) { got += x; d++; } });
     return { total: j.names.length, done: d, w: got, wt: tot };
   }
   function jobTouch(j) { var c = jobCalc(j); if (c.w > j.w) { j.w = c.w; j.last = Date.now(); } return c; }
@@ -912,6 +915,7 @@
     (o.bowAlt || []).forEach(function (b, i) { vid('bow' + (i + 2), '인사 ' + (i + 2), b.video, b.poster); });
     vid('idle', '평소', o.idle, ''); vid('talk', '말하기', o.talk, '');
     var sr = showRefs(o); vid('show', '패션쇼', sr.show, sr.showPoster);
+    if (window.KPose) { try { KPose.items(id).forEach(function (q) { out.push(q); }); } catch (e) {} }   // O-1298 추가 자세 16장(드라이브) — 기존 칸 뒤에만 붙는다(스위치 GAL_POSE16 · 목록에 없으면 0장)
     return out;
   }
   function galUrl(id, ref) { var o = findOutfit(id); return (o && ref) ? url(o, ref) : ''; }
@@ -919,11 +923,18 @@
   // 사진만 차례로 받는다(한 번에 하나). 연달아 2개 못 받으면 멈춘다(끊긴 연결에서 파일마다 45초씩 기다리지 않게) → 「받지 못했습니다 · 다시 받기」
   function galEnsure(id, onEach) {
     var key = 'gal:' + id, all = uniq(galItems(id).filter(function (i) { return i.kind === 'img'; }).map(function (i) { return nameOf(i.ref); })), j = jobs[key];
-    if (j && j.state === 'run' && j.p) return j.p;
+    if (j && j.state === 'run' && j.p) {
+      // O-1298: 받는 도중에 추가 자세 16장의 목록이 도착했으면, 옛 작업에는 새 이름이 없다 — 새 것은 바로 받기 시작하고, 옛 작업이 끝나면 빠진 것까지 다시 한 번 돈다
+      var more = galNeed(all.filter(function (n) { return j.names.indexOf(n) < 0; }));
+      if (!more.length) return j.p;
+      try { if (window.KPose) KPose.warm(more); } catch (e) {}
+      return j.p.then(function () { return galEnsure(id, onEach); });
+    }
     j = jobBegin(key, all);
     var need = galNeed(all);
     if (!need.length) { j.state = 'ok'; return Promise.resolve(true); }
     j.state = 'run';
+    try { if (window.KPose) KPose.warm(need); } catch (e) {}                         // O-1298: 추가 자세 그림은 3개씩 함께 받기 시작(순서대로 기다리는 아래 줄과 같은 약속을 쓴다)
     j.p = (ka.m ? Promise.resolve() : kaFetchManifest(true)).then(function () {
       var fails = 0;
       return need.reduce(function (pr, n) {
@@ -1446,7 +1457,7 @@
     assetsReady: assetsReady, bowState: bowState, callSet: callSet,
     greet: { plan: greetPlan, ensure: greetEnsure, info: greetInfo },   // O-1050 케이 인사 전체보기
     show: { plan: showPlan, ensure: ensureShow, has: function (id) { var o = findOutfit(id); return !!(o && showRefs(o).show); } },   // v9.19(O-0557) 케이 패션쇼
-    gallery: { items: galItems, url: galUrl, ensure: galEnsure, fetch: galFetch, oneKey: galOneKey, hqUrl: function (it) { var n = it && nameOf(it.hq); return (n && window.KStore) ? KStore.url(n) : ''; }, failText: jobFailText },   // O-0987 옷 사진 보기(k-gallery.js)
+    gallery: { items: galItems, prepare: function (id) { return window.KPose ? KPose.prepare(id) : Promise.resolve(false); }, url: galUrl, ensure: galEnsure, fetch: galFetch, oneKey: galOneKey, hqUrl: function (it) { var n = it && nameOf(it.hq); return (n && window.KStore) ? KStore.url(n) : ''; }, failText: jobFailText },   // O-0987 옷 사진 보기(k-gallery.js)
     assets: { state: function () { return ka.state; }, refresh: function () { return kaFetchManifest(true); }, ensureOutfit: ensureOutfit, ensureThumbs: ensureThumbs, listReady: listReady,
               wanting: function () { return ka.want; }, saveData: saveData,
               progress: progress, config: kaConfig,                       // O-0987 받기 진행(막대 + 퍼센트) · 스위치 연결

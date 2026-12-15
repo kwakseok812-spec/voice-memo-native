@@ -1824,6 +1824,9 @@ html[data-style="light"] .ksc.hcheer.cut .kfig{filter:drop-shadow(0 10px 18px rg
 .kcall[data-kind="pose"] .kcall-still{inset:auto;left:50%;top:10.5%;width:auto;height:61%;transform:translateX(-50%);object-fit:contain;
   -webkit-mask-image:linear-gradient(180deg,#000 86%,transparent 100%);mask-image:linear-gradient(180deg,#000 86%,transparent 100%)}   /* 허리에서 잘린 선이 보이지 않게 아래 끝을 흐린다 */
 .kcall[data-kind="pose"][data-pose="guide"] .kcall-still{left:56%}      /* 안내 손짓은 손이 왼쪽으로 뻗어 있어 몸을 조금 오른쪽에 둔다 */
+/* O-1298 추가 자세 22/23번(배경 있는 사진): 화면을 덮고 위에 맞추며, 아래 끝은 배경색으로 흐려져 자막 밑과 이어진다 */
+.kcall[data-kind="p16"]{background:#D7CCCA}
+.kcall[data-kind="p16"] .kcall-still{object-fit:cover;object-position:50% 0;-webkit-mask-image:linear-gradient(180deg,#000 84%,transparent 100%);mask-image:linear-gradient(180deg,#000 84%,transparent 100%)}
 /* ③ 전신 사진의 위쪽 절반 */
 .kcall[data-kind="full"] .kcall-still{height:190%;object-position:50% 0;top:-2%}
 .kcall[data-kind="full"]{background:#D2C7C3}
