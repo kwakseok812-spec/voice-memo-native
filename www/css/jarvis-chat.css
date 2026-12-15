@@ -238,3 +238,10 @@ html[data-fs] #jarvisView .jv-workbar{font-size:calc(13.5px * var(--fsx))}
   #jarvisView .jv-bar-in{gap:5px}
   #jarvisView .jv-attach{width:42px; height:46px; border-radius:14px}
 }
+/* O-1331 그림 미리보기 칩 · 끌어다 놓기 표시 */
+#jarvisView .jv-chip.has-thumb{padding-left:4px}
+#jarvisView .jv-thumb{width:44px; height:44px; object-fit:cover; border-radius:10px; flex:0 0 auto; margin-right:8px; background:rgba(127,127,127,.18)}
+#jarvisView.jv-dropping{outline:3px dashed var(--accent, #1aa59a); outline-offset:-8px}
+#jarvisView.jv-dropping::after{content:"여기에 놓으면 붙어요"; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); padding:14px 22px; border-radius:16px; font-size:16px; font-weight:700; background:rgba(0,0,0,.72); color:#fff; pointer-events:none; z-index:50}
+@media (prefers-reduced-motion: no-preference){ #jarvisView .jv-thumb{animation:jvThumbIn .18s ease-out} }
+@keyframes jvThumbIn{from{transform:scale(.85); opacity:0} to{transform:scale(1); opacity:1}}

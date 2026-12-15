@@ -26,7 +26,7 @@
     chat:   { input: 'chatInput',   send: 'chatSend',   attach: 'chatAttach',   cam: 'chatCam', hint: '메시지 입력', opus: true },
     locker: { input: 'lockerInput', send: 'lockerSend', attach: 'lockerAttach', cam: null,      hint: '여기에 글을 쓰거나 파일을 올리십시오' },
     idea:   { input: 'ideaInput',   send: 'ideaSend',   attach: null,           cam: null,      hint: '떠오른 생각을 적어 주십시오' },   // v5.5 아이디어 수첩
-    jarvis: { input: 'jvInput',     send: 'jvSend',     attach: 'jvAttach',     cam: null,      hint: '자비스에게 말하기' },   // O-1119 v10.62 자비스 방(없으면 wire 가 아무것도 안 함)
+    jarvis: { input: 'jvInput',     send: 'jvSend',     attach: 'jvAttach',     cam: 'jvCam',      hint: '자비스에게 말하기' },   // O-1119 v10.62 자비스 방(없으면 wire 가 아무것도 안 함)
     credit: { input: 'crInput',   send: 'crSend',   attach: 'crAdd',       cam: null,      get hint() { return ((global.CreditChat && global.CreditChat.NAME) || '리저브') + '에게 물어보기'; } }   // O-1321 v10.74 크레딧 방 — 케이 채팅과 같은 네이티브 입력 바(웹 textarea 한글 조합 씹힘 회피). 없으면 wire 가 아무것도 안 함
   };
   var current = null;      // 현재 열려 있는 입력 대상('chat' | 'locker')
@@ -146,7 +146,7 @@
         quote: quote,                                                          // (O-0545) { label, text } 또는 null(옛 APK 는 무시)
         target: target, text: ta.value || '', hint: nativeHintFor(target, m),
         colors: readColors(target),
-        hasAttach: !!(m.attach && el(m.attach)), hasCamera: !!m.cam,      // O-1322: 웹에 그 단추가 있을 때만 [＋](자비스 방은 문서 올리기 스위치가 꺼져 있으면 단추가 없다)
+        hasAttach: !!(m.attach && el(m.attach)), hasCamera: !!(m.cam && (target !== 'jarvis' || el(m.cam))),      // O-1322: 웹에 그 단추가 있을 때만 [＋](자비스 방은 문서 올리기 스위치가 꺼져 있으면 단추가 없다)
         hasOpus: !!m.opus,                                                     // v5.8
         opusOn: !!(m.opus && global.SmartOpus && global.SmartOpus.get()),
         textSize: Math.round(16 * ((global.SmartFont && global.SmartFont.scale && global.SmartFont.scale()) || 1) * 10) / 10   // v8.4 글자 크기(옛 APK는 무시 → 16)
@@ -262,7 +262,7 @@
     if (!current) return;
     var m = MAP[current];
     if (!m.cam) return;
-    pickNative('chatCam', 'image/*', el(m.cam));
+    pickNative(current === 'jarvis' ? 'jarvis' : 'chatCam', 'image/*', el(m.cam));   // O-1331: 자비스 방 카메라 단추는 사진 고르기 창(웹 입력 jvCam 은 capture 로 카메라가 바로 열린다)
   });
 
   // 네이티브 입력 바 닫힘 → 웹 하단 바 복원 + 안 보낸 초안을 웹 입력창으로 되돌려 저장(이어쓰기)

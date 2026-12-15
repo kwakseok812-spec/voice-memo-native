@@ -50,12 +50,30 @@
   var UX = 'off';                 // O-1330: 쓰기 편하게(모델 고르기를 입력 줄 위로 · 맨 아래로 단추 · 복사 · 오래 걸릴 때 그만두기 · 연결 끊김 안내). app.js 의 JARVIS_UX — 'off' 면 v10.76 과 똑같다
   var UX_SLOW_S = 90, UX_SLOW_DEEP_S = 180;   // O-1330: 이만큼 기다려도 안 끝나면 [기다리기 그만두기]를 보여 준다(빠름 / 깊게)
   var LINK_DOWN_TX = '1호관 컴퓨터와 연결이 끊겼어요. 컴퓨터가 꺼져 있거나 인터넷이 불안정할 수 있어요';
-  var ATTACH_EXT = { docx: '워드 문서', xlsx: '엑셀 문서', pptx: '파워포인트', hwpx: '한글 문서', hwp: '한글 문서', pdf: 'PDF' };
-  var ATTACH_MAX = 3;             // PC 응답기 UPLOAD_MAX 와 같다
+  var UPFMT = 'off';              // O-1331: 올리기 형식 확대(그림·글 파일·옛 오피스·오픈 문서·zip). app.js 의 JARVIS_UPFMT — 'off' 면 v10.78 과 똑같다(6형식·3개)
+  var ATTACH_EXT = { docx: '워드 문서', xlsx: '엑셀 문서', pptx: '파워포인트', hwpx: '한글 문서', hwp: '한글 문서', pdf: 'PDF' };      // 예전 6형식(UPFMT='off')
+  /* 새 형식표 — PC 쪽 jarvis_hands\upload_kinds.py 와 같은 목록이어야 한다(앱이 먼저 거르고 PC 가 한 번 더 검사한다) */
+  var ATTACH_KINDS = {
+    png: 'PNG 그림', jpg: 'JPG 사진', jpeg: 'JPG 사진', webp: 'WEBP 그림', gif: 'GIF 그림', bmp: 'BMP 그림', heic: 'HEIC 사진', heif: 'HEIC 사진', tif: 'TIFF 그림', tiff: 'TIFF 그림',
+    docx: '워드 문서', xlsx: '엑셀 문서', pptx: '파워포인트', hwpx: '한글 문서', hwp: '한글 문서', pdf: 'PDF', doc: '워드 문서(옛 형식)', xls: '엑셀 문서(옛 형식)', ppt: '파워포인트(옛 형식)',
+    odt: '오픈 문서(글)', ods: '오픈 문서(표)', odp: '오픈 문서(발표)',
+    txt: '글 파일', md: '마크다운', csv: '표(CSV)', tsv: '표(TSV)', json: 'JSON', xml: 'XML', html: '웹 문서', htm: '웹 문서', rtf: '서식 있는 글(RTF)', log: '기록 파일',
+    yaml: 'YAML', yml: 'YAML', ini: '설정 글', srt: '자막', tex: 'TeX', bib: '문헌 목록', zip: '묶음(ZIP)',
+    css: '스타일 시트', sql: 'SQL 글', py: '파이썬 코드', js: '자바스크립트 코드', ts: '타입스크립트 코드', jsx: '코드', tsx: '코드', java: '자바 코드', c: 'C 코드', h: 'C 머리글', cpp: 'C++ 코드', hpp: 'C++ 머리글', cs: 'C# 코드', go: 'Go 코드', rs: 'Rust 코드',
+    sh: '셸 스크립트', bat: '배치 파일(글로만 읽음)', cmd: '배치 파일(글로만 읽음)', ps1: '파워셸(글로만 읽음)', vbs: '스크립트(글로만 읽음)', reg: '레지스트리 글(글로만 읽음)', php: 'PHP 코드', rb: '루비 코드', kt: '코틀린 코드', swift: '스위프트 코드', lua: 'Lua 코드', r: 'R 코드', pl: '펄 코드', dart: 'Dart 코드', vue: '코드', svelte: '코드', scss: '스타일 시트', less: '스타일 시트',
+    markdown: '마크다운', jsonl: 'JSON 줄', cfg: '설정 글', conf: '설정 글', toml: 'TOML', properties: '설정 글', env: '설정 글', sub: '자막', ass: '자막', vtt: '자막', lrc: '가사', nfo: '글 파일', text: '글 파일', tab: '표', rst: '문서 글', adoc: '문서 글', ipynb: '주피터 노트'
+  };
+  var IMG_EXT = { png: 1, jpg: 1, jpeg: 1, webp: 1, gif: 1, bmp: 1, heic: 1, heif: 1, tif: 1, tiff: 1 };
+  var BLOCKED_EXT = { exe: 1, dll: 1, msi: 1, scr: 1, com: 1, pif: 1, lnk: 1, jar: 1, apk: 1, msp: 1, cpl: 1, sys: 1, drv: 1, app: 1, dmg: 1, iso: 1, vhd: 1, wsf: 1, hta: 1 };   // 프로그램(실행 파일)만 거절(PC 를 지키는 최소선). 코드·설정·스크립트 글은 글로만 읽으니 올릴 수 있다
+  var IMG_EDGE = 2048;            // 그림은 긴 변을 이만큼으로 줄여 올린다(올리는 시간·PC 읽기 속도)
+  var IMG_KEEP_BYTES = 5 * 1048576;   // 이보다 작고 긴 변도 IMG_EDGE 이하인 PNG·JPG 는 원본 그대로
+  var ATTACH_TOTAL_MB = 80;       // 한 번에 올리는 전체 크기 상한
+  var ATTACH_MAX = 3;             // 예전 한도(UPFMT='off'). 새 한도는 attachMax() — PC 응답기 upload_max_files 와 같다
   var ATTACH_MAX_MB = 40;         // PC 는 60MB 까지 받지만, 서버(무료 판) 한 파일 50MB 한도와 큰 파일 드라이브 경로(40MB 초과)를 피해 앱은 40MB 로 거른다
   var WORK_TTL_MS = 12 * 3600000; // 문서 작업 이어가기 유지 시간
   var DEFAULT_WORK_TEXT = '올린 파일을 읽고 무엇이 들어 있는지 알려 주세요.';
   var INTRO_ATTACH_LINE = '[＋]로 올린 문서(워드·엑셀·PPT·한글·PDF)를 읽고, 사본으로 고쳐 드릴 수 있어요. 지우지는 않아요.';
+  var INTRO_UPFMT_LINE = '[＋]로 사진·그림, 워드·엑셀·PPT·한글·PDF, 메모장·글·표·코드 파일, zip 을 올리면 읽어 드려요. 그림은 안의 글자를 읽어요(틀릴 수 있어요). 문서는 사본으로 고쳐 드려요. 지우지는 않아요.';
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
@@ -218,13 +236,19 @@
   /* ---- O-1322 문서 올리기: 순수 함수 ---- */
   function fmtSize(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
   function extOf(name) { var m = /\.([A-Za-z0-9]{1,8})$/.exec(String(name || '')); return m ? m[1].toLowerCase() : ''; }
-  function attachLabel(name) { return ATTACH_EXT[extOf(name)] || '파일'; }
+  function attachTable() { return UPFMT === 'on' ? ATTACH_KINDS : ATTACH_EXT; }
+  function attachMax() { return UPFMT === 'on' ? 5 : ATTACH_MAX; }
+  function isImage(name) { return UPFMT === 'on' && !!IMG_EXT[extOf(name)]; }
+  function attachLabel(name) { return attachTable()[extOf(name)] || (UPFMT === 'on' ? '글 파일(내용 확인)' : '파일'); }
   /* 붙이기 전 검사: 문제 없으면 '' , 있으면 안내 글. have = 이미 붙인 것 [{name,size}] */
   function attachProblem(f, have, maxMb) {
     var nm = String((f && f.name) || '파일'), ext = extOf(nm), mb = maxMb || ATTACH_MAX_MB, size = Number(f && f.size) || 0;
-    if (!ATTACH_EXT[ext]) return nm + ': 워드·엑셀·파워포인트·한글·PDF 파일만 올릴 수 있어요.';
+    if (!attachTable()[ext] && !(UPFMT === 'on' && !BLOCKED_EXT[ext])) {      // 새 형식: 모르는 확장자·확장자 없음은 PC 가 내용을 보고 글이면 읽는다
+      if (UPFMT === 'on' && BLOCKED_EXT[ext]) return nm + ': 실행 파일 종류는 올릴 수 없어요(컴퓨터를 지키려고 막아 둔 거예요).';
+      return nm + ': ' + (UPFMT === 'on' ? '읽을 수 없는 종류예요. 사진·워드·엑셀·파워포인트·한글·PDF·글 파일·zip 을 올릴 수 있어요.' : '워드·엑셀·파워포인트·한글·PDF 파일만 올릴 수 있어요.');
+    }
     if (have.some(function (x) { return x.name === nm && x.size === size; })) return nm + ': 이미 붙였어요.';
-    if (have.length >= ATTACH_MAX) return '한 번에 ' + ATTACH_MAX + '개까지만 붙일 수 있어요.';
+    if (have.length >= attachMax()) return '한 번에 ' + attachMax() + '개까지만 붙일 수 있어요.';
     if (size <= 0) return nm + ': 빈 파일이에요.';
     if (size > mb * 1048576) return nm + ': 파일이 너무 커요(' + fmtSize(size) + '). ' + mb + 'MB까지 올릴 수 있어요.';
     return '';
@@ -254,7 +278,7 @@
     return JSON.stringify(o);
   }
 
-  var Pure = { fmtSize: fmtSize, extOf: extOf, attachProblem: attachProblem, shortName: shortName, attachLabel: attachLabel, workCtxFrom: workCtxFrom, workNote: workNote,
+  var Pure = { _setUpfmt: function (v) { UPFMT = v === 'on' ? 'on' : 'off'; }, attachMax: attachMax, isImage: isImage, fmtSize: fmtSize, extOf: extOf, attachProblem: attachProblem, shortName: shortName, attachLabel: attachLabel, workCtxFrom: workCtxFrom, workNote: workNote,
                esc: esc, uuid: uuid, estTokens: estTokens, buildHistory: buildHistory, usage: usage, progressText: progressText, stateInfo: stateInfo,
                errInfo: errInfo, parseRes: parseRes, fmt: fmt, BUDGET_TOK: BUDGET_TOK, MAX_Q_CHARS: MAX_Q_CHARS };
   global.JarvisPure = Pure;
@@ -437,7 +461,7 @@
     el.log.innerHTML = h;
   }
   function introHtml() {
-    var h = '<div class="jv-row j"><span class="jv-av" aria-hidden="true"></span><div class="jv-b j">안녕하세요, 대표님. 무엇이든 말씀하세요.<br>요약·번역·초안·아이디어 정리를 잘해요.<br>' + esc(ATTACH === 'on' ? INTRO_ATTACH_LINE : (INTRO_USE_WORK ? INTRO_WORK_LINE : INTRO_FILES_LINE)) + '</div></div>';
+    var h = '<div class="jv-row j"><span class="jv-av" aria-hidden="true"></span><div class="jv-b j">안녕하세요, 대표님. 무엇이든 말씀하세요.<br>요약·번역·초안·아이디어 정리를 잘해요.<br>' + esc(ATTACH === 'on' ? (UPFMT === 'on' ? INTRO_UPFMT_LINE : INTRO_ATTACH_LINE) : (INTRO_USE_WORK ? INTRO_WORK_LINE : INTRO_FILES_LINE)) + '</div></div>';
     if (!S.introSeen) {
       h += '<div class="jv-note" id="jvNote"><b>알아 두세요</b>이 대화는 클로드를 거치지 않고 자비스가 직접 답해요. 글은 스마트비서 서버(우체통)를 잠깐 지나가고, 바로 지우도록 되어 있어요. 걸러 주지 않는 AI라서 답은 직접 확인해 주세요.<br>' + esc(X && X.noteLine ? X.noteLine() : '키보드의 마이크를 누르면 글을 말로 적을 수 있어요.') + (ATTACH === 'on' ? '<br>' + esc('올린 문서는 컴퓨터가 받으면 서버 사본을 바로 지워요.') : '') + (MEMORY_NOTE_ON ? '<br>' + esc(MEMORY_NOTE) : '') + '<button type="button" class="jv-act main" data-act="seen">알겠어요</button></div>';
     }
@@ -602,7 +626,8 @@
     if (!el.chips) return;
     el.chips.hidden = !ATT.length;
     el.chips.innerHTML = ATT.map(function (f, i) {
-      return '<span class="jv-chip"><span class="jv-chip-t"><b>' + esc(f.name) + '</b><small>' + esc(attachLabel(f.name) + ' · ' + fmtSize(f.size)) + '</small></span><button type="button" data-rm="' + i + '" aria-label="빼기">×</button></span>';
+      var th = f.thumb ? '<img class="jv-thumb" alt="" src="' + esc(f.thumb) + '">' : '';
+      return '<span class="jv-chip' + (th ? ' has-thumb' : '') + '">' + th + '<span class="jv-chip-t"><b>' + esc(f.name) + '</b><small>' + esc(attachLabel(f.name) + ' · ' + fmtSize(f.size) + (f.note ? ' · ' + f.note : '')) + '</small></span><button type="button" data-rm="' + i + '" aria-label="빼기">×</button></span>';
     }).join('');
     if (el.input && root) paintTop();
   }
@@ -612,21 +637,68 @@
     el.work.hidden = !on;
     el.work.innerHTML = on ? '<span>문서 작업 중 · 이어서 말하면 같은 문서로 해요</span><button type="button" data-wend="1">끝내기</button>' : '';
   }
+  /* O-1331 그림 손질: 폰 사진은 긴 변 2048px 로 줄여 JPEG 로 올린다(작은 PNG·JPG 는 원본 그대로, HEIC 는 폰이 열 수 있으면 JPEG 로, 못 열면 원본을 PC 가 바꾼다).
+   * 반환 Promise<{blob, name, size, thumb, note, converted}> — 실패해도 원본을 그대로 돌려준다. */
+  function prepImage(file) {
+    var keep = { blob: file, name: file.name, size: file.size, thumb: '', note: '', converted: false };
+    return new Promise(function (resolve) {
+      var url, img = new Image(), done = function (v) { try { URL.revokeObjectURL(url); } catch (e) {} resolve(v); };
+      try { url = URL.createObjectURL(file); } catch (e) { resolve(keep); return; }
+      img.onerror = function () { keep.note = extOf(file.name) === 'heic' || extOf(file.name) === 'heif' ? '컴퓨터가 변환해요' : ''; done(keep); };
+      img.onload = function () {
+        var w = img.naturalWidth || 0, h = img.naturalHeight || 0, long = Math.max(w, h), ext = extOf(file.name);
+        if (!w || !h) return done(keep);
+        var plainKeep = (ext === 'png' || ext === 'jpg' || ext === 'jpeg') && long <= IMG_EDGE && file.size <= IMG_KEEP_BYTES;
+        var tinyOther = (ext === 'gif' || ext === 'webp' || ext === 'bmp') && long <= IMG_EDGE && file.size <= IMG_KEEP_BYTES;
+        var th = function (blob) { try { return URL.createObjectURL(blob); } catch (e) { return ''; } };
+        if (plainKeep || tinyOther) { keep.thumb = th(file); return done(keep); }
+        try {
+          var r = Math.min(1, IMG_EDGE / long), cw = Math.max(1, Math.round(w * r)), ch = Math.max(1, Math.round(h * r));
+          var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+          var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); g.drawImage(img, 0, 0, cw, ch);
+          cv.toBlob(function (b) {
+            if (!b) { keep.thumb = th(file); return done(keep); }
+            var nm = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+            done({ blob: b, name: nm, size: b.size, thumb: th(b), note: (r < 1 ? w + '×' + h + ' → ' + cw + '×' + ch : '') , converted: true });
+          }, 'image/jpeg', 0.88);
+        } catch (e) { done(keep); }
+      };
+      img.src = url;
+    });
+  }
+  var PROC = 0;                   // 그림을 손보는 중인 개수(끝나기 전에는 보내지 않는다)
+  function dropThumb(f) { try { if (f && f.thumb) URL.revokeObjectURL(f.thumb); } catch (e) {} }
   function addFiles(list) {
     var arr = Array.prototype.slice.call(list || []);
     if (!arr.length || ATTACH !== 'on') return;
     var okLines = [], bad = [];
-    arr.forEach(function (f) {
-      var why = attachProblem(f, ATT, ATTACH_MAX_MB);
-      if (why) { bad.push(why); return; }
+    var finish = function () {
+      paintChips();
+      var uniq = bad.filter(function (x, i) { return bad.indexOf(x) === i; });
+      var msg = (okLines.length > 2 ? [okLines.length + '개를 붙였어요'] : okLines).concat(uniq).slice(0, 4).join(' / ');                              // 고른 즉시 유형·크기(못 붙인 것은 이유)
+      if (msg) toast((okLines.length && okLines.length <= 2 ? '붙였어요 · ' : '') + msg, bad.length ? 5000 : 3500);
+      if (okLines.length && isOpen()) setTimeout(toBottom, 60);
+    };
+    var one = function (f) {
+      var have = ATT.map(function (x) { return { name: x.oname || x.name, size: x.osize || x.size }; });
+      var why = attachProblem(f, have, ATTACH_MAX_MB);
+      if (!why && UPFMT === 'on') {
+        var tot = ATT.reduce(function (a, x) { return a + (x.size || 0); }, 0) + (f.size || 0);
+        if (tot > ATTACH_TOTAL_MB * 1048576) why = (f.name || '파일') + ': 한 번에 올리는 크기가 ' + ATTACH_TOTAL_MB + 'MB 를 넘어요. 나눠서 올려 주세요.';
+      }
+      if (why) { bad.push(why); return Promise.resolve(); }
       var nm = shortName(f.name);
-      ATT.push({ blob: f, name: nm, size: f.size });
-      okLines.push((nm !== f.name ? '이름이 길어 줄였어요: ' : '') + nm + ' · ' + attachLabel(f.name) + ' · ' + fmtSize(f.size));
-    });
-    paintChips();
-    var msg = okLines.concat(bad).slice(0, 4).join(' / ');                              // 고른 즉시 유형·크기(못 붙인 것은 이유)
-    if (msg) toast((okLines.length ? '붙였어요 · ' : '') + msg, bad.length ? 5000 : 3500);
-    if (okLines.length && isOpen()) setTimeout(toBottom, 60);
+      var fin = function (x) {
+        if (ATT.length >= attachMax()) { bad.push('한 번에 ' + attachMax() + '개까지만 붙일 수 있어요.'); dropThumb(x); return; }
+        ATT.push({ blob: x.blob, name: x.converted ? shortName(x.name) : nm, size: x.size, oname: f.name, osize: f.size, thumb: x.thumb || '', note: x.note || '' });
+        okLines.push((nm !== f.name ? '이름이 길어 줄였어요: ' : '') + (x.converted ? shortName(x.name) : nm) + ' · ' + attachLabel(f.name) + ' · ' + fmtSize(x.size) + (x.note ? ' (' + x.note + ')' : ''));
+      };
+      if (isImage(f.name)) { PROC++; return prepImage(f).then(function (x) { PROC--; fin(x); }, function () { PROC--; fin({ blob: f, name: f.name, size: f.size }); }); }
+      fin({ blob: f, name: f.name, size: f.size });
+      return Promise.resolve();
+    };
+    if (!arr.some(function (f) { return isImage(f.name); })) { arr.forEach(function (f) { one(f); }); finish(); return; }     // 그림이 없으면 예전처럼 한 번에(바로 칩이 생긴다)
+    arr.reduce(function (p, f) { return p.then(function () { return one(f); }); }, Promise.resolve()).then(finish, finish);
   }
 
   /* =====================================================================
@@ -635,6 +707,7 @@
   function send(text, o) {
     o = o || {};
     text = String(text || '').trim();
+    if (PROC > 0 && o.useAtt) { toast('사진을 손보는 중이에요. 잠깐만 기다려 주세요.'); return false; }     // O-1331
     var files = (ATTACH === 'on' && o.useAtt && ATT.length) ? ATT.slice() : [];     // O-1322: 붙인 문서(보내기 단추로 보낼 때만)
     if (!text && !files.length) return false;
     if (!text) text = DEFAULT_WORK_TEXT;
@@ -666,7 +739,7 @@
     if (o.model) { S.model = o.model; }
     var t = { id: uuid(), tok: uuid(), q: text, a: '', ts: now(), model: o.speak ? '12b' : S.model, st: 'send', prog: '' };   // 말로 한 질문은 늘 빠름(깊게 토글은 그대로 둔다)
     if (o.speak) t.speak = 1;
-    if (files.length) { t.files = files.map(function (f) { return { name: f.name, size: f.size }; }); PEND[t.id] = files; ATT = []; paintChips(); }
+    if (files.length) { t.files = files.map(function (f) { return { name: f.name, size: f.size }; }); PEND[t.id] = files; files.forEach(function (f) { dropThumb(f); f.thumb = ''; }); ATT = []; paintChips(); }
     applyWork(t);
     if (o.heard != null) t.heard = String(o.heard).slice(0, 2000);          // O-1291: 말로 들은 그대로(폰 안에만 · 낱말표에 채울 틀린 말을 모으려고)
     if (o.fixes && o.fixes.length) t.fixes = o.fixes;
@@ -995,7 +1068,7 @@
       '<div class="jv-sh-a"><button type="button" class="jv-act main" data-sh="clear">새 대화 시작</button><button type="button" class="jv-act" data-sh="close">그대로 두기</button></div>');
   }
   function doClear() {
-    S.turns = []; S.cutId = null; S.qhold = ''; S.acks = S.acks.slice(0, 50); S.work = null; ATT = []; PEND = {}; save(true);
+    S.turns = []; S.cutId = null; S.qhold = ''; S.acks = S.acks.slice(0, 50); S.work = null; ATT.forEach(dropThumb); ATT = []; PEND = {}; save(true);
     paintChips(); paintWork();
     renderLog(); paintAll(); toBottom(); toast('새 대화를 시작했어요.');
   }
@@ -1122,6 +1195,7 @@
     if (el.log && el.log.parentNode) el.log.parentNode.insertBefore(qEl, el.log.nextSibling);
     el.q = qEl;
     ATTACH = (c && c.attach === 'on') ? 'on' : 'off';
+    UPFMT = (ATTACH === 'on' && c && c.upfmt === 'on') ? 'on' : 'off';                 // O-1331 올리기 형식 확대(스위치 JARVIS_UPFMT)
     UX = (c && c.ux === 'on') ? 'on' : 'off';
     if (UX === 'on' && !initUx()) UX = 'off';
     FIT = (c && c.fit === 'on' && global.RoomFit && global.RoomFit.isActive && global.RoomFit.isActive()) ? 'on' : 'off';
@@ -1130,7 +1204,8 @@
       var bi2 = root.querySelector('.jv-bar-in'), ft = root.querySelector('.jv-foot');
       if (bi2 && ft) {
         var ab = document.createElement('button'); ab.type = 'button'; ab.id = 'jvAttach'; ab.className = 'iconbtn chatattach jv-attach';
-        ab.setAttribute('aria-label', '문서 붙이기'); ab.title = '문서 붙이기 (워드·엑셀·PPT·한글·PDF, 3개·40MB까지)';
+        ab.setAttribute('aria-label', UPFMT === 'on' ? '사진·문서 붙이기' : '문서 붙이기');
+        ab.title = UPFMT === 'on' ? '사진·문서 붙이기 (그림·워드·엑셀·PPT·한글·PDF·글 파일·zip, 5개까지, 파일마다 40MB)' : '문서 붙이기 (워드·엑셀·PPT·한글·PDF, 3개·40MB까지)';
         ab.innerHTML = '<svg><use href="#i-plus"/></svg>';
         var fi = document.createElement('input'); fi.type = 'file'; fi.id = 'jvFile'; fi.multiple = true; fi.style.display = 'none';
         bi2.insertBefore(ab, bi2.firstChild); bi2.insertBefore(fi, bi2.firstChild);
@@ -1139,8 +1214,30 @@
         ft.parentNode.insertBefore(wk, ft); ft.parentNode.insertBefore(cp, ft);
         el.chips = cp; el.work = wk; el.attach = ab; el.file = fi;
         ab.addEventListener('click', function () { try { fi.click(); } catch (e) {} });
+        if (UPFMT === 'on') {                                                // O-1331: 컴퓨터(웹)판 파일 고르기 창·끌어다 놓기·붙여넣기(Ctrl+V), 폰 카메라 단추
+          var fine = false; try { fine = !!(global.matchMedia && global.matchMedia('(pointer: fine)').matches); } catch (e) {}
+          if (fine) fi.setAttribute('accept', 'image/*,' + Object.keys(ATTACH_KINDS).map(function (k) { return '.' + k; }).join(','));     // 컴퓨터는 고르기 창이 알맞은 것만 보이게(폰은 모두 보이게 둔다 — 기기마다 확장자 필터가 파일을 가려서)
+          var ci = document.createElement('input'); ci.type = 'file'; ci.id = 'jvCam'; ci.accept = 'image/*'; ci.setAttribute('capture', 'environment'); ci.style.display = 'none';
+          bi2.insertBefore(ci, bi2.firstChild);
+          ci.addEventListener('change', function () { addFiles(ci.files); ci.value = ''; });
+          var dropOn = function (on) { root.classList.toggle('jv-dropping', !!on); };
+          var hasFiles = function (ev) { var t = ev.dataTransfer && ev.dataTransfer.types; return !!t && Array.prototype.indexOf.call(t, 'Files') >= 0; };
+          root.addEventListener('dragenter', function (ev) { if (hasFiles(ev)) { ev.preventDefault(); dropOn(true); } });
+          root.addEventListener('dragover', function (ev) { if (hasFiles(ev)) { ev.preventDefault(); try { ev.dataTransfer.dropEffect = 'copy'; } catch (e) {} dropOn(true); } });
+          root.addEventListener('dragleave', function (ev) { if (ev.target === root || !root.contains(ev.relatedTarget)) dropOn(false); });
+          root.addEventListener('drop', function (ev) { if (!hasFiles(ev)) return; ev.preventDefault(); dropOn(false); addFiles(ev.dataTransfer.files); });
+          if (el.input) el.input.addEventListener('paste', function (ev) {
+            var cd = ev.clipboardData, fl = [];
+            if (cd && cd.files && cd.files.length) fl = Array.prototype.slice.call(cd.files);
+            else if (cd && cd.items) Array.prototype.forEach.call(cd.items, function (it) { if (it.kind === 'file') { var f = it.getAsFile(); if (f) fl.push(f); } });
+            if (!fl.length) return;
+            ev.preventDefault();
+            fl = fl.map(function (f, i) { return (f.name && /\.[A-Za-z0-9]{2,5}$/.test(f.name) && f.name !== 'image.png') ? f : new File([f], '붙여넣은 그림' + (fl.length > 1 ? ' ' + (i + 1) : '') + '.' + ((f.type || 'image/png').split('/')[1] || 'png').replace('jpeg', 'jpg'), { type: f.type }); });
+            addFiles(fl);
+          });
+        }
         fi.addEventListener('change', function () { addFiles(fi.files); fi.value = ''; });
-        cp.addEventListener('click', function (ev) { var b = ev.target.closest ? ev.target.closest('button[data-rm]') : null; if (!b) return; ATT.splice(Number(b.getAttribute('data-rm')), 1); paintChips(); });
+        cp.addEventListener('click', function (ev) { var b = ev.target.closest ? ev.target.closest('button[data-rm]') : null; if (!b) return; dropThumb(ATT.splice(Number(b.getAttribute('data-rm')), 1)[0]); paintChips(); });
         wk.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('[data-wend]')) { S.work = null; save(true); paintWork(); toast('문서 작업을 끝냈어요. 이제 그냥 대화해요.'); } });
         global.SmartAttach = global.SmartAttach || {};
         global.SmartAttach.jarvis = function (files) { addFiles(files); };         // 폰 네이티브 입력 바의 [＋](native-input.js)
