@@ -47,6 +47,9 @@
   var GEN_STT_LINE = '회의 녹음을 먼저 옮겨 적느라 영상을 멈췄어요. 끝나면 처음부터 다시 만들어요';
   var ATTACH = 'off';             // O-1322: 문서 올리기. app.js 의 JARVIS_ATTACH 가 init 때 넘겨 준다('off' 면 v10.72 와 똑같다)
   var FIT = 'off';                // O-1322: 좁은 화면 보완(위쪽 띠 접기). app.js 의 ROOM_FIT
+  var UX = 'off';                 // O-1330: 쓰기 편하게(모델 고르기를 입력 줄 위로 · 맨 아래로 단추 · 복사 · 오래 걸릴 때 그만두기 · 연결 끊김 안내). app.js 의 JARVIS_UX — 'off' 면 v10.76 과 똑같다
+  var UX_SLOW_S = 90, UX_SLOW_DEEP_S = 180;   // O-1330: 이만큼 기다려도 안 끝나면 [기다리기 그만두기]를 보여 준다(빠름 / 깊게)
+  var LINK_DOWN_TX = '1호관 컴퓨터와 연결이 끊겼어요. 컴퓨터가 꺼져 있거나 인터넷이 불안정할 수 있어요';
   var ATTACH_EXT = { docx: '워드 문서', xlsx: '엑셀 문서', pptx: '파워포인트', hwpx: '한글 문서', hwp: '한글 문서', pdf: 'PDF' };
   var ATTACH_MAX = 3;             // PC 응답기 UPLOAD_MAX 와 같다
   var ATTACH_MAX_MB = 40;         // PC 는 60MB 까지 받지만, 서버(무료 판) 한 파일 50MB 한도와 큰 파일 드라이브 경로(40MB 초과)를 피해 앱은 40MB 로 거른다
@@ -400,9 +403,12 @@
     if (text) h += '<div class="jv-tx">' + fmt(text) + (t.st === 'wait' || shown < (t.a || '').length ? '<span class="jv-caret" aria-hidden="true"></span>' : '') + '</div>';
     if (t.st === 'send') h += '<div class="jv-prog">' + dots() + '<span>' + (t.files && t.files.length ? '파일을 올리고 보내는 중이에요' : '보내는 중이에요') + '</span></div>';
     else if (t.st === 'wait') {
-      if (t.link === 'down') h += '<div class="jv-prog warn"><span>1호관 연결이 멈춰 있어요. 기다리는 중이에요…</span><button type="button" class="jv-act" data-act="cancel" data-id="' + esc(t.id) + '">취소</button></div>';
+      if (t.link === 'down') h += '<div class="jv-prog warn"><span>' + (UX === 'on' ? esc(LINK_DOWN_TX + '. 기다리는 중이에요…') : '1호관 연결이 멈춰 있어요. 기다리는 중이에요…') + '</span><button type="button" class="jv-act" data-act="cancel" data-id="' + esc(t.id) + '">취소</button></div>';
       else if (t.net) h += '<div class="jv-prog warn"><span>인터넷 연결을 확인하고 있어요…</span></div>';
-      else if (!text || t.prog !== 'writing') h += '<div class="jv-prog">' + dots() + '<span>' + esc(progressText(t.prog || 'received', t.model, (now() - (t.sentAt || t.ts)) / 1000)) + '</span></div>';
+      else if (!text || t.prog !== 'writing') {
+        h += '<div class="jv-prog">' + dots() + '<span>' + esc(progressText(t.prog || 'received', t.model, (now() - (t.sentAt || t.ts)) / 1000)) + '</span></div>';
+        if (UX === 'on' && !t.kind && slowFor(t)) h += '<div class="jv-slow"><span>' + esc(t.model === '35b' ? '깊게는 오래 걸릴 수 있어요.' : '평소보다 오래 걸려요.') + '</span><button type="button" class="jv-act" data-act="cancel" data-id="' + esc(t.id) + '">기다리기 그만두기</button></div>';
+      }
     } else if (t.st === 'err') {
       var e = errInfo(t.code, { modelWanted: t.wanted, msg: t.msg, work: t.op === 'work' });
       h += '<div class="jv-errtx" role="alert">' + esc(e.text) + '</div>';
@@ -417,6 +423,7 @@
     } else if (t.st === 'done' && t.trunc) {
       h += '<div class="jv-errtx">답이 길어서 여기서 멈췄어요.</div><div class="jv-acts"><button type="button" class="jv-act" data-act="more" data-id="' + esc(t.id) + '">이어서</button></div>';
     }
+    if (UX === 'on' && t.st === 'done' && !t.kind && text && shown >= (t.a || '').length) h += '<div class="jv-tools"><button type="button" class="jv-tool" data-act="copy" data-id="' + esc(t.id) + '" aria-label="이 답 복사">복사</button></div>';
     if (t.st === 'done' && t.atts && t.atts.length && !t.kind) h += outsHtml(t);          // O-1322 고친 파일 받기
     h += '</div>';
     return h;
@@ -454,16 +461,16 @@
     var a = activeTurn();
     if (a && a.kind === 'gen' && a.st === 'wait') {
       var gg = a.gen || {};
-      if (a.link === 'down') return { dot: 'warn', text: '1호관 연결이 멈춰 있어요' };
+      if (a.link === 'down') return { dot: 'warn', text: UX === 'on' ? '1호관 컴퓨터와 연결이 끊겼어요 · 꺼져 있을 수 있어요' : '1호관 연결이 멈춰 있어요' };
       return { dot: 'wait', text: (gg.state === 'paused_stt' || a.prog === 'gen_paused_stt') ? '회의 녹음을 먼저 옮기는 중이에요' : progressText(a.prog || 'gen_starting', a.model, 0) };
     }
     if (a && a.st === 'wait') {
-      if (a.link === 'down') return { dot: 'warn', text: '1호관 연결이 멈춰 있어요' };
+      if (a.link === 'down') return { dot: 'warn', text: UX === 'on' ? '1호관 컴퓨터와 연결이 끊겼어요 · 꺼져 있을 수 있어요' : '1호관 연결이 멈춰 있어요' };
       var code = a.prog || 'received';
       return { dot: 'wait', text: progressText(code, a.model, (now() - (a.sentAt || a.ts)) / 1000) };
     }
     if (a) return { dot: 'wait', text: '보내는 중이에요' };
-    if (ST.err) return { dot: 'warn', text: '1호관 연결이 멈춰 있어요. 잠시 뒤 다시 보내 보세요' };
+    if (ST.err) return { dot: 'warn', text: UX === 'on' ? '1호관 컴퓨터와 연결이 끊겼어요 · 꺼져 있거나 인터넷이 불안정할 수 있어요. 잠시 뒤 다시 보내 보세요' : '1호관 연결이 멈춰 있어요. 잠시 뒤 다시 보내 보세요' };
     if (!ST.link) return { dot: 'off', text: '상태를 확인하는 중이에요' };
     return stateInfo(ST.link, S.model);
   }
@@ -490,6 +497,20 @@
       hint = '지금은 ‘' + (run === '35b' ? '깊게’가' : '빠름’이') + ' 켜져 있어요. 바꾸는 데 ' + (S.model === '35b' ? '30~40초' : '15초') + ' 걸려요.';   // 조사: ‘빠름’이 / ‘깊게’가
     if (ST.link && ST.link.window && run && run !== S.model && !busy)
       hint += ' 컴퓨터의 자비스 창이 열려 있어요. 모델을 바꾸면 그 창은 다음 글에서 잠깐 다시 불러와요.';
+    if (UX === 'on') {                                                     // O-1330: 모델 설명은 고르는 단추 바로 옆(입력 줄 위)에, 위 띠에는 따로 알릴 것만
+      var nt = '';
+      if (busy) nt = '답이 끝나면 바꿀 수 있어요';
+      else if (qn > 0) nt = '기다리는 말이 끝나면 바꿀 수 있어요';
+      else if (run && ST.link.state !== 'sleeping' && ST.link.state !== 'off' && run !== S.model) nt = '바꾸는 데 ' + (S.model === '35b' ? '30~40초' : '15초') + ' 걸려요';
+      else if (S.model === '35b') nt = run === '35b' && ST.link && ST.link.state !== 'sleeping' ? '꼼꼼하게 답해요' : '꼼꼼하게 답해요 · 켜는 데 1~2분';
+      else nt = '빠르게 답해요';
+      if (info.dot === 'ok' && (nt === '빠르게 답해요' || nt === '꼼꼼하게 답해요')) nt = '준비됐어요 · ' + nt;        // 준비된 평소 상태는 위 띠를 접고 여기에 한 줄로(위 띠는 할 말이 있을 때만 보인다)
+      if (el.mnote) el.mnote.textContent = nt;
+      hint = (ST.link && ST.link.window && run && run !== S.model && !busy) ? '컴퓨터의 자비스 창이 열려 있어요. 모델을 바꾸면 그 창은 다음 글에서 잠깐 다시 불러와요.' : '';
+      if (el.seg) el.seg.setAttribute('title', nt);
+      root.classList.toggle('jv-hint-on', !!hint);                             // 좁은 화면에서 접어 두던 안내 칸을 이 경우엔 펼쳐 둔다
+      root.classList.toggle('jv-top-ok', info.dot === 'ok' && !hint);          // 위 띠에 알릴 글(자비스 창 안내)이 있으면 띠를 접지 않는다
+    }
     el.hint.textContent = hint;
     var off = ST.link && ST.link.state === 'off';
     var mk = GEN === 'on' && ST.link && ST.link.state === 'making';
@@ -512,7 +533,7 @@
     el.longmsg.style.display = long ? '' : 'none';
     el.newBtn.classList.toggle('hot', long);
   }
-  function paintAll() { paintTop(); paintFoot(); paintQ(); if (X) { try { X.paint(); } catch (e) {} } }
+  function paintAll() { paintTop(); paintFoot(); paintQ(); if (X) { try { X.paint(); } catch (e) {} } if (UX === 'on') updDown(); }
   /* 줄이 멈춰 있을 때(앞 질문이 끝나지 않았거나 오래 기다린 말) 입력 줄 위에 한 줄 + 단추 */
   function paintQ() {
     if (!el.q) return;
@@ -540,6 +561,41 @@
     if (more) revealT = setTimeout(reveal, 45);
   }
   function startReveal() { if (!revealT) revealT = setTimeout(reveal, 45); }
+
+  /* ---- O-1330 쓰기 편하게(스위치 JARVIS_UX) ---- */
+  function slowFor(t) { var e = (now() - (t.sentAt || t.ts)) / 1000; return e > (t.model === '35b' ? UX_SLOW_DEEP_S : UX_SLOW_S); }
+  function updDown() {                                                       // 대화를 한참 올려 읽는 중이면 [↓ 맨 아래로]
+    if (!el || !el.down) return;
+    var de = document.documentElement;
+    el.down.hidden = !(isOpen() && (de.scrollHeight - (window.pageYOffset || de.scrollTop || 0) - window.innerHeight) > 360);
+  }
+  function liveProg(a) {                                                     // 1초마다 새로 그리지 않고 진행 글만 바꾼다(누르는 단추가 다시 그려져 눌림이 씹히는 것을 막는다)
+    var node = el.log.querySelector('[data-t="' + a.id + '-a"] .jv-prog > span:not(.jv-dots)');
+    if (node && a.st === 'wait' && a.prog !== 'writing') node.textContent = progressText(a.prog || 'received', a.model, (now() - (a.sentAt || a.ts)) / 1000);
+    if (!a._slow && slowFor(a)) { a._slow = 1; paintTurn(a); }       // 맨 아래를 보고 있었다면 늘어난 만큼 따라 내려간다
+  }
+  function copyText(s, done) {
+    function fb() { try { var ta = document.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0'; document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); document.body.removeChild(ta); done(!!ok); } catch (e) { done(false); } }
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(s).then(function () { done(true); }, fb); return; } } catch (e) {}
+    fb();
+  }
+  function initUx() {
+    var bar = root.querySelector('.jv-bar-in'); if (!bar || !el.seg) return false;
+    root.classList.add('jv-ux');
+    var row = document.createElement('div'); row.id = 'jvMrow'; row.className = 'jv-mrow';
+    var note = document.createElement('span'); note.id = 'jvMNote'; note.className = 'jv-mnote'; note.setAttribute('aria-live', 'polite');
+    row.appendChild(el.seg); row.appendChild(note);              // 위 띠에 있던 빠름/깊게를 입력 줄 바로 위로(눌러 바꾸는 방식·글자는 그대로)
+    bar.insertBefore(row, bar.firstChild);
+    el.mnote = note;
+    var dn = document.createElement('button'); dn.type = 'button'; dn.id = 'jvDown'; dn.className = 'jv-down'; dn.hidden = true;
+    dn.setAttribute('aria-label', '맨 아래로'); dn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    dn.addEventListener('click', function () { try { window.scrollTo({ top: document.documentElement.scrollHeight, behavior: calm() ? 'auto' : 'smooth' }); } catch (e) { toBottom(); } });
+    bar.appendChild(dn); el.down = dn;
+    var tk = 0;
+    window.addEventListener('scroll', function () { if (tk) return; tk = 1; (window.requestAnimationFrame || setTimeout)(function () { tk = 0; updDown(); }); }, { passive: true });
+    window.addEventListener('resize', updDown);
+    return true;
+  }
 
   /* ---- O-1322 문서 붙이기(붙인 것 칩 · 문서 작업 중 띠) ---- */
   function paintChips() {
@@ -910,6 +966,7 @@
       if (!queued().length) S.qhold = '';
       save(true); renderLog(); paintAll(); return;
     }
+    if (act === 'copy') { var cx = String(t.a || '').replace(/\*\*(.+?)\*\*/g, '$1'); copyText(cx, function (ok) { toast(ok ? '복사했어요.' : '복사하지 못했어요. 글을 길게 눌러 고르세요.'); }); return; }
     if (act === 'dl') { var dx = t.atts && t.atts[Number(idx)]; if (dx) { try { if (ctx.download) ctx.download(dx.url, dx.name); else global.open(dx.url, '_blank'); } catch (e) { global.open(dx.url, '_blank'); } } return; }
     if (act === 'go') { goOrder(t); return; }
     if (act === 'retarget') { retarget(t, Number(idx)); return; }
@@ -1065,6 +1122,8 @@
     if (el.log && el.log.parentNode) el.log.parentNode.insertBefore(qEl, el.log.nextSibling);
     el.q = qEl;
     ATTACH = (c && c.attach === 'on') ? 'on' : 'off';
+    UX = (c && c.ux === 'on') ? 'on' : 'off';
+    if (UX === 'on' && !initUx()) UX = 'off';
     FIT = (c && c.fit === 'on' && global.RoomFit && global.RoomFit.isActive && global.RoomFit.isActive()) ? 'on' : 'off';
     if (ATTACH !== 'on') S.work = null;
     if (ATTACH === 'on') {                                                  // O-1322 문서 올리기 — [＋] 단추·고른 문서 칩·문서 작업 중 띠(스위치 off 면 아무것도 만들지 않는다)
@@ -1092,7 +1151,7 @@
       var topEl = root.querySelector('.jv-top'), stEl = root.querySelector('.jv-st'), openT = 0;
       var openTop = function (ms) { if (!topEl) return; topEl.classList.add('rf-open'); if (openT) clearTimeout(openT); if (ms) openT = setTimeout(function () { topEl.classList.remove('rf-open'); }, ms); };
       if (stEl && topEl) stEl.addEventListener('click', function () { if (topEl.classList.contains('rf-open')) { topEl.classList.remove('rf-open'); if (openT) clearTimeout(openT); } else openTop(0); });
-      if (el.seg) el.seg.addEventListener('click', function () { openTop(4500); });          // 모델을 바꾸면 걸리는 시간 안내가 잠깐 보인다
+      if (el.seg && UX !== 'on') el.seg.addEventListener('click', function () { openTop(4500); });          // 모델을 바꾸면 걸리는 시간 안내가 잠깐 보인다
       global.RoomFit.attach({ root: root, top: topEl, onKb: function () { setTimeout(toBottom, 60); }, onNi: function (on) { if (on) { setTimeout(toBottom, 90); setTimeout(toBottom, 380); } } });
     }
     if (GEN === 'on') {
@@ -1146,7 +1205,7 @@
       if (isOpen()) { wakeStatus(true); flushAcks(); }
     });
     global.addEventListener('online', function () { if (activeTurn()) schedulePoll(0); flushAcks(); if (isOpen()) wakeStatus(true); });
-    tickT = setInterval(function () { var a = isOpen() && activeTurn(); if (a) { paintTop(); if (a.st === 'wait' && (a.prog === 'loading' || a.prog === 'switching' || !a.prog)) paintTurn(a, true); } }, 1000);
+    tickT = setInterval(function () { var a = isOpen() && activeTurn(); if (a) { paintTop(); if (UX === 'on') { if (a.st === 'wait') liveProg(a); } else if (a.st === 'wait' && (a.prog === 'loading' || a.prog === 'switching' || !a.prog)) paintTurn(a, true); } if (UX === 'on') updDown(); }, 1000);
     if (activeTurn()) { resume(); }            // 앱을 껐다 켜도 이어서 받는다
     else if (queued().length) { setTimeout(pumpQueue, 400); }
     if (global.JarvisVoice && global.JarvisVoice.attach && !(ctx && ctx.voice === 'off')) {       // O-1282 말로 대화 — 실패해도 글 대화는 그대로
@@ -1166,6 +1225,7 @@
   global.JarvisChat = {
     init: init, open: open, back: back, isOpen: isOpen,
     sheetOpen: function () { return !!sheetEl; }, closeSheet: closeSheet,
+    nativeHint: function () { return UX === 'on' ? '자비스(' + (S.model === '35b' ? '깊게' : '빠름') + ')에게 말하기' : null; },
     _s: function () { return S; }, _st: function () { return ST; }, _send: send, _gen: function () { return GEN; }, _queue: function () { return QUEUE; }
   };
 })(window);

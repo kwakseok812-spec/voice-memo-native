@@ -121,6 +121,12 @@
     try { return (global.SmartReply && global.SmartReply.on && global.SmartReply.on()) ? global.SmartReply.get() : null; } catch (e) { return null; }
   }
 
+  /* O-1330(v10.77): 자비스 방은 입력 바 안내 글에 지금 모델(빠름·깊게)을 적는다 — 입력 바가 위 모델 단추를 덮어도 어느 모델로 보내는지 보인다. 스위치가 꺼져 있으면 null → 기존 글 */
+  function nativeHintFor(target, m) {
+    try { if (target === 'jarvis' && global.JarvisChat && global.JarvisChat.nativeHint) { var h = global.JarvisChat.nativeHint(); if (h) return h; } } catch (e) {}
+    return m.hint;
+  }
+
   function openFor(target) {
     var m = MAP[target]; if (!m) return;
     var ta = el(m.input); if (!ta) return;
@@ -138,7 +144,7 @@
     try {
       var p = NI.open({
         quote: quote,                                                          // (O-0545) { label, text } 또는 null(옛 APK 는 무시)
-        target: target, text: ta.value || '', hint: m.hint,
+        target: target, text: ta.value || '', hint: nativeHintFor(target, m),
         colors: readColors(target),
         hasAttach: !!(m.attach && el(m.attach)), hasCamera: !!m.cam,      // O-1322: 웹에 그 단추가 있을 때만 [＋](자비스 방은 문서 올리기 스위치가 꺼져 있으면 단추가 없다)
         hasOpus: !!m.opus,                                                     // v5.8
