@@ -872,10 +872,10 @@
 
   /* ---- 홈 줄 ---- */
   function homeDot() {
-    var dot = $('pcHomeDot'), sub = $('pcHomeSub'); if (!dot || !sub) return;
+    var dot = $('pcHomeDot'), sub = $('pcHomeSub'); if (!dot) return;
     var ks = null; try { ks = host.kstat(); } catch (e) {}
     dot.className = 'pcs-hd ' + (ks === 'ok' ? 'ok' : (ks === 'busy' ? 'slow' : ((ks === 'down' || ks === 'login') ? 'down' : 'na')));
-    sub.textContent = ks === 'ok' ? 'CPU·메모리 보기 · 다시 시작' : (ks === 'busy' ? '지금 케이가 일하는 중입니다' : ((ks === 'down' || ks === 'login') ? 'PC 응답 없음 · 눌러서 확인' : 'CPU·메모리 보기 · 다시 시작'));
+    if (sub) sub.textContent = ks === 'ok' ? 'CPU·메모리 보기 · 다시 시작' : (ks === 'busy' ? '지금 케이가 일하는 중입니다' : ((ks === 'down' || ks === 'login') ? 'PC 응답 없음 · 눌러서 확인' : 'CPU·메모리 보기 · 다시 시작'));
   }
 
   function init(h) {

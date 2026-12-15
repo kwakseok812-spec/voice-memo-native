@@ -2709,7 +2709,7 @@ html.rec-v2.rec-chip .rec-indicator.paused{background-color:#F59E0B !important}
    ============================================================================ */
 .kh-j,.jv-ent{display:none}
 html:not([data-jventry="on"]) .jv-ent,html:not([data-jventry="on"]) .kh-j{display:none !important}   /* 겉모습 CSS 가 나중에 읽혀도 스위치가 꺼져 있으면 입구는 보이지 않는다 */
-.jv-orb-s{width:22px;height:22px;flex:none;border-radius:50%;display:inline-block;background:radial-gradient(circle at 34% 28%,#CCFBF1 0%,#2DD4BF 34%,#0E7490 76%,#053B47 100%);box-shadow:0 0 0 1.5px rgba(255,255,255,.55),0 0 8px rgba(45,212,191,.55)}
+.jv-orb-s{width:22px;height:22px;flex:none;border-radius:50%;display:inline-block;background:linear-gradient(135deg,var(--p1),var(--p2));box-shadow:0 0 0 1.5px rgba(255,255,255,.55)}
 .jv-bdg{display:none;position:absolute;top:8px;right:8px;min-width:24px;height:24px;padding:0 7px;box-sizing:border-box;border-radius:999px;background:var(--rec,#e11d48);color:#fff;font-size:13px;font-weight:800;line-height:24px;text-align:center;font-style:normal;font-variant-numeric:tabular-nums;pointer-events:none;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .jv-bdg::after{content:var(--jvn-txt,"")}
 html[data-jvn] .jv-bdg{display:block}
@@ -2729,7 +2729,7 @@ html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) #hom
 html.home-on[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) #homeView{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:8px}
 html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-hero .orbwrap.kh-k{grid-column:2}
 html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-hero .orbwrap.kh-j{position:static;display:flex;order:4;grid-column:3;margin-top:12px;min-width:0;width:100%;max-width:none;align-items:stretch}
-html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-j .jh-btn{position:relative;flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;width:100%;height:auto;min-height:112px;box-sizing:border-box;padding:14px 6px 12px;border-radius:20px;background-color:var(--glass);background-image:linear-gradient(rgba(45,212,191,.13),rgba(45,212,191,.13));border:1px solid rgba(45,212,191,.42);box-shadow:var(--card-sh);color:var(--text);font-family:inherit;transition:transform .12s ease,filter .12s ease}
+html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-j .jh-btn{position:relative;flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;width:100%;height:auto;min-height:112px;box-sizing:border-box;padding:14px 6px 12px;border-radius:20px;background-color:var(--glass);border:1px solid var(--glass-b);box-shadow:var(--card-sh);color:var(--text);font-family:inherit;transition:transform .12s ease,filter .12s ease}
 html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-j .jh-btn:active{transform:scale(.96);filter:brightness(.95)}
 html[data-jventry="on"]:not([data-homerow="off"]):not([data-homebar="off"]) .kh-j .jh-btn:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 .jh-in{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;width:100%}
@@ -2763,3 +2763,12 @@ html[data-jventry="on"][data-fs] .jh-tx small{display:none}
   html.jv-pop .jv-bdg{animation:none}
   html[data-jventry="on"] .kh-j .jh-btn{transition:none}
 }
+
+/* O-1321 v10.71 [케이 | 크레딧] 스위치 — 케이 채팅 줄 오른쪽 끝, 크레딧 방 머리줄 */
+.modeseg{margin-left:auto;flex:none;display:inline-flex;gap:3px;padding:3px;border-radius:999px;border:1px solid var(--glass-b);background:var(--glass)}
+.modeseg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13.5px;font-weight:800;padding:0 13px;min-height:32px;border-radius:999px;transition:background .15s ease,color .15s ease}
+.modeseg button:active{transform:scale(.96)}
+.modeseg button[aria-pressed="true"]{background:linear-gradient(135deg,var(--p1),var(--p2));color:#fff}
+#creditView .modeseg{margin-left:0;background:var(--float-bg);border-color:var(--glass-b)}
+#creditView .modeseg button[aria-pressed="true"]{background:linear-gradient(135deg,var(--cr-me1),var(--cr-me2))}
+@media (prefers-reduced-motion:reduce){.modeseg button{transition:none}}

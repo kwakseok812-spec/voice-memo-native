@@ -173,7 +173,6 @@ html[data-jventry="on"] .ky-talk > span { min-width:0; }
 html[data-jventry="on"] .ky-talk .t1 { font-size:calc(14.5px * var(--fsx,1)); white-space:nowrap; }
 html[data-jventry="on"] .ky-talk .t2 { white-space:normal; line-height:1.25; word-break:keep-all; }
 html[data-jventry="on"][data-fs] .ky-talk .t2 { display:none; }
-html[data-jventry="on"] .ky-jv { border-color:rgba(45,212,191,.6); }
 html[data-jventry="on"] .ky-jv { order:2; }
 html[data-jventry="on"] .ky-recw { order:3; }
 html[data-jventry="on"] .ky-jv .jv-bdg { top:-7px; right:-5px; }

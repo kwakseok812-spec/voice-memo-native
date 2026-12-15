@@ -180,13 +180,13 @@
             <button class="orbbtn voice" id="btnVoiceChat" aria-label="소장 K(케이)와 대화">
               <span class="core kcore"><span class="kface wide" data-kface="home" data-kstill data-khd aria-hidden="true"></span></span>
               <!-- v9.54(O-0640): 사진 없는 글자 줄(스위치 HOME_CHAT_BAR). 켜져 있으면 위 사진(.core)은 숨고 이 줄만 보인다. 누르면 같은 단추(#btnVoiceChat)라 동작은 그대로, 안 읽은 건수는 app.js renderKBubble 이 배지에 적는다 -->
-              <span class="khbar" aria-hidden="true"><span class="khbar-ic"><svg><use href="#i-chat"/></svg></span><span class="khbar-tx"><b>케이 채팅</b><small>무엇이든 시키기</small></span><span class="khbar-badge" id="khBarBadge" hidden></span><svg class="khbar-go"><use href="#i-chev-r"/></svg></span>
+              <span class="khbar" aria-hidden="true"><span class="khbar-ic"><svg><use href="#i-chat"/></svg></span><span class="khbar-tx"><b>K</b></span><span class="khbar-badge" id="khBarBadge" hidden></span><svg class="khbar-go"><use href="#i-chev-r"/></svg></span>
             </button>
             <div class="orblabel">소장 K</div>
           </div>
           <!-- O-1292(v10.66) 자비스 입구: 케이 채팅 칸 바로 옆 칸. 스위치 HOME_JARVIS_ENTRY(app.js) 가 켜져 있을 때만 app.js 가 <html data-jventry="on"> 를 달아 이 칸이 보인다 -->
           <div class="orbwrap kh-j" id="khJarvisWrap">
-            <button type="button" class="orbbtn jh-btn" id="btnJarvisChat" aria-label="자비스와 대화"><span class="jh-in"><span class="jh-orb" aria-hidden="true"></span><span class="jh-tx"><b>자비스 채팅</b><small>이 컴퓨터의 AI</small></span></span><span class="jv-bdg" aria-hidden="true"></span></button>
+            <button type="button" class="orbbtn jh-btn" id="btnJarvisChat" aria-label="자비스와 대화"><span class="jh-in"><span class="khbar-ic" aria-hidden="true"><svg><use href="#i-chat"/></svg></span><span class="jh-tx"><b>자비스</b></span></span><span class="jv-bdg" aria-hidden="true"></span></button>
           </div>
           <div class="kh-side">
             <div class="greet"><h1 id="homeGreet">안녕하세요, <em>대표님</em></h1><p id="homeSay">무엇을 도와드릴까요?</p></div>
@@ -222,7 +222,7 @@
         </div>
         <!-- v10.1(O-0858) 「코드 K」 줄 — [회의 녹음 | 소장 케이 채팅] 두 칸 바로 아래 넓은 줄. 폰에 설치된 코드 K 앱(com.kwak.codek)을 열 뿐이다(미니뷰와 같은 방식).
              처음엔 숨김 — 폰 앱이고 스위치 CODEK_TILE(app.js)이 'off' 가 아닐 때만 app.js 가 보이게 하고, 그때 맨 아래 「Claude Code 연결」 줄은 숨긴다(진입점이 늘지 않게). id btnCodek 는 전수 검색해 겹침 없음을 확인했다 -->
-        <button type="button" class="tool wide codek-row" id="btnCodek" style="display:none;" aria-label="코드 K, 말로 PC에 일 맡기기"><span class="ic cyan"><svg><use href="#i-codek"/></svg></span><span class="tw"><b>코드 K</b><small>말로 PC에 일 맡기기</small></span><span class="ckdots" aria-hidden="true"><i></i><i></i><i></i></span><svg class="ckgo" aria-hidden="true"><use href="#i-chev-r"/></svg></button>
+        <button type="button" class="tool wide codek-row" id="btnCodek" style="display:none;" aria-label="코드 K, 말로 PC에 일 맡기기"><span class="ic cyan"><svg><use href="#i-codek"/></svg></span><span class="tw"><b>코드 K</b></span><span class="ckdots" aria-hidden="true"><i></i><i></i><i></i></span><svg class="ckgo" aria-hidden="true"><use href="#i-chev-r"/></svg></button>
       </div>
       <div class="kh-right">
 
@@ -238,43 +238,41 @@
            회의 요약·지난 메모(→ 「회의록」 하나, 홈엔 진행 중인 것만). 버튼 id 는 예전 그대로라 app.js 동작은 같다. -->
       <div class="sec-title tools-title">도구</div>
       <div class="tools" id="homeTools">
-        <button class="tool" id="btnMeetings"><span class="ic blue"><svg><use href="#i-note"/></svg></span><b>회의록</b><small>녹음 정리</small></button>
-        <button class="tool" id="btnDocs"><span class="ic cyan"><svg><use href="#i-doc"/></svg></span><b data-so-name>S-Office</b><small data-so-sub>문서 보기·고치기</small></button>
-        <button class="tool" id="btnHealth"><span class="ic blue"><svg><use href="#i-heart"/></svg></span><b>건강</b><small>혈당·식단·운동</small></button>
-        <button class="tool" id="btnLocker"><span class="ic blue"><svg><use href="#i-copy"/></svg></span><b>공유함</b><small>PC↔폰</small></button>
-        <button class="tool" id="btnIdeas"><span class="ic cyan"><svg><use href="#i-spark"/></svg></span><b>아이디어</b><small>말로 제안</small></button>
-        <button class="tool" id="btnScanTab"><span class="ic cyan"><svg><use href="#i-cam"/></svg></span><b>스캔</b><small>영수증·문서·명함</small></button>
-        <button class="tool" id="btnSearchToggle"><span class="ic blue"><svg><use href="#i-card"/></svg></span><b>명함 검색</b><small>이름·기관</small></button>
+        <button class="tool" id="btnMeetings"><span class="ic blue"><svg><use href="#i-note"/></svg></span><b>회의록</b></button>
+        <button class="tool" id="btnDocs"><span class="ic cyan"><svg><use href="#i-doc"/></svg></span><b data-so-name>S-Office</b></button>
+        <button class="tool" id="btnHealth"><span class="ic blue"><svg><use href="#i-heart"/></svg></span><b>건강</b></button>
+        <button class="tool" id="btnLocker"><span class="ic blue"><svg><use href="#i-copy"/></svg></span><b>공유함</b></button>
+        <button class="tool" id="btnIdeas"><span class="ic cyan"><svg><use href="#i-spark"/></svg></span><b>아이디어</b></button>
+        <button class="tool" id="btnScanTab"><span class="ic cyan"><svg><use href="#i-cam"/></svg></span><b>스캔</b></button>
+        <button class="tool" id="btnSearchToggle"><span class="ic blue"><svg><use href="#i-card"/></svg></span><b>명함 검색</b></button>
         <!-- O-0684 v9.59: 「실적」 — 맨 끝 칸(기존 칸 자리는 그대로). 스위치 ACHIEVE_TAB(app.js)이 'on' 일 때만 app.js 가 보이게 한다 -->
-        <button class="tool" id="btnAch" style="display:none;"><span class="ic cyan"><svg><use href="#i-star"/></svg></span><b>곽호석</b><small>논문·특허·저서</small></button>
+        <button class="tool" id="btnAch" style="display:none;"><span class="ic cyan"><svg><use href="#i-star"/></svg></span><b>곽호석</b></button>
         <!-- O-0684 v9.62: 「승진」 — 홈 도구 끝 칸(실적 다음). 입구는 이 칸 하나뿐. 스위치 PROMO_TAB(app.js)이 'on' 일 때만 app.js 가 보이게 한다 -->
-        <button class="tool" id="btnPromo" style="display:none;"><span class="ic blue"><svg><use href="#i-doc"/></svg></span><b>승진</b><small>점수·시기</small></button>
+        <button class="tool" id="btnPromo" style="display:none;"><span class="ic blue"><svg><use href="#i-doc"/></svg></span><b>승진</b></button>
         <!-- O-0720 v9.69: 「사진첩」 — 홈 도구 맨 끝 칸(승진 다음). 스위치 ALBUM_TAB(app.js)이 'on' 일 때만 app.js 가 보이게 한다 -->
-        <button class="tool" id="btnAlbum" style="display:none;"><span class="ic cyan"><svg><use href="#i-image"/></svg></span><b>사진첩</b><small>어린 시절·가족</small></button>
+        <button class="tool" id="btnAlbum" style="display:none;"><span class="ic cyan"><svg><use href="#i-image"/></svg></span><b>사진첩</b></button>
         <!-- v9.76 「업무 앱」·「규정 도우미」 — 홈 도구 맨 끝 칸 둘(사진첩 다음). 스위치 HUB_APPS·HUB_REG(app.js)가 'on' 일 때만 app.js 가 보이게 한다. 업무 허브(폰 PWA)로 가던 길을 앱 안으로 옮긴 것 -->
-        <button class="tool" id="btnHub" style="display:none;"><span class="ic blue"><svg><use href="#i-tasks"/></svg></span><b>업무 앱</b><small>학과·장부·포인트</small></button>
-        <button class="tool" id="btnReg" style="display:none;"><span class="ic cyan"><svg><use href="#i-search"/></svg></span><b>규정 도우미</b><small>질문마다 약 15원</small></button>
+        <button class="tool" id="btnHub" style="display:none;"><span class="ic blue"><svg><use href="#i-tasks"/></svg></span><b>업무 앱</b></button>
+        <button class="tool" id="btnReg" style="display:none;"><span class="ic cyan"><svg><use href="#i-search"/></svg></span><b>규정 도우미</b></button>
         <!-- v9.78(O-0779) · v9.79(O-0780) · v9.80(O-0781) · v9.81 「OTT」 — 홈 도구 맨 끝 칸(규정 도우미 다음, 같은 자리에서 교체 — 칸 수 12개 그대로). v9.80: 칸 이름 「유튜브」→「영상」, v9.81: 「영상」→「OTT」(칸 id 도 btnVideo→btnVideoApps — 옛 영상 첨부 칸 id btnVideo 와 같아 누르면 파일 선택이 열리던 것 고침). 작은 글씨 「유튜브·넷플릭스」·재생 기호. 누르면 5줄 시트(유튜브=Brave로 · 넷플릭스·웨이브·티빙·디즈니+ 폰 앱 열기). 스위치 VIDEO_TAB(app.js)가 'off' 가 아니면 app.js 가 보이게 하고, 'brave' 면 app.js 가 v9.79 와 같은 「유튜브」 칸(방패·Brave로 열기)으로 바꿔 쓴다 -->
-        <button class="tool" id="btnVideoApps" style="display:none;" aria-label="OTT, 유튜브·넷플릭스 등 고르기"><span class="ic blue"><svg><use href="#i-play"/></svg></span><b>OTT</b><small>유튜브·넷플릭스</small></button>
+        <button class="tool" id="btnVideoApps" style="display:none;" aria-label="OTT, 유튜브·넷플릭스 등 고르기"><span class="ic blue"><svg><use href="#i-play"/></svg></span><b>OTT</b></button>
         <!-- v9.83(O-0783) 「게임」 칸 — 홈 맨 끝(OTT 다음). 누르면 목록 시트 → 앱 안 게임 층. 스위치 GAME_TAB. id 는 btnGames(옛 「영상 정리」 첨부 칸 id 와 겹치지 않는다 — v9.80 사고). -->
-        <button class="tool" id="btnGames" style="display:none;" aria-label="게임, 장기·오목"><span class="ic cyan"><svg><use href="#i-gamepad"/></svg></span><b>게임</b><small>장기·오목</small></button>
+        <button class="tool" id="btnGames" style="display:none;" aria-label="게임, 장기·오목"><span class="ic cyan"><svg><use href="#i-gamepad"/></svg></span><b>게임</b></button>
         <!-- v10.27(O-0950) 「만화」 칸 — 홈 도구 맨 끝(게임 다음). 누르면 앱 안 「만화」 화면(서재 → 회차 → 읽기). 스위치 MANGA_UI(app.js)가 'off' 가 아니면 app.js 가 보이게 한다. id 는 btnManga(다른 칸·첨부 id 와 겹치지 않는다 — 전수 검색함) -->
-        <button class="tool" id="btnManga" style="display:none;" aria-label="만화, PC에 둔 만화 읽기"><span class="ic blue"><svg><use href="#i-book"/></svg></span><b>만화</b><small>PC에 둔 만화</small></button>
-        <!-- O-1300 v10.68 「크레딧 채팅」 칸 — 구독 한도가 차도 쓰는 방(월 크레딧). 스위치 CREDIT_ROOM(app.js)이 'off' 가 아니면 app.js 가 보이게 한다. 이름에 「크레딧」을 넣어 케이 채팅(한도 차면 비상 답)과 다르다는 것이 보이게 -->
-        <button class="tool" id="btnCreditChat" style="display:none;" aria-label="크레딧 채팅, 한도가 차도 쓰는 방"><span class="ic amber"><svg><use href="#i-chat"/></svg></span><b>크레딧 채팅</b><small>한도 차도 OK</small></button>
+        <button class="tool" id="btnManga" style="display:none;" aria-label="만화, PC에 둔 만화 읽기"><span class="ic blue"><svg><use href="#i-book"/></svg></span><b>만화</b></button>
         <div class="tools-sub">PC 연결</div>
         <!-- (O-0176 C) PC 로 가는 두 길은 합치지 않고 이름으로 구분한다.
              ① Claude Code 연결 = PC 케이 대화방(Claude 앱 Remote Control 세션) — 안내 시트 → [Claude 앱 열기] (app.js PC_K_* 상수)
              ② PC 원격 제어 = 크롬 원격 데스크톱으로 PC 화면을 직접 보고 조작 — 문서 뷰어 편집 시트 [PC 원격 제어 열기]와 같은 동작(SmartDocs.openRemote) -->
-        <button class="tool wide" id="btnPcK"><span class="ic cyan"><svg><use href="#i-chat"/></svg></span><span class="tw"><b>Claude Code 연결</b><small>PC 케이와 대화방에서 직접 일 시키기</small></span></button>
-        <button class="tool wide" id="btnPcScreen"><span class="ic blue"><svg><use href="#i-monitor"/></svg></span><span class="tw"><b>PC 원격 제어</b><small>PC 화면을 보며 직접 조작</small></span></button>
+        <button class="tool wide" id="btnPcK"><span class="ic cyan"><svg><use href="#i-chat"/></svg></span><span class="tw"><b>Claude Code 연결</b></span></button>
+        <button class="tool wide" id="btnPcScreen"><span class="ic blue"><svg><use href="#i-monitor"/></svg></span><span class="tw"><b>PC 원격 제어</b></span></button>
         <!-- O-0755 v9.75: 「PC 상태」 — 「PC 연결」 묶음의 세 번째 줄(새 칸을 늘리지 않음). 스위치 PC_MON_UI(app.js)가 'off' 면 이 줄은 보이지 않아 v9.74 와 같다. 점 색은 채팅 머리줄 점(kStatState)과 같은 값 — 누르기 전에는 서버에 묻지 않는다. -->
-        <button class="tool wide" id="btnPcStatus" style="display:none;"><span class="ic cyan"><svg><use href="#i-monitor"/></svg></span><span class="tw"><b>PC 상태</b><small id="pcHomeSub">CPU·메모리 보기 · 다시 시작</small></span><i class="pcs-hd na" id="pcHomeDot" aria-hidden="true"></i></button>
+        <button class="tool wide" id="btnPcStatus" style="display:none;"><span class="ic cyan"><svg><use href="#i-monitor"/></svg></span><span class="tw"><b>PC 상태</b></span><i class="pcs-hd na" id="pcHomeDot" aria-hidden="true"></i></button>
         <!-- v9.3(O-0247) 미러링: 폰 화면을 로키드 안경에 비추기 — 별도 앱 「미러링」이던 것을 앱 안으로. 누르면 네이티브 「미러링」 화면(MirrorPlugin → android/mirror 모듈).
              위의 4칸×2줄과 「PC 연결」은 그대로 두고, 같은 모양의 넓은 줄 하나를 「안경 연결」로 더했다(9번째 작은 칸을 두면 셋째 줄에 혼자 남는다).
              처음엔 숨김 — 폰 앱이고 안드로이드 10 이상일 때만 app.js 가 보이게 한다. PC판·옛 폰에서는 숨긴 채다. -->
         <div class="tools-sub" id="mirrorSub" style="display:none;">안경 연결</div>
-        <button class="tool wide" id="btnMirror" style="display:none;"><span class="ic cyan"><svg><use href="#i-glasses"/></svg></span><span class="tw"><b>미러링</b><small>폰 화면을 로키드 안경에 비추기</small></span></button>
+        <button class="tool wide" id="btnMirror" style="display:none;"><span class="ic cyan"><svg><use href="#i-glasses"/></svg></span><span class="tw"><b>미러링</b></span></button>
       </div>
 
       <!-- (O-0176 D) 진행 중인 메모 — 이 폰에서 보낸 녹음·사진·영상 중 아직 안 끝난 것(정리 중·임시저장·실패)만. 없으면 칸째 숨김.
@@ -500,6 +498,8 @@
       <div class="opusrow">
         <button type="button" id="chatOpusToggle" class="opuschip" aria-pressed="false" title="중요한 작업일 때만 켜십시오. 보내면 자동으로 꺼집니다."><svg><use href="#i-spark"/></svg><span id="chatOpusLabel">중요 작업</span></button>
         <span id="chatOpusHint" class="opushint">중요한 일일 때만 켜고 보내십시오</span>
+        <!-- O-1321 v10.71: 크레딧 채팅은 케이 채팅 안의 선택 스위치 [케이 | 크레딧] — 홈 도구 칸은 없앴다. 스위치 CREDIT_ROOM(app.js)이 'off' 면 숨김 -->
+        <span class="modeseg" id="chatModeSeg" role="group" aria-label="답하는 방식" style="display:none;"><button type="button" aria-pressed="true" data-mode="k">케이</button><button type="button" aria-pressed="false" data-mode="credit">크레딧</button></span>
       </div>
       <!-- (O-0545) 답장 띠: 말풍선 ⋯ → 「↩ 답장」을 고르면 입력 줄 바로 위에 원래 메시지 첫 줄이 붙는다. 누르면 그 메시지로 이동, ✕ 는 답장 취소.
            폰에서 글을 쓰는 동안은 네이티브 입력 바 안의 인용 줄이 이 띠를 대신한다. 보내면 그 한 건에만 실리고 사라진다. -->
@@ -734,7 +734,7 @@
     <!-- ===================== 크레딧 채팅 (O-1300 v10.68 · 로직은 credit-chat.js · 스위치 CREDIT_ROOM) =====================
          구독 사용량이 가득 차도 쓰는 방. PC 가 월 API 크레딧으로 답한다. 이번 판은 글 채팅만. 대화 사본은 이 폰 안에만 둔다. -->
     <section id="creditView" style="display:none;">
-      <div class="subbar"><button class="back" data-back><svg><use href="#i-chev-l"/></svg>뒤로</button><span class="cr-title"><span class="cr-orb" aria-hidden="true"></span><span><b>크레딧 채팅</b><small>월 크레딧으로 답해요</small></span></span><span class="spacer end"></span></div>
+      <div class="subbar"><button class="back" data-back><svg><use href="#i-chev-l"/></svg>뒤로</button><span class="modeseg" id="crModeSeg" role="group" aria-label="답하는 방식"><button type="button" aria-pressed="false" data-mode="k">케이</button><button type="button" aria-pressed="true" data-mode="credit">크레딧</button></span><span class="spacer end"></span></div>
       <div class="cr-top">
         <div class="cr-seg" id="crSeg" role="group" aria-label="모델 고르기"><button type="button" data-m="haiku" aria-pressed="false">가볍게</button><button type="button" data-m="sonnet" aria-pressed="true">보통</button><button type="button" data-m="opus" aria-pressed="false">깊게</button></div>
         <div class="cr-st" aria-live="polite"><i class="cr-dot unk" id="crDot"></i><span id="crStatusTx">PC 상태를 확인하는 중이에요</span></div>

@@ -70,7 +70,7 @@
         '<section class="ky-scene" aria-label="케이 장면">' +
           '<div class="ky-stage" tabindex="0" role="button" aria-label="케이 — 머리나 몸을 눌러 보세요"><div class="ky-st2"><div class="ky-media"><div class="ky-mh"><div class="ky-mv"><img class="ky-still" alt="" draggable="false"><video class="ky-vid" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video></div></div></div></div></div>' +
         '</section>' +
-        '<div class="ky-deck"><div class="ky-recw"></div><button type="button" class="ky-talk" data-act="chat">' + K.svg('chat', 'ky-ic') + '<span><span class="t1">케이 채팅</span><span class="t2">무엇이든 시키기</span></span></button><button type="button" class="ky-talk ky-jv jv-ent" data-act="jarvis" aria-label="자비스"><span class="jv-orb-s" aria-hidden="true"></span><span><span class="t1">자비스 채팅</span><span class="t2">이 컴퓨터의 AI</span></span><i class="jv-bdg" aria-hidden="true"></i></button></div>' +
+        '<div class="ky-deck"><div class="ky-recw"></div><button type="button" class="ky-talk" data-act="chat">' + K.svg('chat', 'ky-ic') + '<span><span class="t1">K</span></span></button><button type="button" class="ky-talk ky-jv jv-ent" data-act="jarvis" aria-label="자비스">' + K.svg('chat', 'ky-ic') + '<span><span class="t1">자비스</span></span><i class="jv-bdg" aria-hidden="true"></i></button></div>' +
         '<div class="ky-alerts"><div class="ky-say"></div><div class="ky-prog"></div></div>' +
         '<button type="button" class="ky-morebar" data-act="more" aria-label="오늘 더 보기">' + '<span class="ky-mtx"></span>' + K.svg('chev', 'ky-ic ky-chev') + '</button>' +
       '</div>' +
