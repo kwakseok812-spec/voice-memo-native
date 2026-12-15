@@ -16,6 +16,8 @@
  *   (자비스는 지난 대화를 폰이 매번 싣는 구조라서, 앞 답이 끝난 뒤에 보내야 앞 답을 알고 이어 답한다 — 서버·PC 변경 0). 스위치 JARVIS_QUEUE.
  *   말 보정 — 말로 한 말은 jarvis-fix.js 의 낱말표로 고쳐 보내고, 고친 곳을 보낸 말풍선 아래 한 줄로 알린다. 스위치 JARVIS_FIX.
  *   방 안 상대 바꾸기(▾)는 스위치 JARVIS_ROOM_SWITCH='off' 면 걷는다(홈에 입구가 생긴 판에서). 안 읽은 답 숫자는 홈 쪽(jarvis-home.js)이 센다.
+ * v10.76(O-1322 후속): ① 문서 올리기 — 입력 줄 [＋]로 워드·엑셀·PPT·한글·PDF 를 3개(각 40MB)까지 붙여 보내면 PC 의 자비스가 읽고 사본으로 고친다(op='work', 스위치 JARVIS_ATTACH).
+ *   고친 파일은 답 아래 [받기]로. 이어서 말하면 같은 문서로 계속 작업(맨 위 줄 [끝내기]). ② 좁은 폰 화면 — 위쪽 띠를 한 줄로 접고 내려 읽으면 숨김(room-fit.js, 스위치 ROOM_FIT).
  * ==========================================================================*/
 (function (global) {
   'use strict';
@@ -43,6 +45,14 @@
   var GEN_KEEP_LINE = '24시간 안에 받아 두세요. 그 뒤에는 서버에서 지워져요.';
   var GEN_DISCLAIMER = '사무소 검토 없이 자비스가 만든 그대로예요';
   var GEN_STT_LINE = '회의 녹음을 먼저 옮겨 적느라 영상을 멈췄어요. 끝나면 처음부터 다시 만들어요';
+  var ATTACH = 'off';             // O-1322: 문서 올리기. app.js 의 JARVIS_ATTACH 가 init 때 넘겨 준다('off' 면 v10.72 와 똑같다)
+  var FIT = 'off';                // O-1322: 좁은 화면 보완(위쪽 띠 접기). app.js 의 ROOM_FIT
+  var ATTACH_EXT = { docx: '워드 문서', xlsx: '엑셀 문서', pptx: '파워포인트', hwpx: '한글 문서', hwp: '한글 문서', pdf: 'PDF' };
+  var ATTACH_MAX = 3;             // PC 응답기 UPLOAD_MAX 와 같다
+  var ATTACH_MAX_MB = 40;         // PC 는 60MB 까지 받지만, 서버(무료 판) 한 파일 50MB 한도와 큰 파일 드라이브 경로(40MB 초과)를 피해 앱은 40MB 로 거른다
+  var WORK_TTL_MS = 12 * 3600000; // 문서 작업 이어가기 유지 시간
+  var DEFAULT_WORK_TEXT = '올린 파일을 읽고 무엇이 들어 있는지 알려 주세요.';
+  var INTRO_ATTACH_LINE = '[＋]로 올린 문서(워드·엑셀·PPT·한글·PDF)를 읽고, 사본으로 고쳐 드릴 수 있어요. 지우지는 않아요.';
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
@@ -99,6 +109,12 @@
       case 'pc_busy': return '컴퓨터의 자비스 창이 답하는 중이라 잠시 기다려요';
       case 'ram_low': return '컴퓨터가 지금 바빠서 켜는 데 시간이 걸려요';
       case 'writing': return '쓰는 중…';
+      case 'planning': return '문서 작업을 준비하는 중이에요…';
+      case 'finding': return '문서를 찾는 중이에요…';
+      case 'reading': return '문서를 읽는 중이에요…';
+      case 'editing': return '고치는 중이에요…';
+      case 'checking': return '고친 곳을 확인하는 중이에요…';
+      case 'sending': return '파일을 올리는 중이에요…';
       case 'gen_starting': return '주문을 받았어요. 곧 시작해요';
       case 'gen_waiting': return '앞 주문이 끝나기를 기다리는 중이에요';
       case 'gen_queued': return '컴퓨터가 다른 일을 마치기를 기다리는 중이에요';
@@ -137,7 +153,11 @@
     switch (code) {
       case 'off': return { text: '지금은 쉬고 있어요.', acts: A([]) };
       case 'timeout': return { text: '오래 기다려서 취소했어요. 잠시 뒤 다시 보내 보세요.', acts: A(['resend']) };
-      case 'unsupported_op': return { text: '이 기능은 아직 지원하지 않아요.', acts: A([]) };
+      case 'unsupported_op': return o.work ? { text: '컴퓨터가 아직 문서 올리기를 받을 준비가 안 됐어요. 알려 주세요.', acts: A([]) } : { text: '이 기능은 아직 지원하지 않아요.', acts: A([]) };
+      case 'work_off': return { text: '문서 작업이 꺼져 있어요. 알려 주세요.', acts: A([]) };
+      case 'work_unavailable': return { text: '문서 도구를 쓸 수 없어요. 알려 주세요.', acts: A([]) };
+      case 'upload_fail': return { text: '파일을 올리지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.', acts: A(['resend']) };
+      case 'upload_lost': return { text: '올린 파일이 이 폰에 남아 있지 않아요(앱이 다시 켜졌어요). 파일을 다시 골라 주세요.', acts: A(['edit']) };
       case 'ram_low':
         return o.modelWanted === '35b'
           ? { text: '컴퓨터가 지금 바빠서 깊게는 못 켜요. 빠름으로 답할까요?', acts: A(['fast', 'resend']) }
@@ -192,7 +212,47 @@
     return esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
   }
 
-  var Pure = { esc: esc, uuid: uuid, estTokens: estTokens, buildHistory: buildHistory, usage: usage, progressText: progressText, stateInfo: stateInfo,
+  /* ---- O-1322 문서 올리기: 순수 함수 ---- */
+  function fmtSize(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
+  function extOf(name) { var m = /\.([A-Za-z0-9]{1,8})$/.exec(String(name || '')); return m ? m[1].toLowerCase() : ''; }
+  function attachLabel(name) { return ATTACH_EXT[extOf(name)] || '파일'; }
+  /* 붙이기 전 검사: 문제 없으면 '' , 있으면 안내 글. have = 이미 붙인 것 [{name,size}] */
+  function attachProblem(f, have, maxMb) {
+    var nm = String((f && f.name) || '파일'), ext = extOf(nm), mb = maxMb || ATTACH_MAX_MB, size = Number(f && f.size) || 0;
+    if (!ATTACH_EXT[ext]) return nm + ': 워드·엑셀·파워포인트·한글·PDF 파일만 올릴 수 있어요.';
+    if (have.some(function (x) { return x.name === nm && x.size === size; })) return nm + ': 이미 붙였어요.';
+    if (have.length >= ATTACH_MAX) return '한 번에 ' + ATTACH_MAX + '개까지만 붙일 수 있어요.';
+    if (size <= 0) return nm + ': 빈 파일이에요.';
+    if (size > mb * 1048576) return nm + ': 파일이 너무 커요(' + fmtSize(size) + '). ' + mb + 'MB까지 올릴 수 있어요.';
+    return '';
+  }
+  /* 이름이 길면(PC 가 80자에서 자르며 확장자가 사라져 거절함) 확장자를 지키고 앞부분만 줄인다 */
+  var NAME_MAX = 80;
+  function shortName(name) {
+    name = String(name || '');
+    if (name.length <= NAME_MAX) return name;
+    var ext = extOf(name), tail = ext ? '.' + ext : '';
+    return name.slice(0, NAME_MAX - tail.length - 1) + '…' + tail;     // 「…」 포함 80자 이하
+  }
+  /* 응답기가 돌려준 summary_json.work → 이어서 작업할 때 되돌려 보낼 틀 {candidates:[file#N], last_file}. 쓸 것이 없으면 null */
+  function workCtxFrom(w) {
+    if (!isObj(w) || w.state === 'canceled') return null;
+    var re = /^file#\d{1,6}$/, c = [], i, x;
+    var cs = Array.isArray(w.candidates) ? w.candidates : [];
+    for (i = 0; i < cs.length && c.length < 8; i++) { x = isObj(cs[i]) ? cs[i].no : cs[i]; if (typeof x === 'string' && re.test(x)) c.push(x); }
+    var last = [w.out_file, w.src_file].filter(function (v) { return typeof v === 'string' && re.test(v); })[0] || null;
+    if (!c.length && !last) return null;
+    return { candidates: c, last_file: last };
+  }
+  /* 서버 줄 note: 문서 작업이면 {text, work:{...}}(PC parse_work_note 규격) */
+  function workNote(text, wctx) {
+    var o = { text: text };
+    if (isObj(wctx)) { o.work = { request: String(text).slice(0, 600) }; if (wctx.candidates && wctx.candidates.length) o.work.candidates = wctx.candidates.slice(0, 8); if (wctx.last_file) o.work.last_file = wctx.last_file; }
+    return JSON.stringify(o);
+  }
+
+  var Pure = { fmtSize: fmtSize, extOf: extOf, attachProblem: attachProblem, shortName: shortName, attachLabel: attachLabel, workCtxFrom: workCtxFrom, workNote: workNote,
+               esc: esc, uuid: uuid, estTokens: estTokens, buildHistory: buildHistory, usage: usage, progressText: progressText, stateInfo: stateInfo,
                errInfo: errInfo, parseRes: parseRes, fmt: fmt, BUDGET_TOK: BUDGET_TOK, MAX_Q_CHARS: MAX_Q_CHARS };
   global.JarvisPure = Pure;
   if (typeof module !== 'undefined' && module.exports) module.exports = Pure;
@@ -202,7 +262,8 @@
    * 2. 저장(폰 안에만)
    * ===================================================================*/
   var KEY = 'smart_jarvis_v1';
-  var S = { v: 1, model: '12b', turns: [], cutId: null, introSeen: false, tipSeen: false, acks: [], genHist: [], held: null, mode: '', qhold: '' };
+  var S = { v: 1, model: '12b', turns: [], cutId: null, introSeen: false, tipSeen: false, acks: [], genHist: [], held: null, mode: '', qhold: '', work: null };
+  var ATT = [], PEND = {};        // O-1322: 붙인 파일 원본은 메모리에만(폰 저장소에 안 남긴다). PEND = 보내는 중인 턴 id → 파일 목록
   function load() {
     try {
       var d = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -212,6 +273,7 @@
         S.cutId = d.cutId || null; S.introSeen = !!d.introSeen; S.tipSeen = !!d.tipSeen; S.acks = Array.isArray(d.acks) ? d.acks.slice(0, 50) : [];
         S.genHist = Array.isArray(d.genHist) ? d.genHist.slice(0, 30) : []; S.held = typeof d.held === 'string' ? d.held : null;
         S.qhold = (d.qhold === 'err' || d.qhold === 'stale') ? d.qhold : '';
+        S.work = (isObj(d.work) && isObj(d.work.ctx) && Date.now() - (d.work.ts || 0) < WORK_TTL_MS) ? d.work : null;
       }
     } catch (e) {}
   }
@@ -224,7 +286,7 @@
     S.turns = turns;
     try {
       localStorage.setItem(KEY, JSON.stringify({ v: 1, model: S.model, turns: turns.map(function (t) {
-        var o = {}; for (var k in t) if (k.charAt(0) !== '_') o[k] = t[k]; return o; }), cutId: S.cutId, introSeen: S.introSeen, tipSeen: S.tipSeen, acks: S.acks, genHist: S.genHist, held: S.held, qhold: S.qhold }));
+        var o = {}; for (var k in t) if (k.charAt(0) !== '_') o[k] = t[k]; return o; }), cutId: S.cutId, introSeen: S.introSeen, tipSeen: S.tipSeen, acks: S.acks, genHist: S.genHist, held: S.held, qhold: S.qhold, work: S.work }));
     } catch (e) {}
   }
 
@@ -259,11 +321,24 @@
     var h = '';
     if (!prevTs || dayKey(prevTs) !== dayKey(t.ts)) h += '<div class="jv-day">' + esc(dayLabel(t.ts)) + '</div>';
     if (S.cutId === t.id) h += '<div class="jv-cut" role="note">여기 앞부분은 기억하지 못해요</div>';
-    h += '<div class="jv-row me" data-t="' + esc(t.id) + '-q"><div class="jv-b me' + (t.st === 'queue' ? ' q' : '') + '">' + (t.kind === 'order' ? '🎨 ' : '') + fmt(t.q) + '</div></div>';
+    h += '<div class="jv-row me" data-t="' + esc(t.id) + '-q"><div class="jv-b me' + (t.st === 'queue' ? ' q' : '') + '">' + filesHtml(t) + (t.kind === 'order' ? '🎨 ' : '') + fmt(t.q) + '</div></div>';
     var fx = (t.fixes && t.fixes.length) || t.filler ? (global.JarvisFix ? JarvisFix.note(t.fixes, t.filler) : '') : '';
     if (fx) h += '<div class="jv-row me jv-fxrow"><span class="jv-fixed">고쳐 들었어요 · ' + esc(fx) + '</span></div>';
     h += '<div class="jv-row j' + (t.st === 'queue' ? ' jv-qrow' : '') + '" data-t="' + esc(t.id) + '-a">' + answerHtml(t) + '</div>';
     return h;
+  }
+  /* O-1322 내가 올린 문서 이름(말풍선 위 칩) · 고쳐서 돌려받은 파일 [받기] */
+  function filesHtml(t) {
+    if (!t.files || !t.files.length) return '';
+    return '<div class="jv-atts">' + t.files.map(function (f) { return '<span class="jv-att"><b>' + esc(f.name) + '</b><small>' + esc(attachLabel(f.name) + ' · ' + fmtSize(f.size)) + '</small></span>'; }).join('') + '</div>';
+  }
+  function outsHtml(t) {
+    var old = now() - (t.attsAt || t.ts) > 6.5 * 86400000;     // 받을 수 있는 주소는 7일
+    var h = '<div class="jv-outs">';
+    (t.atts || []).forEach(function (x, k) {
+      h += '<button type="button" class="jv-act ' + (old ? '' : 'main') + ' jv-dl" data-act="dl" data-id="' + esc(t.id) + '" data-i="' + k + '"' + (old ? ' disabled' : '') + '>' + (old ? '기간이 지났어요 · ' : '받기 · ') + esc(x.name || '파일') + (x.size ? ' <small>' + esc(fmtSize(x.size)) + '</small>' : '') + '</button>';
+    });
+    return h + '</div>' + (old ? '' : '<div class="jv-gen-note">7일 안에 받아 주세요. 컴퓨터에도 남아 있어요.</div>');
   }
   /* 「그려 줘」「영상 만들어 줘」 같은 말이면 답 아래에 [🎨 만들기] 를 붙인다(누르면 같은 글로 주문서를 쓴다) */
   function looksDraw(q) { return /(그려|그림|영상|사진|이미지)/.test(String(q || '')) && /(줘|주세요|달라|만들|그려)/.test(String(q || '')); }
@@ -323,13 +398,13 @@
     var shown = t._shown == null ? (t.a || '').length : t._shown;
     var text = (t.a || '').slice(0, shown);
     if (text) h += '<div class="jv-tx">' + fmt(text) + (t.st === 'wait' || shown < (t.a || '').length ? '<span class="jv-caret" aria-hidden="true"></span>' : '') + '</div>';
-    if (t.st === 'send') h += '<div class="jv-prog">' + dots() + '<span>보내는 중이에요</span></div>';
+    if (t.st === 'send') h += '<div class="jv-prog">' + dots() + '<span>' + (t.files && t.files.length ? '파일을 올리고 보내는 중이에요' : '보내는 중이에요') + '</span></div>';
     else if (t.st === 'wait') {
       if (t.link === 'down') h += '<div class="jv-prog warn"><span>1호관 연결이 멈춰 있어요. 기다리는 중이에요…</span><button type="button" class="jv-act" data-act="cancel" data-id="' + esc(t.id) + '">취소</button></div>';
       else if (t.net) h += '<div class="jv-prog warn"><span>인터넷 연결을 확인하고 있어요…</span></div>';
       else if (!text || t.prog !== 'writing') h += '<div class="jv-prog">' + dots() + '<span>' + esc(progressText(t.prog || 'received', t.model, (now() - (t.sentAt || t.ts)) / 1000)) + '</span></div>';
     } else if (t.st === 'err') {
-      var e = errInfo(t.code, { modelWanted: t.wanted, msg: t.msg });
+      var e = errInfo(t.code, { modelWanted: t.wanted, msg: t.msg, work: t.op === 'work' });
       h += '<div class="jv-errtx" role="alert">' + esc(e.text) + '</div>';
       if (e.acts.length) {
         h += '<div class="jv-acts">';
@@ -342,10 +417,11 @@
     } else if (t.st === 'done' && t.trunc) {
       h += '<div class="jv-errtx">답이 길어서 여기서 멈췄어요.</div><div class="jv-acts"><button type="button" class="jv-act" data-act="more" data-id="' + esc(t.id) + '">이어서</button></div>';
     }
+    if (t.st === 'done' && t.atts && t.atts.length && !t.kind) h += outsHtml(t);          // O-1322 고친 파일 받기
     h += '</div>';
     return h;
   }
-  var ACT_LABEL = { resend: '다시 보내기', requery: '다시 물어보기', fast: '빠름으로 답하기', edit: '글 고치기', pass: '암호 넣기', retry: '다시 보내기', more: '이어서' };
+  var ACT_LABEL = { dl: '받기', resend: '다시 보내기', requery: '다시 물어보기', fast: '빠름으로 답하기', edit: '글 고치기', pass: '암호 넣기', retry: '다시 보내기', more: '이어서' };
 
   function renderLog() {
     var h = '', prev = 0;
@@ -354,9 +430,9 @@
     el.log.innerHTML = h;
   }
   function introHtml() {
-    var h = '<div class="jv-row j"><span class="jv-av" aria-hidden="true"></span><div class="jv-b j">안녕하세요, 대표님. 무엇이든 말씀하세요.<br>요약·번역·초안·아이디어 정리를 잘해요.<br>' + esc(INTRO_USE_WORK ? INTRO_WORK_LINE : INTRO_FILES_LINE) + '</div></div>';
+    var h = '<div class="jv-row j"><span class="jv-av" aria-hidden="true"></span><div class="jv-b j">안녕하세요, 대표님. 무엇이든 말씀하세요.<br>요약·번역·초안·아이디어 정리를 잘해요.<br>' + esc(ATTACH === 'on' ? INTRO_ATTACH_LINE : (INTRO_USE_WORK ? INTRO_WORK_LINE : INTRO_FILES_LINE)) + '</div></div>';
     if (!S.introSeen) {
-      h += '<div class="jv-note" id="jvNote"><b>알아 두세요</b>이 대화는 클로드를 거치지 않고 자비스가 직접 답해요. 글은 스마트비서 서버(우체통)를 잠깐 지나가고, 바로 지우도록 되어 있어요. 걸러 주지 않는 AI라서 답은 직접 확인해 주세요.<br>' + esc(X && X.noteLine ? X.noteLine() : '키보드의 마이크를 누르면 글을 말로 적을 수 있어요.') + (MEMORY_NOTE_ON ? '<br>' + esc(MEMORY_NOTE) : '') + '<button type="button" class="jv-act main" data-act="seen">알겠어요</button></div>';
+      h += '<div class="jv-note" id="jvNote"><b>알아 두세요</b>이 대화는 클로드를 거치지 않고 자비스가 직접 답해요. 글은 스마트비서 서버(우체통)를 잠깐 지나가고, 바로 지우도록 되어 있어요. 걸러 주지 않는 AI라서 답은 직접 확인해 주세요.<br>' + esc(X && X.noteLine ? X.noteLine() : '키보드의 마이크를 누르면 글을 말로 적을 수 있어요.') + (ATTACH === 'on' ? '<br>' + esc('올린 문서는 컴퓨터가 받으면 서버 사본을 바로 지워요.') : '') + (MEMORY_NOTE_ON ? '<br>' + esc(MEMORY_NOTE) : '') + '<button type="button" class="jv-act main" data-act="seen">알겠어요</button></div>';
     }
     return h;
   }
@@ -421,7 +497,7 @@
     var sdim = qon ? (!!off || (mk && !genAct)) : ((busy && !genAct) || !!off || (mk && !genAct));       // 이어 보내기가 켜져 있으면 답하는 중에도 보내기 단추는 켜져 있다
     el.send.setAttribute('aria-disabled', sdim ? 'true' : 'false');
     el.send.classList.toggle('dim', sdim);
-    el.input.placeholder = off ? '지금은 쉬고 있어요' : (genAct || mk ? '만드는 중이에요 · 쓴 글은 끝난 뒤 보내요' : (S.mode === 'order' ? '만들 그림·영상을 말해 주세요' : (qon && busy ? '이어서 써도 돼요 · 앞 답이 끝나면 보내요' : '자비스에게 말하기')));
+    el.input.placeholder = off ? '지금은 쉬고 있어요' : (ATT.length ? '붙인 문서로 할 일을 적어 주세요' : genAct || mk ? '만드는 중이에요 · 쓴 글은 끝난 뒤 보내요' : (S.mode === 'order' ? '만들 그림·영상을 말해 주세요' : (qon && busy ? '이어서 써도 돼요 · 앞 답이 끝나면 보내요' : '자비스에게 말하기')));
     if (el.gen) { var gi = ST.link && ST.link.gen; var ok = !!(gi && gi.on && gi.targets && gi.targets.length); el.gen.style.display = GEN === 'on' && ok ? '' : 'none'; el.gen.setAttribute('aria-pressed', S.mode === 'order' ? 'true' : 'false'); el.gen.classList.toggle('on', S.mode === 'order'); }
   }
   function paintFoot() {
@@ -465,16 +541,52 @@
   }
   function startReveal() { if (!revealT) revealT = setTimeout(reveal, 45); }
 
+  /* ---- O-1322 문서 붙이기(붙인 것 칩 · 문서 작업 중 띠) ---- */
+  function paintChips() {
+    if (!el.chips) return;
+    el.chips.hidden = !ATT.length;
+    el.chips.innerHTML = ATT.map(function (f, i) {
+      return '<span class="jv-chip"><span class="jv-chip-t"><b>' + esc(f.name) + '</b><small>' + esc(attachLabel(f.name) + ' · ' + fmtSize(f.size)) + '</small></span><button type="button" data-rm="' + i + '" aria-label="빼기">×</button></span>';
+    }).join('');
+    if (el.input && root) paintTop();
+  }
+  function paintWork() {
+    if (!el.work) return;
+    var on = ATTACH === 'on' && !!S.work;
+    el.work.hidden = !on;
+    el.work.innerHTML = on ? '<span>문서 작업 중 · 이어서 말하면 같은 문서로 해요</span><button type="button" data-wend="1">끝내기</button>' : '';
+  }
+  function addFiles(list) {
+    var arr = Array.prototype.slice.call(list || []);
+    if (!arr.length || ATTACH !== 'on') return;
+    var okLines = [], bad = [];
+    arr.forEach(function (f) {
+      var why = attachProblem(f, ATT, ATTACH_MAX_MB);
+      if (why) { bad.push(why); return; }
+      var nm = shortName(f.name);
+      ATT.push({ blob: f, name: nm, size: f.size });
+      okLines.push((nm !== f.name ? '이름이 길어 줄였어요: ' : '') + nm + ' · ' + attachLabel(f.name) + ' · ' + fmtSize(f.size));
+    });
+    paintChips();
+    var msg = okLines.concat(bad).slice(0, 4).join(' / ');                              // 고른 즉시 유형·크기(못 붙인 것은 이유)
+    if (msg) toast((okLines.length ? '붙였어요 · ' : '') + msg, bad.length ? 5000 : 3500);
+    if (okLines.length && isOpen()) setTimeout(toBottom, 60);
+  }
+
   /* =====================================================================
    * 4. 보내기·받기
    * ===================================================================*/
   function send(text, o) {
     o = o || {};
     text = String(text || '').trim();
-    if (!text) return false;
+    var files = (ATTACH === 'on' && o.useAtt && ATT.length) ? ATT.slice() : [];     // O-1322: 붙인 문서(보내기 단추로 보낼 때만)
+    if (!text && !files.length) return false;
+    if (!text) text = DEFAULT_WORK_TEXT;
     if (!bridge() || !bridge().sendJarvis) { toast('자비스를 쓸 수 없는 화면이에요.'); return false; }
     if (ST.link && ST.link.state === 'off') { toast('지금은 쉬고 있어요.'); return false; }
     var act0 = activeTurn();
+    if (files.length && (act0 || queued().length)) { toast('앞 답이 끝나면 문서를 보낼 수 있어요.'); return false; }
+    if (files.length && S.mode === 'order') { toast('그림·영상 주문에는 문서를 붙일 수 없어요. 🎨를 먼저 꺼 주세요.'); return false; }
     if (GEN === 'on' && act0 && act0.kind === 'gen') { S.held = text; save(true); el.input.value = ''; grow(); paintTurn(act0, true); toast('만드는 중이라 끝나면 보낼게요.'); return false; }
     var qn0 = queued().length;
     var wantQ = QUEUE === 'on' && !o.direct && (!!act0 || qn0 > 0);       // 답하는 중이거나 줄이 있으면 줄 뒤에 선다(순서를 지킨다)
@@ -498,6 +610,8 @@
     if (o.model) { S.model = o.model; }
     var t = { id: uuid(), tok: uuid(), q: text, a: '', ts: now(), model: o.speak ? '12b' : S.model, st: 'send', prog: '' };   // 말로 한 질문은 늘 빠름(깊게 토글은 그대로 둔다)
     if (o.speak) t.speak = 1;
+    if (files.length) { t.files = files.map(function (f) { return { name: f.name, size: f.size }; }); PEND[t.id] = files; ATT = []; paintChips(); }
+    applyWork(t);
     if (o.heard != null) t.heard = String(o.heard).slice(0, 2000);          // O-1291: 말로 들은 그대로(폰 안에만 · 낱말표에 채울 틀린 말을 모으려고)
     if (o.fixes && o.fixes.length) t.fixes = o.fixes;
     if (o.filler) t.filler = 1;
@@ -516,6 +630,7 @@
     var q = queued()[0]; if (!q) return;
     if (now() - q.ts > QUEUE_STALE_MS) { S.qhold = 'stale'; save(true); paintQ(); return; }
     var h = buildHistory(S.turns, S.cutId); q.hist = h.ids;                // 이 시점의 끝난 턴 = 앞 답까지 들어 있다
+    applyWork(q);                                                          // O-1322: 문서 작업 중이면 줄에서 나갈 때 그 시점의 문서 틀을 싣는다
     q.st = 'send'; q.ts = now(); q.prog = '';
     save(true); renderLog(); paintAll(); toBottom();
     submit(q);
@@ -524,18 +639,37 @@
     var i = S.turns.indexOf(t); if (i >= 0) S.turns.splice(i, 1);
     if (X && t.speak && X.onDrop) { try { X.onDrop(t); } catch (e) {} }
   }
+  /* O-1322 문서 작업: 올린 파일이 있거나 문서 작업을 이어 가는 중이면 이 턴은 op='work'(대화 기억 없이 문서 도구로 처리) */
+  function applyWork(t) {
+    if (ATTACH !== 'on' || t.kind || t.speak) return;
+    if (t.files && t.files.length) { t.op = 'work'; return; }
+    if (S.work && S.work.ctx && now() - (S.work.ts || 0) < WORK_TTL_MS) { t.op = 'work'; t.wctx = S.work.ctx; }
+  }
+  function opOf(t) { return t.kind === 'order' ? 'order' : (t.kind === 'gen' ? (t.resend ? 'gen_resend' : 'gen_go') : (t.op === 'work' ? 'work' : 'chat')); }
   function noteOf(t) {
     if (t.kind === 'order') return JSON.stringify({ text: t.q });
     if (t.kind === 'gen') return JSON.stringify(t.resend ? { id: t.oid } : { order: t.order });
+    if (t.op === 'work') return workNote(t.q, t.wctx || null);
     var h = buildHistory(S.turns.slice(0, Math.max(0, S.turns.indexOf(t))), S.cutId).msgs;
     return JSON.stringify({ text: t.q, history: h });
   }
+  function uploadFor(t) {                                                  // O-1322: 붙인 문서를 서버 보관함에 올린다(케이 채팅 사진과 같은 방식)
+    var files = PEND[t.id] || [], out = [];
+    return files.reduce(function (p, f, i) {
+      return p.then(function () { return bridge().uploadJarvis(t.id, i, f.blob, f.name).then(function (m) { out.push(m); }); });
+    }, Promise.resolve()).then(function () { return out; });
+  }
   function submit(t) {
     t.st = 'send';
-    bridge().sendJarvis({ id: t.id, token: t.tok, op: t.kind === 'order' ? 'order' : (t.kind === 'gen' ? (t.resend ? 'gen_resend' : 'gen_go') : 'chat'), model: t.model, speak: !!t.speak, note: noteOf(t) }).then(function () {
+    var nf = !!(t.files && t.files.length), stage = 'upload';
+    if (nf && !PEND[t.id]) { t.st = 'err'; t.code = 'upload_lost'; save(true); paintTurn(t); paintAll(); return; }     // 앱이 다시 켜져 파일이 폰 메모리에 없다
+    (nf ? uploadFor(t) : Promise.resolve([])).then(function (keys) {
+      stage = 'send';
+      return bridge().sendJarvis({ id: t.id, token: t.tok, op: opOf(t), model: t.model, speak: !!t.speak, note: noteOf(t), files: keys });
+    }).then(function () {
       t.st = 'wait'; t.sentAt = now(); t.live = now(); t.prog = ''; save(true); paintTurn(t); paintTop(); schedulePoll(300);
     }).catch(function (e) {
-      t.st = 'err'; t.code = (e && e.badpass) ? 'bad_sender' : ((e && e.notready) ? 'notready' : 'offline'); save(true); paintTurn(t); paintAll();
+      t.st = 'err'; t.code = (e && e.badpass) ? 'bad_sender' : ((e && e.notready) ? 'notready' : ((nf && stage === 'upload') ? 'upload_fail' : 'offline')); save(true); paintTurn(t); paintAll();
       if (QUEUE === 'on' && queued().length) { S.qhold = S.qhold || 'err'; save(true); paintQ(); paintTop(); }     // 줄에서 보내다 끊겨도 뒤에 선 말이 조용히 기다리지 않게 멈추고 물어본다
     });
   }
@@ -560,7 +694,16 @@
       else { S.qhold = S.qhold || 'err'; save(true); paintQ(); paintTop(); }  // 줄줄이 실패하지 않게 멈추고 물어본다
     }
   }
+  function succeedWork(t, r) {                                              // O-1322: 고친 파일 받기 칩 · 이어서 작업할 문서 틀
+    var sj = r.sj || {}, a = (sj.attachments || []).filter(function (x) { return x && x.url; });
+    if (a.length) { t.atts = a.slice(0, 3).map(function (x) { return { name: x.name, url: x.url, size: x.size || 0 }; }); t.attsAt = now(); }
+    var wc = workCtxFrom(sj.work);
+    if (wc) S.work = { ctx: wc, ts: now() };
+    else if (t.files && t.files.length) S.work = { ctx: { candidates: [], last_file: null }, ts: now() };
+    delete PEND[t.id]; paintWork();
+  }
   function succeed(t, r) {
+    if (t.op === 'work') succeedWork(t, r);
     t.st = 'done'; t.code = null; t.model = r.model || t.model; t.trunc = !!r.trunc; t.prog = '';
     t.a = r.text; if (t._shown == null) t._shown = (t.a || '').length;
     if (r.dropped > 0) {                       // 앞부분 몇 줄을 자비스가 기억하지 못했다 → 그 앞을 막대·「기억하지 못해요」 줄로
@@ -636,7 +779,7 @@
       t.a = r.text; if (t._shown == null) t._shown = 0; startReveal(); save();
     }
     if (X && t.speak) { try { X.onTurn(t, r, false); } catch (e) {} }
-    if (now() - (t.live || t.sentAt || t.ts) > 120000) { fail(t, 'stalled', { text: t.a }); return; }
+    if (now() - (t.live || t.sentAt || t.ts) > (t.op === 'work' ? 600000 : 120000)) { fail(t, 'stalled', { text: t.a }); return; }
     paintTurn(t, true); paintTop();
   }
 
@@ -711,7 +854,17 @@
     o = o || {};
     var q = t.q;
     var old = t.id;
+    var hadFiles = !!(t.files && t.files.length), pend = PEND[t.id];
+    delete PEND[t.id];
     var i = S.turns.indexOf(t); if (i >= 0) S.turns.splice(i, 1);
+    if (hadFiles) {                                           // O-1322: 문서가 붙은 말은 문서와 함께 다시 보낸다(폰 메모리에 없으면 글만 되돌려 놓고 다시 고르게)
+      if (!pend) {
+        if (t.seen || t.sentAt) queueAck(old);
+        save(true); renderLog(); paintAll(); el.input.value = (q === DEFAULT_WORK_TEXT ? '' : q); grow();
+        toast('올린 파일이 폰에 남아 있지 않아요. 문서를 다시 골라 주세요.', 4000); return;
+      }
+      ATT = pend; o.useAtt = true; paintChips();
+    }
     if (S.cutId === old) S.cutId = null;
     if (t.seen || t.sentAt) queueAck(old);
     save(true); renderLog(); paintAll();
@@ -757,6 +910,7 @@
       if (!queued().length) S.qhold = '';
       save(true); renderLog(); paintAll(); return;
     }
+    if (act === 'dl') { var dx = t.atts && t.atts[Number(idx)]; if (dx) { try { if (ctx.download) ctx.download(dx.url, dx.name); else global.open(dx.url, '_blank'); } catch (e) { global.open(dx.url, '_blank'); } } return; }
     if (act === 'go') { goOrder(t); return; }
     if (act === 'retarget') { retarget(t, Number(idx)); return; }
     if (act === 'mk') { if (activeTurn()) { toast('앞 일이 끝나면 만들 수 있어요.'); return; } S.mode = 'order'; save(true); send(t.q); return; }
@@ -784,7 +938,8 @@
       '<div class="jv-sh-a"><button type="button" class="jv-act main" data-sh="clear">새 대화 시작</button><button type="button" class="jv-act" data-sh="close">그대로 두기</button></div>');
   }
   function doClear() {
-    S.turns = []; S.cutId = null; S.qhold = ''; S.acks = S.acks.slice(0, 50); save(true);
+    S.turns = []; S.cutId = null; S.qhold = ''; S.acks = S.acks.slice(0, 50); S.work = null; ATT = []; PEND = {}; save(true);
+    paintChips(); paintWork();
     renderLog(); paintAll(); toBottom(); toast('새 대화를 시작했어요.');
   }
 
@@ -834,6 +989,7 @@
     if (!inited) return;
     tipDone();                                  // 자비스 방에 한 번 들어가 봤으면 케이 방의 안내 줄은 다시 안 뜬다
     ctx.openScreen();
+    if (FIT === 'on') { try { global.RoomFit.reveal(root); } catch (e) {} }
     renderLog(); paintAll();
     setTimeout(toBottom, 30);
     wakeStatus(true);
@@ -908,6 +1064,37 @@
     var qEl = document.createElement('div'); qEl.id = 'jvQ'; qEl.className = 'jv-qstrip'; qEl.hidden = true; qEl.setAttribute('role', 'status');
     if (el.log && el.log.parentNode) el.log.parentNode.insertBefore(qEl, el.log.nextSibling);
     el.q = qEl;
+    ATTACH = (c && c.attach === 'on') ? 'on' : 'off';
+    FIT = (c && c.fit === 'on' && global.RoomFit && global.RoomFit.isActive && global.RoomFit.isActive()) ? 'on' : 'off';
+    if (ATTACH !== 'on') S.work = null;
+    if (ATTACH === 'on') {                                                  // O-1322 문서 올리기 — [＋] 단추·고른 문서 칩·문서 작업 중 띠(스위치 off 면 아무것도 만들지 않는다)
+      var bi2 = root.querySelector('.jv-bar-in'), ft = root.querySelector('.jv-foot');
+      if (bi2 && ft) {
+        var ab = document.createElement('button'); ab.type = 'button'; ab.id = 'jvAttach'; ab.className = 'iconbtn chatattach jv-attach';
+        ab.setAttribute('aria-label', '문서 붙이기'); ab.title = '문서 붙이기 (워드·엑셀·PPT·한글·PDF, 3개·40MB까지)';
+        ab.innerHTML = '<svg><use href="#i-plus"/></svg>';
+        var fi = document.createElement('input'); fi.type = 'file'; fi.id = 'jvFile'; fi.multiple = true; fi.style.display = 'none';
+        bi2.insertBefore(ab, bi2.firstChild); bi2.insertBefore(fi, bi2.firstChild);
+        var wk = document.createElement('div'); wk.id = 'jvWork'; wk.className = 'jv-workbar'; wk.hidden = true; wk.setAttribute('role', 'status');
+        var cp = document.createElement('div'); cp.id = 'jvChips'; cp.className = 'jv-chips'; cp.hidden = true;
+        ft.parentNode.insertBefore(wk, ft); ft.parentNode.insertBefore(cp, ft);
+        el.chips = cp; el.work = wk; el.attach = ab; el.file = fi;
+        ab.addEventListener('click', function () { try { fi.click(); } catch (e) {} });
+        fi.addEventListener('change', function () { addFiles(fi.files); fi.value = ''; });
+        cp.addEventListener('click', function (ev) { var b = ev.target.closest ? ev.target.closest('button[data-rm]') : null; if (!b) return; ATT.splice(Number(b.getAttribute('data-rm')), 1); paintChips(); });
+        wk.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('[data-wend]')) { S.work = null; save(true); paintWork(); toast('문서 작업을 끝냈어요. 이제 그냥 대화해요.'); } });
+        global.SmartAttach = global.SmartAttach || {};
+        global.SmartAttach.jarvis = function (files) { addFiles(files); };         // 폰 네이티브 입력 바의 [＋](native-input.js)
+        paintWork();
+      }
+    }
+    if (FIT === 'on') {                                                     // O-1322 좁은 폰 화면: 위쪽 띠 접기·눌러서 펼치기·네이티브 입력 바가 열리면 맨 아래로
+      var topEl = root.querySelector('.jv-top'), stEl = root.querySelector('.jv-st'), openT = 0;
+      var openTop = function (ms) { if (!topEl) return; topEl.classList.add('rf-open'); if (openT) clearTimeout(openT); if (ms) openT = setTimeout(function () { topEl.classList.remove('rf-open'); }, ms); };
+      if (stEl && topEl) stEl.addEventListener('click', function () { if (topEl.classList.contains('rf-open')) { topEl.classList.remove('rf-open'); if (openT) clearTimeout(openT); } else openTop(0); });
+      if (el.seg) el.seg.addEventListener('click', function () { openTop(4500); });          // 모델을 바꾸면 걸리는 시간 안내가 잠깐 보인다
+      global.RoomFit.attach({ root: root, top: topEl, onKb: function () { setTimeout(toBottom, 60); }, onNi: function (on) { if (on) { setTimeout(toBottom, 90); setTimeout(toBottom, 380); } } });
+    }
     if (GEN === 'on') {
       var bi = root.querySelector('.jv-bar-in'), ci = bi && bi.querySelector('.chatinput');
       if (bi && ci) {
@@ -927,7 +1114,7 @@
         if (activeTurn()) toast('앞 질문에 답하는 중이에요. 끝나면 보낼 수 있어요.'); else toast('지금은 쉬고 있어요.');
         return;
       }
-      send(el.input.value);
+      send(el.input.value, { useAtt: true });
     });
     el.input.addEventListener('input', function () { grow(); paintFoot(); });
     el.input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && (global.innerWidth > 700)) { ev.preventDefault(); el.send.click(); } });

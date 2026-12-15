@@ -1,0 +1,46 @@
+/* ============================================================================
+ * room-fit.css — 채팅 방(자비스·크레딧) 좁은 폰 화면 보완 (O-1322 후속, v10.76)
+ * 모든 규칙은 html.room-fit 아래에만 있다(스위치 ROOM_FIT='off' 면 이 클래스가 없어 아무것도 걸리지 않는다).
+ * ==========================================================================*/
+
+/* 1) 위쪽 띠 접기(스크롤을 내리면 접고 올리면 편다 — room-fit.js). 움직임 줄이기 설정이면 바로 사라진다 */
+html.room-fit .rf-away{transform:translateY(-130%); opacity:0; pointer-events:none}
+html.room-fit #jarvisView .jv-top, html.room-fit #creditView .rf-top{transition:transform .18s ease, opacity .14s ease}
+@media (prefers-reduced-motion: reduce){ html.room-fit #jarvisView .jv-top, html.room-fit #creditView .rf-top{transition:none} }
+html.room-fit #jarvisView[data-calm="1"] .jv-top{transition:none}
+
+/* 2) 키보드가 화면 위에 겹쳐 올라오는 기기: 입력 줄을 그만큼 올린다(화면이 줄어드는 기기는 --kb-gap 이 0 이라 그대로) */
+html.room-fit #jarvisView .chatbar, html.room-fit #creditView .chatbar{bottom:var(--kb-gap, 0px)}
+html.room-fit:not(.ni-open) #jarvisView, html.room-fit:not(.ni-open) #creditView{padding-bottom:var(--kb-gap, 0px)}   /* 키보드가 덮은 만큼 맨 아래 대화 위로 여백 */
+
+/* 3) 폰 네이티브 입력 바가 열려 있는 동안(native-input.js 가 html.ni-open 을 단다):
+ *    입력 바·키보드가 대화 맨 아래를 덮으므로 위쪽 띠는 숨기고, 아래에 여백을 줘서 가장 최근 대화가 덮이지 않게 한다 */
+html.room-fit.ni-open #jarvisView .jv-top{display:none}
+html.room-fit.ni-open #jarvisView{padding-bottom:var(--ni-pad, 300px)}
+html.room-fit.ni-open #creditView{padding-bottom:var(--ni-pad, 300px)}   /* 크레딧 방도 네이티브 입력 바를 쓰므로(main 10.74) 같은 여백 */
+
+html.room-fit #jarvisView{--jv-top-bg:#051E24}
+html.room-fit[data-style="light"] #jarvisView{--jv-top-bg:#E4F6F2}
+
+/* 4) 자비스 방 위쪽 띠 — 좁은 화면(폭 600 이하)에서 한 줄로: [빠름|깊게] [● 상태 글 …]
+ *    상태 글이 길면 한 줄로 줄이고(…), 누르면 펼쳐서 전체 글과 안내를 보여 준다 */
+@media (max-width: 600px){
+  html.room-fit #jarvisView .jv-top{display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; padding:3px 22px 6px}
+  html.room-fit #jarvisView .jv-seg{padding:2px; border-radius:12px; flex:none}
+  html.room-fit #jarvisView .jv-seg button{min-width:54px; height:30px; padding:0 10px; font-size:14px; border-radius:10px}
+  html.room-fit #jarvisView .jv-st{flex:1 1 0; min-width:0; margin-top:0; font-size:13.5px; line-height:1.3; align-items:center; cursor:pointer; min-height:34px}
+  html.room-fit #jarvisView .jv-dot{margin-top:0}
+  html.room-fit #jarvisView .jv-st #jvStatusTx{display:block; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  html.room-fit #jarvisView .jv-hint{display:none; flex:1 0 100%; margin-top:0; font-size:13px; line-height:1.4}
+  html.room-fit #jarvisView .jv-top.rf-open .jv-st{align-items:flex-start}
+  html.room-fit #jarvisView .jv-top.rf-open .jv-st #jvStatusTx{white-space:normal}
+  html.room-fit #jarvisView .jv-top.rf-open .jv-hint{display:block; min-height:0}
+  html.room-fit #jarvisView .jv-top.rf-open .jv-hint:empty{display:none}
+  /* 아래 줄: 「대화 길이」 글자는 접고 막대만(읽어 주는 이름 aria-label 은 그대로) */
+  html.room-fit #jarvisView .jv-foot{padding-top:0; gap:8px}
+  html.room-fit #jarvisView .jv-foot .jv-flab{display:none}
+  html.room-fit #jarvisView .jv-new{min-height:32px}
+  html.room-fit #jarvisView .jv-log{gap:8px; padding-top:4px}
+}
+
+/* 크레딧 방: 남은 크레딧 띠(#crBand, 원래 위에 붙어 다닌다)를 같은 방식으로 접는다(JS 가 rf-top 을 달아 준다) */

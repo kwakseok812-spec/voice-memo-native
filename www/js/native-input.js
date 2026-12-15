@@ -26,7 +26,7 @@
     chat:   { input: 'chatInput',   send: 'chatSend',   attach: 'chatAttach',   cam: 'chatCam', hint: '메시지 입력', opus: true },
     locker: { input: 'lockerInput', send: 'lockerSend', attach: 'lockerAttach', cam: null,      hint: '여기에 글을 쓰거나 파일을 올리십시오' },
     idea:   { input: 'ideaInput',   send: 'ideaSend',   attach: null,           cam: null,      hint: '떠오른 생각을 적어 주십시오' },   // v5.5 아이디어 수첩
-    jarvis: { input: 'jvInput',     send: 'jvSend',     attach: null,           cam: null,      hint: '자비스에게 말하기' },   // O-1119 v10.62 자비스 방(없으면 wire 가 아무것도 안 함)
+    jarvis: { input: 'jvInput',     send: 'jvSend',     attach: 'jvAttach',     cam: null,      hint: '자비스에게 말하기' },   // O-1119 v10.62 자비스 방(없으면 wire 가 아무것도 안 함)
     credit: { input: 'crInput',   send: 'crSend',   attach: 'crAdd',       cam: null,      hint: '크레딧으로 물어보기' }   // O-1321 v10.74 크레딧 방 — 케이 채팅과 같은 네이티브 입력 바(웹 textarea 한글 조합 씹힘 회피). 없으면 wire 가 아무것도 안 함
   };
   var current = null;      // 현재 열려 있는 입력 대상('chat' | 'locker')
@@ -85,7 +85,19 @@
     if (bar) { bar.style.visibility = 'hidden'; hiddenBar = bar; }
   }
   var hiddenReply = null;  // (O-0545) 네이티브 입력 바가 인용 줄을 보여 주는 동안 숨긴 웹 답장 띠
+  /* O-1322(v10.76): 입력 바가 열리고 닫힘을 방 화면에 알린다(html.room-fit 일 때만 — 스위치 ROOM_FIT). 방이 위쪽 띠를 숨기고 맨 아래 대화가 덮이지 않게 한다 */
+  function niNote(on) {
+    try {
+      var h = document.documentElement;
+      if (!h.classList.contains('room-fit')) return;
+      var was = h.classList.contains('ni-open');
+      if (!!on === was) return;
+      h.classList.toggle('ni-open', !!on);
+      global.dispatchEvent(new CustomEvent('smart-ni', { detail: { on: !!on, target: current } }));
+    } catch (e) {}
+  }
   function restoreWebBar() {
+    niNote(false);
     if (hiddenBar) { hiddenBar.style.visibility = ''; hiddenBar = null; }
     if (hiddenReply) { hiddenReply.style.visibility = ''; hiddenReply = null; }
   }
@@ -117,6 +129,7 @@
     lastOpen = now;
     current = target;
     hideWebBar(ta);   // 웹 하단 바 숨김 → 화면엔 네이티브 입력 바 하나만
+    niNote(true);
     var quote = (target === 'chat' && hasNativeQuote()) ? replyQuote() : null;   // (O-0545)
     if (target === 'chat' && hasNativeQuote()) {
       var rb = el('chatReplyBar');
@@ -127,7 +140,7 @@
         quote: quote,                                                          // (O-0545) { label, text } 또는 null(옛 APK 는 무시)
         target: target, text: ta.value || '', hint: m.hint,
         colors: readColors(target),
-        hasAttach: !!m.attach, hasCamera: !!m.cam,
+        hasAttach: !!(m.attach && el(m.attach)), hasCamera: !!m.cam,      // O-1322: 웹에 그 단추가 있을 때만 [＋](자비스 방은 문서 올리기 스위치가 꺼져 있으면 단추가 없다)
         hasOpus: !!m.opus,                                                     // v5.8
         opusOn: !!(m.opus && global.SmartOpus && global.SmartOpus.get()),
         textSize: Math.round(16 * ((global.SmartFont && global.SmartFont.scale && global.SmartFont.scale()) || 1) * 10) / 10   // v8.4 글자 크기(옛 APK는 무시 → 16)

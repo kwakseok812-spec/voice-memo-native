@@ -298,6 +298,10 @@
     load();
     S.turns.forEach(function (t) { if (t.st === 'send' && now() - t.ts > 300000) { t.st = 'err'; t.code = 'offline'; } });
     inited = true;
+    if (c && c.fit === 'on' && global.RoomFit && global.RoomFit.isActive && global.RoomFit.isActive()) {          // O-1322(v10.76): 좁은 폰 화면 — 위에 붙어 다니는 크레딧 띠를 내려 읽을 땐 접는다
+      el.band.classList.add('rf-top');
+      global.RoomFit.attach({ root: root, top: el.band, onKb: function () { setTimeout(global.RoomFit.toBottom, 60); }, onNi: function (on) { if (on) { setTimeout(global.RoomFit.toBottom, 90); setTimeout(global.RoomFit.toBottom, 380); } } });
+    }
     el.send.addEventListener('click', function () { ask(el.input.value); });
     el.input.addEventListener('input', grow);
     // O-1321 v10.74: 폰 네이티브 입력 바(native-input.js)의 ＋ 는 웹 파일칸을 대신 누를 수 없어 이 입구로 파일을 넘긴다(케이 채팅 SmartAttach.chat 과 같은 방식)

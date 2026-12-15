@@ -801,7 +801,18 @@
     if (o.vid != null && isFinite(Number(o.vid))) meta.vid = Number(o.vid);   // O-1282 자비스 목소리 고르기(번호만 — 글자 없음)
     if (o.watch) meta.watch = true;
     if (o.targetId) meta.target_id = o.targetId;
+    if (o.files && o.files.length) meta.files = o.files;           // O-1322 문서 올리기: [{key,ext,name,size,mime}] — 먼저 uploadJarvis 로 올린 것(op='work')
     return _insertRow({ id: o.id, title: '자비스', status: 'pending', kind: 'jarvis', note: o.note == null ? '' : o.note, client_token: o.token, meta: meta });
+  }
+  // O-1322 자비스 문서 올리기: voice-audio 버킷 `{줄 id}/f{i}.{ext}` (케이 채팅 사진 `{id}/img_{i}.{ext}` 와 같은 저장 방식).
+  //   PC 응답기가 받아 검사한 뒤 서버 원본을 바로 지운다. 표시 이름은 meta.files[].name 에만(저장 키는 영문·숫자).
+  function uploadJarvis(rid, i, blob, name) {
+    var m = /\.([A-Za-z0-9]{1,8})$/.exec(String(name || ''));
+    var ext = m ? m[1].toLowerCase() : 'bin';
+    var key = rid + '/f' + i + '.' + ext;
+    var size = (blob && blob.size) || 0;
+    return _withRetry(function () { return _storagePost(key, blob, 'application/octet-stream', { name: name, size: size, timeoutMs: _uploadTimeoutMs(size) }); }, _retriableUpload)
+      .then(function () { return { key: key, ext: ext, name: String(name || ('file' + i + '.' + ext)), size: size, mime: (blob && blob.type) || '' }; });
   }
 
   /* ---------- O-1300 크레딧 채팅 방 ----------
@@ -2081,7 +2092,7 @@
     CONFIG: CONFIG, uuid: uuid, token: token, extFromBlob: extFromBlob,
     send: send, sendBatch: sendBatch, sendVideoChunked: sendVideoChunked, sendAudioChunked: sendAudioChunked,
     resumeAudioUploads: resumeAudioUploads, setAudioUploadHooks: setAudioUploadHooks,   // v9.7x(O-0727 안2) 긴 녹음 이어 올리기·화면 켜기/진행 문구 연결
-    createSearch: createSearch, sendChat: sendChat, sendJarvis: sendJarvis, sendCredit: sendCredit, uploadCredit: uploadCredit, sendChatTurn: sendChatTurn, requestTts: requestTts, sendTtsCtl: sendTtsCtl, requestVoiceSet: requestVoiceSet, poll: poll, flush: flush, pendingCount: pendingCount,
+    createSearch: createSearch, sendChat: sendChat, sendJarvis: sendJarvis, uploadJarvis: uploadJarvis, sendCredit: sendCredit, uploadCredit: uploadCredit, sendChatTurn: sendChatTurn, requestTts: requestTts, sendTtsCtl: sendTtsCtl, requestVoiceSet: requestVoiceSet, poll: poll, flush: flush, pendingCount: pendingCount,
     sendChatBatch: sendChatBatch, sendChatChunked: sendChatChunked, attachmentsFrom: attachmentsFrom,
     sendChatDocAsk: sendChatDocAsk,     // v8.1(O-0154) 문서 뷰어 [케이에게 묻기·맡기기]
     sendDoc: sendDoc, convertDoc: convertDoc, docResultFrom: docResultFrom,
