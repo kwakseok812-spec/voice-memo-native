@@ -63,6 +63,7 @@
     sh: '셸 스크립트', bat: '배치 파일(글로만 읽음)', cmd: '배치 파일(글로만 읽음)', ps1: '파워셸(글로만 읽음)', vbs: '스크립트(글로만 읽음)', reg: '레지스트리 글(글로만 읽음)', php: 'PHP 코드', rb: '루비 코드', kt: '코틀린 코드', swift: '스위프트 코드', lua: 'Lua 코드', r: 'R 코드', pl: '펄 코드', dart: 'Dart 코드', vue: '코드', svelte: '코드', scss: '스타일 시트', less: '스타일 시트',
     markdown: '마크다운', jsonl: 'JSON 줄', cfg: '설정 글', conf: '설정 글', toml: 'TOML', properties: '설정 글', env: '설정 글', sub: '자막', ass: '자막', vtt: '자막', lrc: '가사', nfo: '글 파일', text: '글 파일', tab: '표', rst: '문서 글', adoc: '문서 글', ipynb: '주피터 노트'
   };
+  var UNREADABLE_EXT = { mp4: 1, mov: 1, avi: 1, mkv: 1, webm: 1, wmv: 1, m4v: 1, mp3: 1, wav: 1, m4a: 1, aac: 1, flac: 1, ogg: 1, '7z': 1, rar: 1, tar: 1, gz: 1, tgz: 1, bz2: 1, xz: 1 };   // 영상·음악·다른 압축: 읽을 수 없어 올리기 전에 알려 준다(PC 도 거절)
   var IMG_EXT = { png: 1, jpg: 1, jpeg: 1, webp: 1, gif: 1, bmp: 1, heic: 1, heif: 1, tif: 1, tiff: 1 };
   var BLOCKED_EXT = { exe: 1, dll: 1, msi: 1, scr: 1, com: 1, pif: 1, lnk: 1, jar: 1, apk: 1, msp: 1, cpl: 1, sys: 1, drv: 1, app: 1, dmg: 1, iso: 1, vhd: 1, wsf: 1, hta: 1 };   // 프로그램(실행 파일)만 거절(PC 를 지키는 최소선). 코드·설정·스크립트 글은 글로만 읽으니 올릴 수 있다
   var IMG_EDGE = 2048;            // 그림은 긴 변을 이만큼으로 줄여 올린다(올리는 시간·PC 읽기 속도)
@@ -247,6 +248,7 @@
       if (UPFMT === 'on' && BLOCKED_EXT[ext]) return nm + ': 실행 파일 종류는 올릴 수 없어요(컴퓨터를 지키려고 막아 둔 거예요).';
       return nm + ': ' + (UPFMT === 'on' ? '읽을 수 없는 종류예요. 사진·워드·엑셀·파워포인트·한글·PDF·글 파일·zip 을 올릴 수 있어요.' : '워드·엑셀·파워포인트·한글·PDF 파일만 올릴 수 있어요.');
     }
+    if (UPFMT === 'on' && UNREADABLE_EXT[ext]) return nm + ': 읽을 수 없는 종류예요. 사진·워드·엑셀·파워포인트·한글·PDF·글 파일·zip 을 올릴 수 있어요.';
     if (have.some(function (x) { return x.name === nm && x.size === size; })) return nm + ': 이미 붙였어요.';
     if (have.length >= attachMax()) return '한 번에 ' + attachMax() + '개까지만 붙일 수 있어요.';
     if (size <= 0) return nm + ': 빈 파일이에요.';
