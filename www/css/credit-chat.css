@@ -44,7 +44,7 @@ html[data-style="light"] #creditView::before{background:radial-gradient(120% 60%
 #creditView .cr-note{font-size:12.5px; color:var(--muted); font-weight:600; line-height:1.45}
 #creditView .cr-hint{font-size:13px; color:var(--cr-a); font-weight:700}
 html[data-style="light"] #creditView .cr-hint{color:var(--cr-deep)}
-#creditView .cr-log{flex:1; display:flex; flex-direction:column; gap:9px; padding:8px 0 12px}
+#creditView .cr-log{flex:1; display:flex; flex-direction:column; gap:9px; padding:8px 0 12px; contain:layout}   /* O-1321: 케이 채팅 .chatlog 와 같은 렌더 제한 */
 #creditView .cr-turn{display:flex; flex-direction:column; gap:9px}
 #creditView .cr-row{display:flex; align-items:flex-end; gap:8px; animation:crIn .2s ease-out}
 #creditView .cr-row.me{justify-content:flex-end}
@@ -68,6 +68,8 @@ html[data-style="light"] #creditView .cr-retry{color:var(--cr-deep); border-colo
 #creditView .cr-new{border:1px solid var(--glass-b); background:var(--glass); color:var(--muted); border-radius:12px; padding:6px 12px; font:inherit; font-size:13px; font-weight:700; min-height:34px}
 #creditView .chatbar{background:linear-gradient(180deg, transparent, var(--bg1) 34%)}
 #creditView .chatsend[aria-disabled="true"]{opacity:.45}
+#creditView .cr-row.re{animation:none}   /* O-1321: 다시 그린 줄은 효과 없이 */
+#creditView:focus-within .cr-dots i{animation:none; opacity:.55}   /* O-1321: 글자 입력 중에는 대기 점 움직임 정지 */
 @keyframes crIn{from{opacity:0; transform:translateY(5px)} to{opacity:1; transform:none}}
 @keyframes crB{0%,60%,100%{opacity:.25} 30%{opacity:1}}
 @media (prefers-reduced-motion:reduce){#creditView *{animation:none !important; transition:none !important}}

@@ -109,7 +109,22 @@
     if (!S.turns.length) { el.log.innerHTML = '<div class="cr-empty"><span class="cr-orb" aria-hidden="true"></span><b>크레딧</b></div>'; return; }
     el.log.innerHTML = S.turns.map(function (t) { return '<div class="cr-turn" data-t="' + esc(t.id) + '">' + bubble(t) + '</div>'; }).join('');
   }
-  function paintTurn(t) { var n = el.log.querySelector('[data-t="' + t.id + '"]'); if (!n) { renderLog(); } else n.innerHTML = bubble(t); }
+  function paintTurn(t) {
+    var n = el.log.querySelector('[data-t="' + t.id + '"]');
+    if (!n) { renderLog(); return; }
+    // O-1321: 답 기다리는 중 진행 문구만 바뀔 때는 글자만 바꾼다(말풍선을 다시 그리면 crIn 효과가 또 재생됨)
+    if (t.st === 'wait') {
+      var wb = n.querySelector('.cr-b.wait');
+      if (wb) {
+        var sp = wb.lastElementChild, tmp = document.createElement('div');
+        tmp.innerHTML = bubble(t);
+        var nb = tmp.querySelector('.cr-b.wait'), ns = nb && nb.lastElementChild;
+        if (sp && ns) { if (sp.textContent !== ns.textContent) sp.textContent = ns.textContent; return; }
+      }
+    }
+    n.innerHTML = bubble(t);
+    var rows = n.querySelectorAll('.cr-row'); for (var i = 0; i < rows.length; i++) rows[i].classList.add('re');   // 다시 그린 줄은 들어오는 효과 없이
+  }
   function toBottom() { try { var s = document.scrollingElement || document.documentElement; s.scrollTop = s.scrollHeight; } catch (e) {} }
   function paintTop() {
     var s = stateText(ST.err ? null : ST.room);
@@ -264,7 +279,14 @@
   function isOpen() { return !!(root && root.style.display !== 'none' && root.offsetParent !== null); }
 
   /* ---- 입력 ---- */
-  function grow() { try { el.input.style.height = 'auto'; el.input.style.height = Math.min(el.input.scrollHeight, 140) + 'px'; } catch (e) {} }
+  var growRaf = 0;   // O-1321: 케이 채팅 autoGrowChat 과 같은 방식 — 프레임당 1회로 합쳐 글자마다 레이아웃이 도는 것을 막는다
+  function grow() {
+    if (growRaf) return;
+    growRaf = requestAnimationFrame(function () {
+      growRaf = 0;
+      try { el.input.style.height = 'auto'; el.input.style.height = Math.min(el.input.scrollHeight, 140) + 'px'; } catch (e) {}
+    });
+  }
   function newChat() {
     if (active()) { ctx.toast && ctx.toast('답하는 중에는 새 대화를 시작할 수 없어요'); return; }
     S.conv = uuid().replace(/-/g, '').slice(0, 16); S.turns = []; ATT = []; PEND = {}; paintChips(); save(); renderLog(); paintTop();
