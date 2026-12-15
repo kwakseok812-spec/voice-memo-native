@@ -207,10 +207,6 @@
     var arr = Array.prototype.slice.call(list || []);
     if (!arr.length) return;
     var up = upRules();
-    if (arr.some(function (f) { return IMG_EXT.test(f.name); }) && up.images !== false && S.photoOk !== S.conv) {
-      if (!global.confirm('이 사진에는 학생 얼굴·이름·학번·성적 정보가 없나요?\n(있으면 「취소」를 눌러 주세요)')) arr = arr.filter(function (f) { return !IMG_EXT.test(f.name); });
-      else { S.photoOk = S.conv; save(); }
-    }
     arr.reduce(function (p, f) {
       return p.then(function () {
         var bad = fileProblem(f, ATT, up);
