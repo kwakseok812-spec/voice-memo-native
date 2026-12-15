@@ -4248,7 +4248,8 @@
   APP_VERSION = 'v10.64';       // v10.64(O-1276): 큰 파일은 구글 드라이브로 — 공유함에 40MB 넘는 파일을 올리면 이어올리기(16MB 조각·끊겨도 받은 곳부터·앱을 다시 켜도 이어서)로 드라이브에 보내고, 서버가 꽉 차 PC가 「돌리기 신호」를 켜면 작은 파일도 드라이브로(스위치 DRIVE_BIG_ON, office-bridge.js). 서버 함수·열쇠가 준비되지 않았거나 드라이브가 이상하면 예전 길(서버 저장소) 그대로 · versionCode 208
   APP_VERSION = 'v10.65';       // v10.65(O-1282): 「자비스」 방에서 말로 대화하기 — 입력 줄의 🎙을 누르면 폰이 말을 글로 바꿔(소리는 어디로도 올라가지 않음) 자비스에게 보내고, 자비스가 문장마다 목소리로 답한다 · 자비스 목소리 4종(여자8·여자7·남자2·남자4) 고르기 · 스위치 JARVIS_VOICE(js/jarvis-voice.js). 그 밖은 v10.64 와 같다
   APP_VERSION = 'v10.66';       // v10.66(O-1284 · O-1291): 「자비스」 방 — ① 그림·영상 만들기를 켬(스위치 JARVIS_GEN: [🎨 만들기]로 주문서 → 1호관·2호관 고르기 → 만들기, 컴퓨터가 안 켜져 있으면 단추가 안 보임) ② 이어 보내기: 자비스가 답하는 중에도 글·말을 보낼 수 있다(폰이 줄 최대 5개에 세워 두었다가 앞 답이 끝나면 곧바로 보냄, 앞 질문이 실패하면 멈추고 물어봄, 줄에서 고치기·지우기 · 멈추는 단추는 다음 판 · 스위치 JARVIS_QUEUE) ③ 말 보정: 말로 한 말을 정해 둔 낱말표(js/jarvis-fix.js)로 고쳐 보내고 고친 곳을 보낸 말풍선 아래에 알림, 인식기에 낱말 힌트 전달(안드로이드 13+) · 자비스 AI로 고치기는 다음 판 · 스위치 JARVIS_FIX ④ 방 안 상대 바꾸기(▾) 걷기 스위치 JARVIS_ROOM_SWITCH(기본 on — 홈 입구가 켜지면 입구 쪽 HOME_JARVIS_ENTRY 가 ▾를 가린다). 그 밖은 v10.65 와 같다 · versionCode 210
-  APP_VERSION = 'v10.76';       // v10.76(O-1322 후속): ① 자비스 방에 문서 올리기 — 입력 줄 [＋]로 워드·엑셀·PPT·한글·PDF 를 3개(각 40MB)까지 붙이면 고르는 즉시 이름·종류·크기를 보여 주고, 보내면 컴퓨터의 자비스가 읽거나 사본으로 고쳐 답 아래 [받기]로 돌려준다(이어서 말하면 같은 문서로 계속, [끝내기]) · 스위치 JARVIS_ATTACH(컴퓨터 쪽 문서 작업이 켜진 뒤에만 쓸 수 있다) ② 좁은 폰 화면 — 자비스 방 위쪽(모델 고르기·상태·안내)을 한 줄로 줄이고(눌러서 펼침) 대화를 내려 읽으면 접는다, 글을 쓰려고 입력 바가 열리면 위쪽 띠를 숨기고 가장 최근 대화가 덮이지 않게 맨 아래로, 키보드가 화면 위에 겹치는 기기에서 입력 줄을 키보드 위로 · 크레딧 방의 위 띠도 내려 읽을 땐 접음 · 스위치 ROOM_FIT · 새 권한·서버 변경 0 · versionCode 220
+  APP_VERSION = 'v10.77';       // v10.77(O-1325 3단계): 「크레딧 채팅」 → 「리저브」(스위치 [케이 | 리저브]·머리·빈 화면·입력 안내, 이름은 credit-chat.js 상수 한 곳) · 모델 선택을 Haiku / Sonnet / Opus 칩(빠름·기본·꼼꼼)으로 바꿔 입력창 바로 위로(PC 화면과 같은 이름) · 위쪽 띠를 한 줄로(남은 약 $ · 오늘 $, 누르면 자세히) · 문서 결과 파일 카드(워드·발표·엑셀·PDF — 한 번 눌러 받으면 저장 확인 뒤 앱 문서 뷰어로 열고 뒤로 = 리저브 방) · 진행 숫자·경과 시간(「파일 만드는 중… · 4단계 · 0:42」) · 멈추기 · 이어서 · 최근 파일(op=cancel·recent, PC 응답기 새 판 필요 — 옛 응답기면 멈추기·최근 파일만 안 되고 나머지는 그대로) · 문서 만들기 기다림 20분 · versionCode 221
+  // (v10.76 이전 설명)        v10.76(O-1322 후속): ① 자비스 방에 문서 올리기 — 입력 줄 [＋]로 워드·엑셀·PPT·한글·PDF 를 3개(각 40MB)까지 붙이면 고르는 즉시 이름·종류·크기를 보여 주고, 보내면 컴퓨터의 자비스가 읽거나 사본으로 고쳐 답 아래 [받기]로 돌려준다(이어서 말하면 같은 문서로 계속, [끝내기]) · 스위치 JARVIS_ATTACH(컴퓨터 쪽 문서 작업이 켜진 뒤에만 쓸 수 있다) ② 좁은 폰 화면 — 자비스 방 위쪽(모델 고르기·상태·안내)을 한 줄로 줄이고(눌러서 펼침) 대화를 내려 읽으면 접는다, 글을 쓰려고 입력 바가 열리면 위쪽 띠를 숨기고 가장 최근 대화가 덮이지 않게 맨 아래로, 키보드가 화면 위에 겹치는 기기에서 입력 줄을 키보드 위로 · 크레딧 방의 위 띠도 내려 읽을 땐 접음 · 스위치 ROOM_FIT · 새 권한·서버 변경 0 · versionCode 220
   // (v10.75 이전 설명)        v10.75: 크레딧 채팅 사진 첨부 때 뜨던 확인창 삭제(교수님 지시) · versionCode 219
   // (v10.74 이전 설명)        v10.74(O-1321): 크레딧 채팅 입력을 케이 채팅과 같은 폰 네이티브 입력 바로(한글 마지막 글자 안 보임 근본 수정) · versionCode 218
   // (v10.73 이전 설명)        v10.73(O-1321): 크레딧 채팅 입력 지연 수정 — 입력창 높이 계산을 프레임당 1회로·대화 목록 렌더 제한·진행 문구만 갱신 · versionCode 217
@@ -4738,12 +4739,13 @@
     } catch (e) { return null; }
   }
   function docFromAlive(from) {      // 폰 다운로드가 끝나 문서를 여는 순간, 눌렀던 화면이 아직 열려 있나
-    try { return !!from && isOpen(from.screen === 'locker' ? lockerView : chatView); } catch (e) { return false; }
+    try { return !!from && isOpen(from.screen === 'locker' ? lockerView : (from.screen === 'credit' ? $('creditView') : chatView)); } catch (e) { return false; }   // O-1325: 리저브 방도 돌아갈 곳
   }
   function docBackTo(from) {         // 뷰어가 뒤로 → 눌렀던 화면으로(docviewer.js 의 leaveToOrigin 이 부른다). 갔으면 true, 못 갔으면 false(= 예전처럼 문서 고르기에 머묾)
     try {
       if (!from) return false;
       if (from.screen === 'locker') { openLocker(); return true; }
+      if (from.screen === 'credit') { if (window.CreditChat && CreditChat.open) { CreditChat.open(); return true; } return false; }   // O-1325 v10.77: 리저브 방의 파일 카드에서 연 문서는 뒤로 = 그 방
       if (from.screen === 'chat') {
         var v = from.view || (from.uid ? { uid: from.uid, top: chatHeadOffset() } : null);
         chatBackView = v; chatBackAt = Date.now(); chatBackUntil = chatBackAt + 6000;
@@ -10932,7 +10934,7 @@
   var CREDIT_ROOM = 'on';
   if (CREDIT_ROOM !== 'off' && window.CreditChat && $('creditView') && $('chatModeSeg')) {
     try {
-      CreditChat.init({ toast: toast, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); }, openScreen: function () { openScreen($('creditView')); }, download: function (u, n) { downloadAttachment(u, n); }, fit: ROOM_FIT });
+      CreditChat.init({ toast: toast, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); }, openScreen: function () { openScreen($('creditView')); }, download: function (u, n, o) { downloadAttachment(u, n, o); }, fit: ROOM_FIT });   // O-1325 v10.77: 세 번째 값 = 문서는 앱 뷰어로(채팅 [⬇ 다운로드]와 같은 길) · 뒤로 = 리저브 방
       // O-1321 v10.71: 홈 칸 대신 케이 채팅·크레딧 방 머리의 [케이 | 크레딧] 스위치(같은 화면 자리에서 바뀐다 — 뒤로 = 홈)
       $('chatModeSeg').style.display = '';
       $('chatModeSeg').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-mode="credit"]'); if (b) CreditChat.open(); });

@@ -500,7 +500,7 @@
         <button type="button" id="chatOpusToggle" class="opuschip" aria-pressed="false" title="중요한 작업일 때만 켜십시오. 보내면 자동으로 꺼집니다."><svg><use href="#i-spark"/></svg><span id="chatOpusLabel">중요 작업</span></button>
         <span id="chatOpusHint" class="opushint">중요한 일일 때만 켜고 보내십시오</span>
         <!-- O-1321 v10.71: 크레딧 채팅은 케이 채팅 안의 선택 스위치 [케이 | 크레딧] — 홈 도구 칸은 없앴다. 스위치 CREDIT_ROOM(app.js)이 'off' 면 숨김 -->
-        <span class="modeseg" id="chatModeSeg" role="group" aria-label="답하는 방식" style="display:none;"><button type="button" aria-pressed="true" data-mode="k">케이</button><button type="button" aria-pressed="false" data-mode="credit">크레딧</button></span>
+        <span class="modeseg" id="chatModeSeg" role="group" aria-label="답하는 방식" style="display:none;"><button type="button" aria-pressed="true" data-mode="k">케이</button><button type="button" aria-pressed="false" data-mode="credit">리저브</button></span>
       </div>
       <!-- (O-0545) 답장 띠: 말풍선 ⋯ → 「↩ 답장」을 고르면 입력 줄 바로 위에 원래 메시지 첫 줄이 붙는다. 누르면 그 메시지로 이동, ✕ 는 답장 취소.
            폰에서 글을 쓰는 동안은 네이티브 입력 바 안의 인용 줄이 이 띠를 대신한다. 보내면 그 한 건에만 실리고 사라진다. -->
@@ -732,25 +732,28 @@
       </div>
     </section>
 
-    <!-- ===================== 크레딧 채팅 (O-1300 v10.68 · 로직은 credit-chat.js · 스위치 CREDIT_ROOM) =====================
+    <!-- ===================== 리저브(옛 「크레딧 채팅」) (O-1300 v10.68 · O-1325 v10.77 · 로직은 credit-chat.js · 스위치 CREDIT_ROOM) =====================
          구독 사용량이 가득 차도 쓰는 방. PC 가 월 API 크레딧으로 답한다. 이번 판은 글 채팅만. 대화 사본은 이 폰 안에만 둔다. -->
     <section id="creditView" style="display:none;">
-      <div class="subbar"><button class="back" data-back><svg><use href="#i-chev-l"/></svg>뒤로</button><span class="modeseg" id="crModeSeg" role="group" aria-label="답하는 방식"><button type="button" aria-pressed="false" data-mode="k">케이</button><button type="button" aria-pressed="true" data-mode="credit">크레딧</button></span><span class="spacer end"></span></div>
-      <button type="button" class="cr-band" id="crBand" aria-expanded="false" title="누르면 자세히"><span id="crB1">남은 크레딧(추정) · PC에서 확인하는 중</span><span id="crB2"></span></button>
-      <div class="cr-more" id="crMore" style="display:none;"></div>
-      <div class="cr-top">
-        <div class="cr-seg" id="crSeg" role="group" aria-label="모델 고르기"><button type="button" data-m="haiku" aria-pressed="false">가볍게</button><button type="button" data-m="sonnet" aria-pressed="true">보통</button><button type="button" data-m="opus" aria-pressed="false">깊게</button></div>
-        <div class="cr-st" aria-live="polite"><i class="cr-dot unk" id="crDot"></i><span id="crStatusTx">PC 상태를 확인하는 중이에요</span></div>
+      <div class="subbar"><button class="back" data-back><svg><use href="#i-chev-l"/></svg>뒤로</button><span class="modeseg" id="crModeSeg" role="group" aria-label="답하는 방식"><button type="button" aria-pressed="false" data-mode="k">케이</button><button type="button" aria-pressed="true" data-mode="credit">리저브</button></span><span class="spacer end"></span></div>
+      <div class="cr-band" id="crBand">
+        <button type="button" class="cr-bandmain" id="crBandBtn" aria-expanded="false" title="누르면 자세히"><i class="cr-dot unk" id="crDot"></i><span id="crB1">PC에서 확인하는 중</span></button>
+        <button type="button" class="cr-new" id="crNew">＋ 새 대화</button>
+      </div>
+      <div class="cr-more" id="crMore" style="display:none;">
+        <div class="cr-st" aria-live="polite"><span id="crStatusTx">PC 상태를 확인하는 중이에요</span></div>
+        <div id="crB2"></div>
         <div class="cr-hint" id="crHint" style="display:none;"></div>
+        <div id="crMoreTx"></div>
         <div class="cr-note">구독 사용량은 쓰지 않아요 · 사진·파일에 학생 얼굴·이름·학번·성적이 있으면 안 돼요</div>
       </div>
       <div id="crLog" class="cr-log" aria-live="polite"></div>
-      <div class="cr-chips" id="crChips" style="display:none;"></div>
-      <div class="cr-foot"><button type="button" class="cr-new" id="crNew">새 대화</button></div>
-      <div class="chatbar">
+      <div class="chatbar cr-bar">
+        <div class="cr-chips" id="crChips" style="display:none;"></div>
+        <div class="cr-tools"><div class="cr-seg" id="crSeg" role="group" aria-label="모델 고르기"><button type="button" data-m="haiku" aria-pressed="false"><b>Haiku</b><small>빠름</small></button><button type="button" data-m="sonnet" aria-pressed="true"><b>Sonnet</b><small>기본</small></button><button type="button" data-m="opus" aria-pressed="false"><b>Opus</b><small>꼼꼼</small></button></div><button type="button" class="cr-recent" id="crRecent" title="최근 만든 파일">최근 파일</button></div>
         <button type="button" id="crAdd" class="iconbtn chatattach" aria-label="파일·사진 붙이기" title="파일·사진 붙이기"><svg><use href="#i-plus"/></svg></button>
         <input type="file" id="crFile" multiple accept=".txt,.md,.csv,.tsv,.json,.docx,.xlsx,.pptx,.pdf,image/png,image/jpeg,image/webp,image/gif" style="display:none">
-        <div class="input chatinput"><textarea id="crInput" rows="1" placeholder="크레딧으로 물어보기"></textarea></div>
+        <div class="input chatinput"><textarea id="crInput" rows="1" placeholder="리저브에게 물어보기"></textarea></div>
         <button id="crSend" class="chatsend" aria-label="보내기" aria-disabled="false"><svg><use href="#i-send"/></svg></button>
       </div>
     </section>

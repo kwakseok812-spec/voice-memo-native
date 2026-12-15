@@ -1,5 +1,6 @@
 /* ============================================================================
- * credit-chat.js — 「크레딧 채팅」 방 (O-1300 v10.68 · O-1301 v10.70)
+ * credit-chat.js — 「리저브」 방(옛 이름 「크레딧 채팅」) (O-1300 v10.68 · O-1301 v10.70 · O-1325 v10.77)
+ * v10.77(O-1325): 이름 「리저브」(아래 NAME 한 곳) · 모델 칩 Haiku/Sonnet/Opus 를 입력창 바로 위로 · 위 띠 한 줄 · 문서 결과 파일 카드(한 번 눌러 받기→앱 뷰어) · 진행 숫자·경과 시간 · 멈추기 · 이어서 · 최근 파일.
  * 구독 사용량이 가득 차도 쓸 수 있는 방. PC 의 응답기(credit_responder.py)가 월 API 크레딧으로 답한다.
  * v10.70: 늘 보이는 위 띠(남은 크레딧 추정·사용액) · 파일/사진 올리기 · 만든/고친 파일 받기 · PC 문서 고치기. 대화 기록은 이 폰 안에 사본으로 두고, 질문·답 글자는 서버 줄의 note·content_md 에만(곧 비워짐).
  * 서버 줄: kind='credit', op = ask | status | ack. 연동 암호 확인 RPC(submit_memo)로만 보낸다.
@@ -7,13 +8,17 @@
  * ==========================================================================*/
 (function (global) {
   'use strict';
-  var KEY = 'smart_credit_v1', MAXT = 60, WAIT_MS = 600000, NOPICK_MS = 90000;
+  var NAME = '리저브';                              // O-1325: 방 이름은 여기 한 곳(PC 가 상태에 이름을 실어 주면 그것을 따른다)
+  var KEY = 'smart_credit_v1', MAXT = 60, WAIT_MS = 600000, WAIT_DOC_MS = 1200000, NOPICK_MS = 90000, OUT_KEEP_MS = 6.5 * 86400000;
   var ctx = null, root = null, el = null, inited = false, pollT = 0, statT = 0;
   var PEND = {}, ATT = [];                        // 첨부 원본은 메모리에만(폰 저장소에 안 남김)
   var UP_DEF = { max_mb: 20, max_files: 5, total_mb: 40, images: true, img_edge: 1568, img_n: 4 };
   var OK_EXT = /\.(txt|md|csv|tsv|json|docx|xlsx|pptx|pdf|png|jpe?g|webp|gif)$/i, IMG_EXT = /\.(png|jpe?g|webp|gif)$/i;
   var S = { conv: '', model: 'sonnet', turns: [], acks: [] };
   var ST = { room: null, at: 0, err: false, busy: false };
+  var MODELS = [{ k: 'haiku', label: 'Haiku', hint: '빠름' }, { k: 'sonnet', label: 'Sonnet', hint: '기본' }, { k: 'opus', label: 'Opus', hint: '꼼꼼' }];   // PC 화면과 같은 이름(서버 MODELS 가 다른 값을 주면 그것을 따른다)
+  var FKIND = { docx: ['DOC', '워드'], pptx: ['PPT', '발표'], xlsx: ['XLS', '엑셀'], pdf: ['PDF', 'PDF'], md: ['MD', '글'], txt: ['TXT', '글'], csv: ['CSV', '표'], png: ['IMG', '그림'], jpg: ['IMG', '그림'], jpeg: ['IMG', '그림'], gif: ['IMG', '그림'], webp: ['IMG', '그림'], hwp: ['HWP', '한글'], hwpx: ['HWP', '한글'] };
+  var VIEW_EXT = /\.(docx?|pptx?|xlsx?|pdf|hwpx?)$/i;   // 앱 문서 뷰어로 여는 형식(채팅 첨부 [⬇ 다운로드]와 같은 길)
 
   function $(i) { return document.getElementById(i); }
   function now() { return Date.now(); }
@@ -35,25 +40,26 @@
     var code = sj.code || res.error || null;
     var status = String(res.status || '');
     if (status === 'rejected' && !code) code = 'bad_sender';
-    return { status: status, code: code, text: typeof res.content_md === 'string' ? res.content_md : '', prog: res.progress_msg || '', n: Number(res.progress) || 0, msg: sj.msg || '', sj: sj };
+    var pm = String(res.progress_msg || ''), late = /\+late$/.test(pm);             // 응답기가 「단계이름+late」로 시간 상한이 가까움을 알린다
+    return { status: status, code: code, text: typeof res.content_md === 'string' ? res.content_md : '', prog: pm.replace(/\+late$/, ''), late: late, n: Number(res.progress) || 0, msg: sj.msg || '', sj: sj };
   }
-  var ERR = {
+  function errMap() { return {
     busy: '앞 질문에 답하는 중이에요. 잠시 뒤에 다시 보내 주세요.',
-    off: '크레딧 방이 쉬는 중이에요.', room_off: '크레딧 방이 지금 꺼져 있어요.',
+    off: NAME + '가 쉬는 중이에요.', room_off: NAME + '가 지금 꺼져 있어요.',
     timeout: '오래 기다려서 취소했어요. 다시 보내 보세요.', restarted: '연결이 잠깐 끊겼어요. 다시 보내 보세요.',
     bad_sender: '연동 암호가 맞지 않아요. 설정에서 다시 넣어 주세요.', offline: '인터넷이 끊겨서 보내지 못했어요. 연결을 확인하고 다시 보내 주세요.',
     notready: '연동 암호를 먼저 넣어 주세요.', nopc: 'PC가 응답하지 않아요. PC가 켜져 있는지 확인해 주세요.', internal: '처리 중 문제가 생겼어요. 다시 보내 보세요.',
     upload_lost: '첨부가 남아 있지 않아요. 파일을 다시 골라 보내 주세요.', upload_fail: '파일을 올리지 못했어요. 연결을 확인하고 다시 보내 주세요.',
-    daycap: '오늘 크레딧 한도에 닿았어요.', cyclecap: '이번 달 크레딧 한도에 닿았어요.', sensitive: '학생·개인 정보가 들어 있어 크레딧으로는 답하지 않아요.'
-  };
-  function errText(code, r) { return (r && r.text) || (r && r.msg) || ERR[code] || '답을 받지 못했어요. 다시 보내 보세요.'; }
+    daycap: '오늘 크레딧 한도에 닿았어요.', cyclecap: '이번 달 크레딧 한도에 닿았어요.', sensitive: '학생·개인 정보가 들어 있어 ' + NAME + '는 답하지 않아요.'
+  }; }
+  function errText(code, r) { return (r && r.text) || (r && r.msg) || errMap()[code] || '답을 받지 못했어요. 다시 보내 보세요.'; }
   function stateText(room) {
     if (!room) return { cls: 'unk', tx: 'PC 상태를 확인하는 중이에요' };
     var st = String(room.state || '');
-    if (st === 'ready') return { cls: 'ok', tx: '크레딧으로 답할 준비가 됐어요' };
+    if (st === 'ready') return { cls: 'ok', tx: NAME + '가 답할 준비가 됐어요' };
     if (st === 'busy') return { cls: 'busy', tx: '앞 질문에 답하는 중이에요' };
-    if (st === 'off') return { cls: 'off', tx: '크레딧 방이 쉬는 중이에요' };
-    return { cls: 'off', tx: room.human || '크레딧 방이 꺼져 있어요' };
+    if (st === 'off') return { cls: 'off', tx: NAME + '가 쉬는 중이에요' };
+    return { cls: 'off', tx: room.human || NAME + '가 꺼져 있어요' };
   }
   function fsize(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
   function usd(v) { return '$' + (Number(v) || 0).toFixed(2); }
@@ -69,6 +75,33 @@
     }
     return [l1, u ? '이번 달 사용 ' + usd(u.month_used) + ' · 오늘 ' + usd(u.day_used) : ''];
   }
+  // 위 띠 한 줄: 「남은 약 $12.30 · 오늘 $0.41」 (자세한 줄은 눌러서)
+  function bandShort(u, t) {
+    if (!u) return 'PC에서 확인하는 중';
+    var b = u.balance, rest;
+    if (!b) rest = '남은 금액: Console 확인';
+    else if (b.total == null) rest = b.needs_refresh ? '새 기준이 필요해요' : '남은 금액 어림 불가';
+    else {
+      var old = b.stale || (b.asof && (t || now()) - Date.parse(b.asof) > 7 * 86400000);
+      rest = '남은 약 ' + usd(b.total) + (old ? '(오래됨)' : '');
+    }
+    return rest + ' · 오늘 ' + usd(u.day_used);
+  }
+  function extOf(n) { var m = /\.([A-Za-z0-9]{1,5})$/.exec(String(n || '')); return m ? m[1].toLowerCase() : ''; }
+  function fileInfo(o) { var e = extOf(o && o.name), k = FKIND[e] || [e ? e.toUpperCase().slice(0, 4) : '파일', '파일']; return { ext: e, badge: k[0], kind: k[1], viewer: VIEW_EXT.test(String(o && o.name || '')) }; }
+  function mmss(ms) { var s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  // 기다리는 중 글: 「파일 만드는 중… · 4단계 · 0:42」 (경과는 8초부터, 단계는 2부터)
+  function waitLine(t, t1) {
+    var base = t.net ? '연결을 다시 잡는 중…' : (t.prog ? progText(t.prog) : (t.live && (t1 || now()) - t.sentAt > NOPICK_MS ? 'PC가 아직 못 받았어요 · 조금만 기다려 주세요' : NAME + '가 생각하는 중…'));
+    if (t.stopping) base = '멈추는 중이에요 · 지금 단계가 끝나면 멈춰요';
+    var bits = [base];
+    if (t.prog && t.n >= 2) bits.push(t.n + '단계');
+    var el_ = (t1 || now()) - (t.sentAt || t.ts);
+    if (t.prog && el_ >= 8000) bits.push(mmss(el_));
+    return bits.join(' · ');
+  }
+  // 이어서 단추를 띄울 답인가: 멈췄거나 시간이 다 돼 끊겼을 때(PC 화면과 같은 규칙)
+  function wantsContinue(t) { return !!(t && (t.canceled || t.late || /이어서/.test(String(t.a || '').slice(-160)))); }
   // 올리기 전 검사: 문제 없으면 '' , 있으면 안내 글
   function fileProblem(f, have, up) {
     up = up || UP_DEF;
@@ -83,65 +116,101 @@
     if (!img && sum + f.size > (up.total_mb || 40) * 1048576) return '첨부 합계가 너무 커요(최대 ' + (up.total_mb || 40) + 'MB).';
     return '';
   }
-  global.CreditPure = { parseRes: parseRes, errText: errText, stateText: stateText, fmt: fmt, esc: esc, money: money, bandLines: bandLines, fileProblem: fileProblem };
+  global.CreditPure = { parseRes: parseRes, errText: errText, stateText: stateText, fmt: fmt, esc: esc, money: money, bandLines: bandLines, bandShort: bandShort, fileProblem: fileProblem,
+    fileInfo: fileInfo, waitLine: waitLine, wantsContinue: wantsContinue, mmss: mmss, name: function () { return NAME; } };
 
   /* ---- 화면 ---- */
   function turnById(id) { for (var i = 0; i < S.turns.length; i++) if (S.turns[i].id === id) return S.turns[i]; return null; }
   function active() { for (var i = S.turns.length - 1; i >= 0; i--) if (S.turns[i].st === 'send' || S.turns[i].st === 'wait') return S.turns[i]; return null; }
+  function fileCard(o, t, i) {
+    var f = fileInfo(o), old = t && t.ts && now() - t.ts > OUT_KEEP_MS;
+    return '<button type="button" class="cr-file' + (old ? ' old' : '') + '" data-dl="' + esc(t.id) + '" data-i="' + i + '" aria-label="' + esc((old ? '기간이 지났어요 · ' : '받기 · ') + o.name) + '">' +
+      '<span class="cr-fi cr-fi-' + esc(f.ext || 'x') + '" aria-hidden="true">' + esc(f.badge) + '</span>' +
+      '<span class="cr-fn"><b>' + esc(o.name) + '</b><small>' + esc(f.kind) + ' · ' + esc(fsize(o.size)) + (f.viewer && /\.(docx|pptx|xlsx)$/i.test(o.name) ? ' · ' + esc(NAME) + ' 초안' : '') + '</small></span>' +
+      '<span class="cr-fgo">' + (old ? '기간 지남' : '받기') + '</span></button>';
+  }
   function bubble(t) {
     var an = (t.atts || []).map(function (a) { return '<span class="cr-att">' + esc(a.name) + '</span>'; }).join('');
     var h = '<div class="cr-row me"><div class="cr-b me">' + (an ? '<div class="cr-atts">' + an + '</div>' : '') + fmt(t.q) + '</div></div>';
     if (t.st === 'send' || t.st === 'wait') {
-      var w = t.st === 'send' ? (t.atts && t.atts.length ? '파일을 올리고 보내는 중…' : '보내는 중…') : (t.net ? '연결을 다시 잡는 중…' : (t.prog ? progText(t.prog) : (t.live && now() - t.sentAt > NOPICK_MS ? 'PC가 아직 못 받았어요 · 조금만 기다려 주세요' : '크레딧으로 생각하는 중…')));
-      h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k wait"><span class="cr-dots"><i></i><i></i><i></i></span> <span>' + esc(w) + '</span></div></div>';
+      var w = t.st === 'send' ? (t.atts && t.atts.length ? '파일을 올리고 보내는 중…' : '보내는 중…') : waitLine(t);
+      var late = (t.st === 'wait' && t.late) ? '<div class="cr-late">시간이 거의 다 됐어요. 곧 만든 데까지 저장하고 「이어서」로 이어 갈 수 있게 해요.</div>' : '';
+      var stop = (t.st === 'wait' && t.prog) ? '<div class="cr-act"><button type="button" class="cr-stop" data-stop="' + esc(t.id) + '"' + (t.stopping ? ' disabled' : '') + '>' + (t.stopping ? '멈추는 중…' : '멈추기') + '</button></div>' : '';
+      h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k wait" data-sig="' + sigOf(t) + '"><span class="cr-dots"><i></i><i></i><i></i></span> <span class="cr-wt">' + esc(w) + '</span>' + late + stop + '</div></div>';
     } else if (t.st === 'err') {
-      h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k err">' + fmt(t.a || errText(t.code)) + '<div class="cr-act"><button type="button" class="cr-retry" data-retry="' + esc(t.id) + '">다시 보내기</button></div></div></div>';
+      var cont = (t.code === 'restarted' || t.code === 'timeout' || t.code === 'nopc') && docsOn() ? '<button type="button" class="cr-retry" data-cont="1">이어서</button> ' : '';
+      h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k err">' + fmt(t.a || errText(t.code)) + '<div class="cr-act">' + cont + '<button type="button" class="cr-retry" data-retry="' + esc(t.id) + '">다시 보내기</button></div></div></div>';
     } else {
-      var meta = t.cost != null ? '<div class="cr-meta">이번 답 ' + esc(money(t.cost)) + (t.searches ? ' · 검색 ' + t.searches + '번' : '') + (t.files ? ' · 파일 ' + t.files + '개 읽음' : '') + '</div>' : '';
-      var outs = (t.outs || []).map(function (o, i) { return '<button type="button" class="cr-dl" data-dl="' + esc(t.id) + '" data-i="' + i + '">받기 · ' + esc(o.name) + ' <small>' + esc(fsize(o.size)) + '</small></button>'; }).join('');
+      var meta = t.cost != null ? '<div class="cr-meta">이번 답 ' + esc(money(t.cost)) + (t.searches ? ' · 검색 ' + t.searches + '번' : '') + (t.files ? ' · 파일 ' + t.files + '개 읽음' : '') + (t.steps >= 2 ? ' · ' + t.steps + '단계' : '') + '</div>' : '';
+      var outs = (t.outs || []).map(function (o, i) { return fileCard(o, t, i); }).join('');
       if (outs) outs = '<div class="cr-outs">' + outs + '</div>';
-      h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k">' + fmt(t.a) + outs + meta + '</div></div>';
+      var cont2 = (wantsContinue(t) && t === lastDone() && docsOn()) ? '<div class="cr-act"><button type="button" class="cr-retry" data-cont="1">이어서</button></div>' : '';
+      h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k">' + fmt(t.a) + outs + cont2 + meta + '</div></div>';
     }
     return h;
   }
-  function progText(p) { return ({ received: '받았어요 · 생각하는 중…', queued: '순서를 기다리는 중…', read: '파일 읽는 중…', find: '파일 찾는 중…', search: '웹에서 찾는 중…', write: '파일 만드는 중…', send: '앱으로 보내는 중…', retry: '잠시 뒤 다시 시도하는 중…', summarizing: '정리하는 중…', thinking: '생각하는 중…', gen: '그림 주문 넣는 중…', edit: '파일 고치는 중…', move: '파일 옮기는 중…', offer: '받을 파일 준비하는 중…', attach: '첨부 읽는 중…' })[p] || '생각하는 중…'; }
+  function sigOf(t) { return (t.late ? 1 : 0) + '' + (t.stopping ? 1 : 0) + (t.prog ? 1 : 0); }
+  function lastDone() { for (var i = S.turns.length - 1; i >= 0; i--) if (S.turns[i].st === 'done') return S.turns[i]; return null; }
+  function docsOn() { return ST.room ? !!ST.room.docs : !!S.docs; }   // PC 상태를 아직 못 받았으면 지난번에 알던 값
+  function progText(p) { return ({ received: '받았어요 · 생각하는 중…', queued: '순서를 기다리는 중…', read: '파일 읽는 중…', find: '파일 찾는 중…', search: '웹에서 찾는 중…', write: '파일 만드는 중…', send: '앱으로 보내는 중…', retry: '잠시 뒤 다시 시도하는 중…', summarizing: '정리하는 중…', thinking: '생각하는 중…', gen: '그림 주문 넣는 중…', edit: '파일 고치는 중…', move: '파일 옮기는 중…', offer: '받을 파일 준비하는 중…', attach: '첨부 읽는 중…', late: '마무리하는 중…' })[p] || '생각하는 중…'; }
   function renderLog() {
-    if (!S.turns.length) { el.log.innerHTML = '<div class="cr-empty"><span class="cr-orb" aria-hidden="true"></span><b>크레딧</b></div>'; return; }
+    if (!S.turns.length) { el.log.innerHTML = '<div class="cr-empty"><span class="cr-orb" aria-hidden="true"></span><b>' + esc(NAME) + '</b><span>글·워드·발표·엑셀을 만들거나 파일을 읽어 드려요. 구독 사용량은 쓰지 않아요.</span></div>'; return; }
     el.log.innerHTML = S.turns.map(function (t) { return '<div class="cr-turn" data-t="' + esc(t.id) + '">' + bubble(t) + '</div>'; }).join('');
   }
   function paintTurn(t) {
     var n = el.log.querySelector('[data-t="' + t.id + '"]');
     if (!n) { renderLog(); return; }
-    // O-1321: 답 기다리는 중 진행 문구만 바뀔 때는 글자만 바꾼다(말풍선을 다시 그리면 crIn 효과가 또 재생됨)
+    // O-1321: 답 기다리는 중 진행 문구만 바뀔 때는 글자만 바꾼다(말풍선을 다시 그리면 crIn 효과가 또 재생됨). 안내·멈추기 단추 모양이 바뀌면 그때만 다시 그림
     if (t.st === 'wait') {
-      var wb = n.querySelector('.cr-b.wait');
-      if (wb) {
-        var sp = wb.lastElementChild, tmp = document.createElement('div');
-        tmp.innerHTML = bubble(t);
-        var nb = tmp.querySelector('.cr-b.wait'), ns = nb && nb.lastElementChild;
-        if (sp && ns) { if (sp.textContent !== ns.textContent) sp.textContent = ns.textContent; return; }
+      var wb = n.querySelector('.cr-b.wait'), sig = sigOf(t);
+      if (wb && wb.getAttribute('data-sig') === sig) {
+        var sp = wb.querySelector('.cr-wt'), nt = waitLine(t);
+        if (sp) { if (sp.textContent !== nt) sp.textContent = nt; return; }
       }
     }
     n.innerHTML = bubble(t);
     var rows = n.querySelectorAll('.cr-row'); for (var i = 0; i < rows.length; i++) rows[i].classList.add('re');   // 다시 그린 줄은 들어오는 효과 없이
   }
   function toBottom() { try { var s = document.scrollingElement || document.documentElement; s.scrollTop = s.scrollHeight; } catch (e) {} }
+  // PC 가 상태에 실어 준 이름·모델 이름이 있으면 그것을 따른다(없으면 위 NAME·MODELS 그대로)
+  function applyRoom() {
+    var r = ST.room; if (!r) return;
+    if (r.name && String(r.name) !== NAME) { NAME = String(r.name).slice(0, 12); applyName(); }
+    if (isObj(r.models)) MODELS.forEach(function (m) { if (r.models[m.k]) m.label = String(r.models[m.k]).slice(0, 10); if (isObj(r.model_hints) && r.model_hints[m.k]) m.hint = String(r.model_hints[m.k]).slice(0, 6); });
+  }
+  function applyName() {
+    try {
+      var bs = document.querySelectorAll('#chatModeSeg [data-mode="credit"], #crModeSeg [data-mode="credit"]');
+      for (var i = 0; i < bs.length; i++) bs[i].textContent = NAME;
+      if (el && el.input) el.input.setAttribute('placeholder', NAME + '에게 물어보기');
+    } catch (e) {}
+  }
+  function paintChipsModel() {
+    var btns = el.seg.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      var m = MODELS.filter(function (x) { return x.k === btns[i].getAttribute('data-m'); })[0];
+      if (m && (btns[i].firstChild.textContent !== m.label || btns[i].lastChild.textContent !== m.hint)) { btns[i].firstChild.textContent = m.label; btns[i].lastChild.textContent = m.hint; }
+      btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-m') === S.model ? 'true' : 'false');
+    }
+  }
   function paintTop() {
+    applyRoom();
     var s = stateText(ST.err ? null : ST.room);
     if (ST.err) s = { cls: 'unk', tx: 'PC와 연결이 멈춰 있어요' };
     el.dot.className = 'cr-dot ' + s.cls; el.stx.textContent = s.tx;
     var u = (ST.room && ST.room.usage) || S.usage || null;
     var bl = bandLines(u);
-    el.b1.textContent = bl[0]; el.b2.textContent = bl[1];
+    el.b1.textContent = (s.cls === 'ok' || s.cls === 'busy' || (s.cls === 'unk' && u)) ? bandShort(u) : s.tx;     // 한 줄: 평소엔 남은 금액·오늘 사용, 쉬는 중·끊김이면 그 안내
+    el.b2.textContent = (bl[0] ? bl[0] : '') + (bl[1] ? ' · ' + bl[1] : '');
     var more = [];
     if (u && u.balance && u.balance.sub) more = more.concat(u.balance.sub);
     if (u) more.push('이 방 한도: 오늘 ' + usd(u.day_cap) + ' · 이번 달 ' + usd(u.month_cap) + ' · 한 번 ' + usd(u.per_ask_cap));
     more.push('남은 금액은 어림이에요. 정확한 값은 Console(platform.claude.com)에서 확인하세요.');
-    el.more.innerHTML = more.map(esc).join('<br>');
-    var btns = el.seg.querySelectorAll('button');
-    for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-m') === S.model ? 'true' : 'false');
+    el.moreTx.innerHTML = more.map(esc).join('<br>');
+    paintChipsModel();
     var busy = !!active();
     el.send.setAttribute('aria-disabled', busy ? 'true' : 'false');
+    el.recent.disabled = !!busy;
     el.hint.textContent = (ST.room && ST.room.notice) ? ST.room.notice : '';
     el.hint.style.display = el.hint.textContent ? '' : 'none';
   }
@@ -166,14 +235,15 @@
       t.st = 'err'; t.code = (e && e.badpass) ? 'bad_sender' : ((e && e.notready) ? 'notready' : (stage === 'upload' ? 'upload_fail' : 'offline')); t.a = ''; save(); paintTurn(t); paintTop();
     });
   }
-  function ask(text) {
+  function ask(text, fromBtn) {
     text = String(text || '').trim();
     if ((!text && !ATT.length) || active()) return;
-    if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass && ctx.askPass('크레딧 채팅을 쓰려면 연동 암호가 필요해요'); } catch (e) {} return; }
+    if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass && ctx.askPass(NAME + '를 쓰려면 연동 암호가 필요해요'); } catch (e) {} return; }
     var t = { id: uuid(), tok: uuid(), q: text || '(첨부만 보냄)', a: '', st: 'send', ts: now(), model: S.model };
     if (ATT.length) { t.atts = ATT.map(function (f) { return { name: f.name }; }); PEND[t.id] = ATT; ATT = []; paintChips(); }
     S.turns.push(t); save(); renderLog(); paintTop(); toBottom();
-    el.input.value = ''; grow();
+    if (!fromBtn) { el.input.value = ''; grow(); }
+    var oldRecent = el.log.querySelector('.cr-recentbox'); if (oldRecent) oldRecent.remove();
     submit(t);
   }
   /* ---- 첨부 ---- */
@@ -216,8 +286,9 @@
     }, Promise.resolve());
   }
   function fail(t, code, r) { t.st = 'err'; t.code = code; t.a = errText(code, r); save(); paintTurn(t); paintTop(); if (code !== 'offline' && code !== 'notready') queueAck(t.id); }
+  function waitMs() { return docsOn() ? WAIT_DOC_MS : WAIT_MS; }   // 문서 만들기는 10~15분 걸릴 수 있어 20분까지 기다린다
   function succeed(t, r) {
-    t.st = 'done'; t.a = r.text; t.prog = '';
+    t.st = 'done'; t.a = r.text; t.prog = ''; t.stopping = false; t.canceled = !!(r.sj && r.sj.canceled); t.steps = Number((r.sj && r.sj.steps) || t.n) || 0; if (r.late) t.late = true;
     var sj = r.sj || {}; t.cost = sj.cost != null ? sj.cost : null; t.searches = sj.searches || 0; t.files = sj.files || 0;
     t.outs = Array.isArray(sj.outs) ? sj.outs.slice(0, 3) : []; delete PEND[t.id];
     if (isObj(sj.usage)) { S.usage = sj.usage; if (ST.room) ST.room.usage = sj.usage; }
@@ -225,16 +296,22 @@
   }
   function applyRes(t, res) {
     var r = parseRes(res);
-    if (!r) { if (now() - t.ts > WAIT_MS) fail(t, 'timeout'); return; }
+    if (!r) { if (now() - t.ts > waitMs()) fail(t, 'timeout'); return; }
     t.net = false;
     if (r.status === 'done') {
       if (r.code && r.code !== 'canceled') return fail(t, r.code, r);
       return succeed(t, r);
     }
     if (r.status === 'rejected') return fail(t, r.code || 'bad_sender', r);
-    if (r.status === 'processing' && r.prog && r.prog !== t.prog) { t.prog = r.prog; paintTurn(t); }
+    if (r.status === 'processing') {
+      var chg = (r.prog && r.prog !== t.prog) || (r.n && r.n !== t.n) || (r.late && !t.late);
+      if (r.prog) t.prog = r.prog;
+      if (r.n) t.n = r.n;
+      if (r.late) t.late = true;
+      if (chg) { save(); paintTurn(t); }
+    }
     if (r.status === 'processing') t.live = false;
-    if (now() - t.ts > WAIT_MS) return fail(t, 'nopc');
+    if (now() - t.ts > waitMs()) return fail(t, 'nopc');
     if (r.status === 'pending' && now() - t.sentAt > NOPICK_MS * 2) return fail(t, 'nopc');
   }
   function schedulePoll(ms) { if (pollT) return; pollT = setTimeout(pollTick, ms == null ? 1500 : ms); }
@@ -259,7 +336,7 @@
     if (!(ctx && ctx.getPass && ctx.getPass()) || !bridge() || !bridge().sendCredit) return;
     ST.busy = true;
     var id = uuid(), tok = uuid(), t0 = now();
-    function done(room, err) { ST.busy = false; if (room) { ST.room = room; ST.err = false; ST.at = now(); if (isObj(room.usage)) { S.usage = room.usage; save(); } } else if (err) ST.err = true; paintTop(); arm(err ? 45000 : 60000); }
+    function done(room, err) { ST.busy = false; if (room) { var dchg = !!room.docs !== !!S.docs; ST.room = room; ST.err = false; ST.at = now(); S.docs = !!room.docs; if (isObj(room.usage)) S.usage = room.usage; save(); if (dchg && !active()) renderLog(); } else if (err) ST.err = true; paintTop(); arm(err ? 45000 : 60000); }
     function look() {
       if (!isOpen()) { ST.busy = false; return; }
       bridge().poll(id, tok).then(function (res) {
@@ -273,6 +350,51 @@
   }
   function arm(ms) { if (statT) clearTimeout(statT); if (isOpen()) statT = setTimeout(statusTick, ms); }
   function isOpen() { return !!(root && root.style.display !== 'none' && root.offsetParent !== null); }
+
+  /* ---- 받기 · 멈추기 · 최근 파일 ---- */
+  // 한 번 누르면 받고 곧바로 연다. 워드·발표·엑셀·PDF·한글은 채팅 첨부 [⬇ 다운로드]와 같은 길(저장 확인 뒤 앱 문서 뷰어 — 폰에 오피스 앱이 없어도 열림, 뒤로 = 이 방), 그 밖은 저장 뒤 시스템 열기
+  function getFile(o, turn) {
+    if (!ctx.download) return;
+    if (turn && turn.ts && now() - turn.ts > OUT_KEEP_MS) { say('받을 수 있는 기간(7일)이 지났어요. 「최근 파일」에서 다시 받거나 다시 만들어 달라고 해 보세요.'); return; }
+    ctx.download(o.url, o.name, { viewer: fileInfo(o).viewer, mime: '', from: { screen: 'credit' } });
+  }
+  function stop(t) {
+    if (!t || t.st !== 'wait' || t.stopping) return;
+    t.stopping = true; save(); paintTurn(t);
+    bridge().sendCredit({ id: uuid(), token: uuid(), op: 'cancel', targetId: t.id, note: '' }).catch(function () { t.stopping = false; paintTurn(t); say('멈추기 신호를 보내지 못했어요. 연결을 확인해 주세요.'); });
+  }
+  var RC = [];     // 「최근 파일」 목록(화면에만 잠깐, 저장하지 않음)
+  function rpc(op, tmo) {
+    return new Promise(function (resolve) {
+      var id = uuid(), tok = uuid(), t0 = now();
+      function look() {
+        bridge().poll(id, tok).then(function (res) {
+          var r = parseRes(res);
+          if (r && r.status === 'done') return resolve(r);
+          if (now() - t0 > tmo) return resolve(null);
+          setTimeout(look, 1200);
+        }, function () { if (now() - t0 > tmo) return resolve(null); setTimeout(look, 2000); });
+      }
+      bridge().sendCredit({ id: id, token: tok, op: op, watch: true, note: '' }).then(look).catch(function () { resolve(null); });
+    });
+  }
+  function showRecent() {
+    if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass && ctx.askPass(NAME + '를 쓰려면 연동 암호가 필요해요'); } catch (e) {} return; }
+    var old = el.log.querySelector('.cr-recentbox'); if (old) old.remove();
+    if (!S.turns.length) el.log.innerHTML = '';
+    var box = document.createElement('div'); box.className = 'cr-turn cr-recentbox';
+    box.innerHTML = '<div class="cr-row re"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k"><span class="cr-dots"><i></i><i></i><i></i></span> <span>최근 만든 파일을 찾는 중…</span></div></div>';
+    el.log.appendChild(box); toBottom(); el.recent.disabled = true;
+    rpc('recent', 45000).then(function (r) {
+      el.recent.disabled = !!active();
+      var outs = r && r.sj && Array.isArray(r.sj.outs) ? r.sj.outs.slice(0, 5) : null;
+      if (!box.parentNode) return;
+      if (!outs) { box.innerHTML = '<div class="cr-row re"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k err">최근 파일을 불러오지 못했어요. PC가 켜져 있는지 확인하고 다시 눌러 주세요.</div></div>'; return; }   // 「0개」가 아니라 「못 불러옴」
+      RC = outs;
+      box.innerHTML = '<div class="cr-row re"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k">' + (outs.length ? '<b>최근에 만든 파일</b> · 누르면 받아서 열어요<div class="cr-outs">' + outs.map(function (o, i) { return fileCard(o, { id: 'rc', ts: now() }, i); }).join('') + '</div>' : '아직 만든 파일이 없어요.') + '</div></div>';
+      toBottom();
+    });
+  }
 
   /* ---- 입력 ---- */
   var growRaf = 0;   // O-1321: 케이 채팅 autoGrowChat 과 같은 방식 — 프레임당 1회로 합쳐 글자마다 레이아웃이 도는 것을 막는다
@@ -293,11 +415,12 @@
     if (inited) return true;
     ctx = c || {}; root = $('creditView'); if (!root) return false;
     el = { log: $('crLog'), input: $('crInput'), send: $('crSend'), dot: $('crDot'), stx: $('crStatusTx'), seg: $('crSeg'), hint: $('crHint'), newBtn: $('crNew'),
-      band: $('crBand'), b1: $('crB1'), b2: $('crB2'), more: $('crMore'), add: $('crAdd'), file: $('crFile'), chips: $('crChips') };
+      band: $('crBand'), bandBtn: $('crBandBtn'), b1: $('crB1'), b2: $('crB2'), more: $('crMore'), moreTx: $('crMoreTx'), add: $('crAdd'), file: $('crFile'), chips: $('crChips'), recent: $('crRecent') };
     for (var k in el) if (!el[k]) return false;
     load();
     S.turns.forEach(function (t) { if (t.st === 'send' && now() - t.ts > 300000) { t.st = 'err'; t.code = 'offline'; } });
     inited = true;
+    applyName();
     if (c && c.fit === 'on' && global.RoomFit && global.RoomFit.isActive && global.RoomFit.isActive()) {          // O-1322(v10.76): 좁은 폰 화면 — 위에 붙어 다니는 크레딧 띠를 내려 읽을 땐 접는다
       el.band.classList.add('rf-top');
       global.RoomFit.attach({ root: root, top: el.band, onKb: function () { setTimeout(global.RoomFit.toBottom, 60); }, onNi: function (on) { if (on) { setTimeout(global.RoomFit.toBottom, 90); setTimeout(global.RoomFit.toBottom, 380); } } });
@@ -309,7 +432,9 @@
     el.add.addEventListener('click', function () { if (!active()) el.file.click(); });
     el.file.addEventListener('change', function () { addFiles(el.file.files); el.file.value = ''; });
     el.chips.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-rm]'); if (!b) return; ATT.splice(Number(b.getAttribute('data-rm')), 1); paintChips(); });
-    el.band.addEventListener('click', function () { var o = el.band.getAttribute('aria-expanded') !== 'true'; el.band.setAttribute('aria-expanded', o ? 'true' : 'false'); el.more.style.display = o ? '' : 'none'; });
+    el.bandBtn.addEventListener('click', function () { var o = el.bandBtn.getAttribute('aria-expanded') !== 'true'; el.bandBtn.setAttribute('aria-expanded', o ? 'true' : 'false'); el.more.style.display = o ? '' : 'none'; });
+    el.recent.addEventListener('click', function () { if (!active()) showRecent(); });
+    setInterval(function () { var t = active(); if (t && t.st === 'wait' && isOpen() && !document.hidden) paintTurn(t); }, 1000);     // 경과 시간(0:42)만 글자로 갱신
     root.addEventListener('dragover', function (e) { e.preventDefault(); });
     root.addEventListener('drop', function (e) { e.preventDefault(); if (!active() && e.dataTransfer) addFiles(e.dataTransfer.files); });
     el.input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && global.innerWidth > 700) { e.preventDefault(); ask(el.input.value); } });
@@ -317,7 +442,9 @@
     el.seg.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-m]'); if (!b || active()) return; S.model = b.getAttribute('data-m'); save(); paintTop(); });
     el.log.addEventListener('click', function (e) {
       var d = e.target.closest && e.target.closest('[data-dl]');
-      if (d) { var x = turnById(d.getAttribute('data-dl')), o = x && x.outs && x.outs[Number(d.getAttribute('data-i'))]; if (o && ctx.download) ctx.download(o.url, o.name); return; }
+      if (d) { var id0 = d.getAttribute('data-dl'), x = id0 === 'rc' ? { outs: RC, ts: now() } : turnById(id0), o = x && x.outs && x.outs[Number(d.getAttribute('data-i'))]; if (o) getFile(o, x); return; }
+      var sb = e.target.closest && e.target.closest('[data-stop]'); if (sb) { stop(turnById(sb.getAttribute('data-stop'))); return; }
+      var cb = e.target.closest && e.target.closest('[data-cont]'); if (cb) { if (!active()) ask('이어서 해 주세요', true); return; }
       var b = e.target.closest && e.target.closest('[data-retry]'); if (!b) return;
       var t = turnById(b.getAttribute('data-retry'));
       if (t && !active()) { var old = t.id; t.id = uuid(); if (PEND[old]) { PEND[t.id] = PEND[old]; delete PEND[old]; } t.tok = uuid(); t.ts = now(); t.a = ''; t.code = null; submit(t); }
@@ -325,5 +452,5 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden && isOpen()) { statusTick(); if (active()) schedulePoll(0); flushAcks(); } });
     return true;
   }
-  global.CreditChat = { init: init, open: open, back: back, isOpen: isOpen, Pure: global.CreditPure };
+  global.CreditChat = { get NAME() { return NAME; }, init: init, open: open, back: back, isOpen: isOpen, Pure: global.CreditPure };
 })(window);
