@@ -12,7 +12,7 @@
   var KEY = 'smart_credit_v1', MAXT = 60, WAIT_MS = 600000, WAIT_DOC_MS = 1200000, NOPICK_MS = 90000, OUT_KEEP_MS = 6.5 * 86400000;
   var ctx = null, root = null, el = null, inited = false, pollT = 0, statT = 0;
   var PEND = {}, ATT = [];                        // 첨부 원본은 메모리에만(폰 저장소에 안 남김)
-  var UP_DEF = { max_mb: 20, max_files: 5, total_mb: 40, images: true, img_edge: 1568, img_n: 4 };
+  var UP_DEF = { max_mb: 200, max_files: 5, total_mb: 400, images: true, img_edge: 1568, img_n: 4 };
   var OK_EXT = /\.(txt|md|csv|tsv|json|html?|rtf|docx?|xlsx?|pptx?|od[tsp]|hwpx?|pdf|zip|log|xml|ya?ml|png|jpe?g|webp|gif|bmp)$/i, IMG_EXT = /\.(png|jpe?g|webp|gif|bmp)$/i;   // O-1331: PC 가 읽는 형식 모두
   var S = { conv: '', model: 'sonnet', turns: [], acks: [] };
   var ST = { room: null, at: 0, err: false, busy: false };
@@ -51,7 +51,7 @@
     bad_sender: '연동 암호가 맞지 않아요. 설정에서 다시 넣어 주세요.', offline: '인터넷이 끊겨서 보내지 못했어요. 연결을 확인하고 다시 보내 주세요.',
     notready: '연동 암호를 먼저 넣어 주세요.', nopc: 'PC가 응답하지 않아요. PC가 켜져 있는지 확인해 주세요.', internal: '처리 중 문제가 생겼어요. 다시 보내 보세요.',
     upload_lost: '첨부가 남아 있지 않아요. 파일을 다시 골라 보내 주세요.', upload_fail: '파일을 올리지 못했어요. 연결을 확인하고 다시 보내 주세요.',
-    daycap: '오늘 크레딧 한도에 닿았어요.', cyclecap: '이번 달 크레딧 한도에 닿았어요.', sensitive: '학생·개인 정보가 들어 있어 ' + NAME + '는 답하지 않아요.'
+    daycap: '오늘 크레딧 한도에 닿았어요.', cyclecap: '이번 달 크레딧 한도에 닿았어요.', sensitive: '키·암호 같은 막아 둔 정보가 보여 ' + NAME + '는 답하지 않아요.'
   }; }
   function errText(code, r) { return (r && r.text) || (r && r.msg) || errMap()[code] || '답을 받지 못했어요. 다시 보내 보세요.'; }
   function stateText(room) {

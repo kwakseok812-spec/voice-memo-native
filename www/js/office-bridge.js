@@ -818,12 +818,36 @@
   /* ---------- O-1300 크레딧 채팅 방 ----------
    * 우편함 줄 하나(kind='credit'). op = ask | status | ack. 질문 글자는 note 에만 — title·meta 에는 고정 문구만(서버가 title 을 저장하므로).
    * PC 응답기(credit_responder.py)가 집는 즉시 note 를 비운다. 반환 규약은 _insertRow 와 같다. */
-  // O-1301 크레딧 채팅 첨부: voice-audio 버킷 `{줄 id}/up_{i}.{ext}`. PC 응답기가 받아 검사한 뒤 서버 사본을 바로 지운다.
+  // O-1301 리저브 첨부. O-1335(12/16): 저장은 구글 드라이브(비공개) — 서버 함수 drive-gateway 로 이어 올리고 표에 `chat` / `credit/{줄 id}/up_{i}.{ext}` 로 기록.
+  //   PC 응답기가 받아 검사한 뒤 드라이브 사본을 바로 지운다. 「링크 공개」는 하지 않는다(share: false).
+  //   드라이브가 준비되지 않았거나 드라이브 쪽 문제면 예전 길(voice-audio `{줄 id}/up_{i}.{ext}`, 서버 한 파일 상한 안에서만). 끄기 = CREDIT_DRIVE 'off'.
+  var CREDIT_DRIVE = 'on';
+  var CREDIT_SERVER_MAX = 50 * 1024 * 1024;
   function uploadCredit(rid, i, blob, name) {
     var m = /\.([A-Za-z0-9]{1,8})$/.exec(String(name || ''));
-    var key = rid + '/up_' + i + '.' + (m ? m[1].toLowerCase() : 'bin');
+    var tail = '/up_' + i + '.' + (m ? m[1].toLowerCase() : 'bin');
     var size = (blob && blob.size) || 0;
-    return _withRetry(function () { return _storagePost(key, blob, 'application/octet-stream', { name: name, size: size, timeoutMs: _uploadTimeoutMs(size) }); }, _retriableUpload);
+    function server() {
+      var key = rid + tail;
+      return _withRetry(function () { return _storagePost(key, blob, 'application/octet-stream', { name: name, size: size, timeoutMs: _uploadTimeoutMs(size) }); }, _retriableUpload);
+    }
+    if (CREDIT_DRIVE !== 'on' || !size) return server();
+    return driveReady().then(function (ready) {
+      if (!ready) return server();
+      var key = 'credit/' + rid + tail;
+      var src = blob;                                   // 이어 올리기 열쇠(이름+크기+시각)가 다른 파일과 겹치지 않게 줄 id 를 이름에
+      try { if (blob instanceof Blob) src = new File([blob], rid + '_' + i, { type: blob.type || 'application/octet-stream', lastModified: 0 }); } catch (x) {}
+      return uploadToDrive(src, null, String(name || 'file')).then(function (up) {
+        return driveCall({ a: 'finish_upload', pass: _syncPass(), drive_id: up.drive_id, bucket: 'chat', path: key, name: String(name || 'file'), size: size, share: false }).then(function (j) {
+          if (!j || !j.ok) throw lockerErr(j && j.error === 'network' ? 'network' : 'server', { name: name, size: size });
+          return key;
+        });
+      }).catch(function (e) {
+        var rs = e && e.reason;
+        if (rs === 'network' || rs === 'stalled' || rs === 'unreadable' || size > CREDIT_SERVER_MAX) throw e;
+        return server();
+      });
+    });
   }
   function sendCredit(o) {
     o = o || {};
