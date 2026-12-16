@@ -77,3 +77,12 @@ html[data-cxentry="on"][data-cxentry] .ky-deck > .ky-talk.cx-ent{order:2}
 .cx-dl:active{transform:scale(.98)}
 .cx-foot{position:sticky;bottom:0;z-index:5}
 .cx-foot .cx-chips{background:var(--bg1);padding-top:6px}
+
+/* ---------- O-1368 모델·노력 고르기 ---------- */
+.cx-opts{display:flex;gap:6px;padding:6px 0 0;background:var(--bg1)}
+.cx-opts label{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:5px;font-size:calc(12px * var(--fsx,1));font-weight:800;color:var(--muted);white-space:nowrap}
+.cx-opts label:first-child{flex-grow:1.25}
+.cx-opts select{flex:1;min-width:0;min-height:36px;font-family:inherit;font-size:calc(13px * var(--fsx,1));font-weight:700;color:var(--text);background:var(--glass);border:1px solid var(--glass-b);border-radius:12px;padding:4px 6px;text-overflow:ellipsis}
+.cx-opts option{color:#111;background:#fff}
+.cx-opts option:disabled{color:#999}
+.cx-used{display:block;margin-top:6px;font-size:11.5px;color:var(--muted)}

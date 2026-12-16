@@ -7,6 +7,8 @@
   var ctx = null, root, log, input, sendBtn, stat, timer = 0, jobs = null, busy = false, sending = false, pending = null, seq = 0, sig = '', badPass = null;
   var WAIT = { queued: 'PC가 받기를 기다리는 중', running: 'Codex가 일하는 중' };
   var att = [], preparing = 0, chips, fileIn, camIn, MAX_MB = 40, TOTAL_MB = 80;
+  var OPT_KEY = 'smart_codex_opts', opt = { model: '', effort: '' }, cat = null, catAt = 0, modelSel, effortSel;
+  var EFFORT = { low: '낮음', medium: '보통', high: '높음', xhigh: '아주 높음', max: '최대', ultra: '울트라(나눠 맡김)' };
   var SECRET = { pfx: 1, p12: 1, pem: 1, key: 1, der: 1, crt: 1 };
 
   function $(id) { return document.getElementById(id); }
@@ -37,6 +39,7 @@
       } else {
         a = node('div', 'cx-msg cx' + (j.state === 'failed' ? ' fail' : ''), j.reply || '답이 비어 있어요.');
         (j.atts || []).forEach(function (f) { a.appendChild(dlButton(f, j.created_at)); });
+        if (j.used && j.used.model) a.appendChild(node('small', 'cx-used', ((modelInfo(j.used.model) || {}).name || j.used.model) + ' · ' + (EFFORT[j.used.effort] || '모델 기본')));
       }
       log.appendChild(a);
     });
@@ -47,12 +50,47 @@
     sendBtn.setAttribute('aria-disabled', busy || sending ? 'true' : 'false');
   }
 
+  /* ---- 모델·노력 고르기: 목록은 1호관 PC 가 올린 것만(이 계정에서 되는 것). '' = 기본(PC Codex 앱 설정) ---- */
+  function modelInfo(id) { return cat && cat.models.filter(function (m) { return m.id === id; })[0]; }
+  function saveOpt() { try { localStorage.setItem(OPT_KEY, JSON.stringify(opt)); } catch (e) {} }
+  function option(sel, value, text, off) { var o = node('option', '', text); o.value = value; o.disabled = !!off; sel.appendChild(o); }
+  function paintOpts() {
+    if (!cat) return;
+    var lost = '';
+    if (opt.model && !modelInfo(opt.model)) { lost = '고르셨던 모델이 목록에서 빠져 「기본」으로 바꿨어요.'; opt.model = ''; }
+    var info = modelInfo(opt.model || cat.default_model), can = info ? info.efforts : null;
+    if (opt.effort && can && can.indexOf(opt.effort) < 0) { lost = info.name + ' 모델은 노력 「' + EFFORT[opt.effort] + '」를 지원하지 않아 「기본」으로 바꿨어요.'; opt.effort = ''; }
+    var d = modelInfo(cat.default_model);
+    modelSel.textContent = '';
+    option(modelSel, '', '기본' + (d ? ' (' + d.name + ')' : ''));
+    cat.models.forEach(function (m) { option(modelSel, m.id, m.name); });
+    modelSel.value = opt.model;
+    effortSel.textContent = '';
+    option(effortSel, '', '기본' + (EFFORT[cat.default_effort] ? ' (' + EFFORT[cat.default_effort] + ')' : ''));
+    Object.keys(EFFORT).forEach(function (k) {
+      var no = !!can && can.indexOf(k) < 0;
+      option(effortSel, k, EFFORT[k] + (no ? ' — 이 모델은 안 됨' : ''), no);
+    });
+    effortSel.value = opt.effort;
+    saveOpt();
+    if (lost) ctx.toast(lost, 4000);
+  }
+  function loadModels() {
+    var p = pass();
+    if (!p || p === badPass || (cat && Date.now() - catAt < 600000)) return;
+    catAt = Date.now();
+    global.OfficeBridge.codexModels(p).then(function (c) {
+      if (c && c.models && c.models.length) { cat = c; paintOpts(); } else catAt = 0;
+    }).catch(function () { catAt = 0; });
+  }
+
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(refresh, ms); }
   function refresh() {
     clearTimeout(timer);
     if (!visible()) return;                    // 방을 떠나면 조회를 멈춘다(open 이 다시 시작)
     var p = pass(), my = ++seq;
     if (!p || p === badPass) { setStat('연동 암호 필요', 'off'); schedule(3000); return; }   // 암호를 넣으면 알아서 이어진다
+    loadModels();
     global.OfficeBridge.listCodex(p).then(function (list) {
       if (my !== seq) return;
       jobs = list; render(); paintBusy();
@@ -139,13 +177,14 @@
     if (!text) text = '첨부한 파일을 확인해 주세요.';
     if (!pass()) { ctx.askPass('연동 암호를 넣어 주십시오.'); return; }
     if (sending || busy) { ctx.toast('앞 작업이 끝난 뒤 보내 주세요.'); return; }
-    var key = text + '|' + files.map(function (f) { return f.name + ':' + f.size; }).join(',');
+    var choice = { model: opt.model, effort: opt.effort };
+    var key = text + '|' + choice.model + '|' + choice.effort + '|' + files.map(function (f) { return f.name + ':' + f.size; }).join(',');
     if (!pending || pending.key !== key) pending = { id: global.OfficeBridge.uuid(), key: key };   // 다시 눌러도 같은 번호 = 두 번 실행 안 됨
     var id = pending.id, p = pass();
     sending = true; paintBusy();
     if (files.length) setStat('파일 올리는 중', 'busy');
     (files.length ? upload(id, files) : Promise.resolve([])).then(function (metas) {
-      return global.OfficeBridge.sendCodex(p, id, text, metas);
+      return global.OfficeBridge.sendCodex(p, id, text, metas, choice);
     }).then(function () {
       pending = null; input.value = ''; fit();
       att = []; paintChips();
@@ -180,6 +219,10 @@
     log = $('cxLog'); input = $('cxInput'); sendBtn = $('cxSend'); stat = $('cxStat');
     sendBtn.addEventListener('click', send);
     chips = $('cxChips'); fileIn = $('cxFile'); camIn = $('cxCam');
+    modelSel = $('cxModel'); effortSel = $('cxEffort');
+    try { var o = JSON.parse(localStorage.getItem(OPT_KEY) || 'null'); if (o) { opt.model = String(o.model || ''); opt.effort = EFFORT[o.effort] ? o.effort : ''; } } catch (e) {}
+    modelSel.addEventListener('change', function () { opt.model = modelSel.value; paintOpts(); saveOpt(); });
+    effortSel.addEventListener('change', function () { opt.effort = effortSel.value; saveOpt(); });
     $('cxAttach').addEventListener('click', function () { fileIn.click(); });
     [fileIn, camIn].forEach(function (el) { el.addEventListener('change', function () { addFiles(el.files); el.value = ''; }); });
     if (global.SmartAttach) global.SmartAttach.codex = addFiles;          // 폰 네이티브 입력 바의 [＋]·카메라

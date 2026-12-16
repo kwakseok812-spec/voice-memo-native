@@ -2132,7 +2132,7 @@
       return r.json().catch(function () { return {}; }).then(function (p) {
         var m = (p && p.message) || '';
         var e = new Error(m === 'CODEX_BUSY' ? '앞 작업이 끝난 뒤 다시 보내 주세요.'
-          : m === 'CODEX_BAD_KEY' ? '연동 암호가 맞지 않습니다.' : 'Codex 서버 요청이 실패했어요(HTTP ' + r.status + ').');
+          : m === 'CODEX_BAD_KEY' ? '연동 암호가 맞지 않습니다.' : m === 'CODEX_BAD_OPTION' ? '고르신 모델·노력 조합을 쓸 수 없어요. 다시 골라 주세요.' : 'Codex 서버 요청이 실패했어요(HTTP ' + r.status + ').');
         if (m === 'CODEX_BAD_KEY') e.badpass = true;
         throw e;
       });
@@ -2142,7 +2142,9 @@
   global.OfficeBridge = {
     listCodex: function (pass) { return codexRpc('smart_codex_list', { p_key: pass }); },
     newCodex: function (pass) { return codexRpc('smart_codex_new', { p_key: pass }); },   // 기록은 서버에 남고 화면·이어받기만 새로 시작
-    sendCodex: function (pass, id, prompt, files) {   // O-1369: 올린 파일(uploadJarvis 로 먼저 올린 것)이 있으면 함께
+    codexModels: function (pass) { return codexRpc('smart_codex_models', { p_key: pass }); },   // 1호관 PC 가 올린 이 계정의 모델 목록
+    sendCodex: function (pass, id, prompt, files, opt) {   // opt = {model, effort} — 「기본」이면 비움   // O-1369: 올린 파일(uploadJarvis 로 먼저 올린 것)이 있으면 함께
+      if (opt && (opt.model || opt.effort)) return codexRpc('smart_codex_submit_opts', { p_key: pass, p_id: id, p_prompt: prompt, p_files: files || [], p_model: opt.model || null, p_effort: opt.effort || null });
       return files && files.length ? codexRpc('smart_codex_submit_files', { p_key: pass, p_id: id, p_prompt: prompt, p_files: files })
         : codexRpc('smart_codex_submit', { p_key: pass, p_id: id, p_prompt: prompt });
     },
