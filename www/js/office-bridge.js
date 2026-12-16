@@ -2141,6 +2141,7 @@
 
   global.OfficeBridge = {
     listCodex: function (pass) { return codexRpc('smart_codex_list', { p_key: pass }); },
+    newCodex: function (pass) { return codexRpc('smart_codex_new', { p_key: pass }); },   // 기록은 서버에 남고 화면·이어받기만 새로 시작
     sendCodex: function (pass, id, prompt) { return codexRpc('smart_codex_submit', { p_key: pass, p_id: id, p_prompt: prompt }); },
     CONFIG: CONFIG, uuid: uuid, token: token, extFromBlob: extFromBlob,
     send: send, sendBatch: sendBatch, sendVideoChunked: sendVideoChunked, sendAudioChunked: sendAudioChunked,

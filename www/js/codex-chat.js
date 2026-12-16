@@ -76,6 +76,16 @@
       if (e.badpass) ctx.askPass('연동 암호를 다시 넣어 주십시오.');
     });
   }
+  function newTalk() {
+    var p = pass();
+    if (!p) { ctx.askPass('연동 암호를 넣어 주십시오.'); return; }
+    if (busy || sending) { ctx.toast('일하는 중에는 새 대화를 시작할 수 없어요.'); return; }
+    if (!global.confirm('새 대화를 시작할까요?\n지금 대화는 화면에서 비워지고, 코덱스도 이어받지 않아요.')) return;
+    global.OfficeBridge.newCodex(p).then(function () {
+      seq++; jobs = null; sig = ''; pending = null; render(); refresh();
+      ctx.toast('새 대화를 시작했어요.');
+    }).catch(function (e) { ctx.toast(e.message || '새 대화를 시작하지 못했어요.', 3500); });
+  }
   function fit() { input.style.height = 'auto'; if (input.value) input.style.height = Math.min(input.scrollHeight, 120) + 'px'; else input.style.height = ''; }
 
   function open() {
@@ -89,6 +99,7 @@
     ctx = c; root = $('codexView'); if (!root) return false;
     log = $('cxLog'); input = $('cxInput'); sendBtn = $('cxSend'); stat = $('cxStat');
     sendBtn.addEventListener('click', send);
+    $('cxNew').addEventListener('click', newTalk);
     input.addEventListener('input', fit);
     document.addEventListener('visibilitychange', function () { if (visible()) refresh(); });
     new MutationObserver(function () { if (visible()) refresh(); else clearTimeout(timer); }).observe(root, { attributes: true, attributeFilter: ['style'] });
