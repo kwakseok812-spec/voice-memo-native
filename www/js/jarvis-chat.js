@@ -1329,7 +1329,9 @@
     openSheet('<div class="jv-sh-t">새 대화를 시작할까요?</div><div class="jv-sh-d">지금까지의 자비스 대화가 이 폰에서 지워져요.' + (qn ? ' 기다리는 말 ' + qn + '개도 함께 지워져요.' : '') + ' 되돌릴 수 없어요.</div>' +
       '<div class="jv-sh-a"><button type="button" class="jv-act main" data-sh="clear">새 대화 시작</button><button type="button" class="jv-act" data-sh="close">그대로 두기</button></div>');
   }
+  function hush() { if (PCV && PCV.stop) { try { PCV.stop(); } catch (e) {} } }   // 대화를 바꾸면 읽던 소리도 멈춘다
   function doClear() {
+    hush();
     if (SY) { S.qhold = ''; ATT.forEach(dropThumb); ATT = []; PEND = {}; SY.newConv(); paintChips(); paintWork(); toBottom(); toast('새 대화를 시작했어요.'); return; }
     S.turns = []; S.cutId = null; S.qhold = ''; S.acks = S.acks.slice(0, 50); S.work = null; S.ended = null; ATT.forEach(dropThumb); ATT = []; PEND = {}; save(true);
     paintChips(); paintWork();
@@ -1360,7 +1362,7 @@
     else if (a === 'note') { S.introSeen = false; save(true); renderLog(); toBottom(); }
     else if (a === 'newchat') newChat();
     else if (a === 'convs') convSheet();
-    else if (a.indexOf('conv:') === 0) { if (activeTurn() || queued().length) toast('답이 끝나면 다른 대화를 열 수 있어요.'); else if (SY && SY.open(a.slice(5))) toBottom(); }
+    else if (a.indexOf('conv:') === 0) { if (activeTurn() || queued().length) toast('답이 끝나면 다른 대화를 열 수 있어요.'); else if (SY && SY.open(a.slice(5))) { hush(); toBottom(); } }
     else if (a.indexOf('cdel:') === 0) delSheet(a.slice(5));
     else if (a.indexOf('cdelok:') === 0) { if (SY) SY.remove(a.slice(7)); convSheet(); }
   }
@@ -1644,6 +1646,10 @@
       have.push({ name: list[i].name, size: list[i].size });
     }
     if (have.length > attachMax()) return '자비스는 한 번에 ' + attachMax() + '개까지 받아요.';
+    if (UPFMT === 'on' && list.length) {                                          // 합계 상한은 addFiles 와 같게 — 넘으면 하나도 옮기지 않는다
+      var tot = ATT.reduce(function (a, x) { return a + (x.size || 0); }, 0) + list.reduce(function (a, f) { return a + (f.size || 0); }, 0);
+      if (tot > ATTACH_TOTAL_MB * 1048576) return '합쳐서 ' + ATTACH_TOTAL_MB + 'MB 를 넘어 자비스로 옮기지 않았어요. 나눠서 보내 주세요.';
+    }
     return '';
   }
   function shareIn(text, files) {

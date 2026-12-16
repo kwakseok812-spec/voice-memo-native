@@ -11709,6 +11709,7 @@
     },
     // v8.2(O-0157) 다른 앱 [공유]로 받은 것(share-in.js) → 채팅 첨부 대기줄에 붙이고 채팅 열기(보내지 않음)
     // O-1353: 공유로 붙인 것을 자비스로 옮길 때 케이 대기줄에서 뺀다(그 파일만)
+    pendingOf: function (files) { return (files || []).filter(function (f) { return chatPendingImages.indexOf(f) >= 0 || chatPendingFiles.indexOf(f) >= 0; }); },
     unshare: function (files) {
       var gone = files || [];
       chatPendingImages = chatPendingImages.filter(function (f) { return gone.indexOf(f) < 0; });

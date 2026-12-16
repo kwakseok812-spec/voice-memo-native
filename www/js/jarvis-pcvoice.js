@@ -141,7 +141,7 @@
     var mrow = document.getElementById('jvMrow');                                     // 아래 줄(빠름|깊게 옆)에 둔다: 위 띠는 접힌 채로
     var narrow = global.innerWidth < 600, bar = el.mic.parentNode, home = narrow ? bar : mrow;   // 좁은 화면은 입력 줄(🎙 자리 옆) — 아래 줄이 두 줄로 밀리지 않게
     if (home && el.chip.parentNode !== home) home.insertBefore(el.chip, narrow ? el.mic : mrow.querySelector('.jv-new'));
-    el.chip.innerHTML = (V.auto ? '🔊' : '🔇') + '<span class="jv-rl"> ' + (V.auto ? '읽어 주기 켬' : '읽어 주기 끔') + '</span>';
+    el.chip.innerHTML = (V.auto ? '🔊' : '🔇') + '<span class="jv-rl"> ' + (V.auto ? '읽어 주기 켬' : '읽어 주기 끔') + '</span><span class="jv-rs">읽기</span>';
     el.chip.setAttribute('aria-label', V.auto ? '답 읽어 주기 켜짐' : '답 읽어 주기 꺼짐'); el.chip.title = '새 답을 소리로 읽어 주기';
     el.chip.setAttribute('aria-pressed', V.auto ? 'true' : 'false');
     el.mic.hidden = !V.sr;
@@ -178,5 +178,5 @@
     return true;
   }
 
-  global.JarvisPcVoice = { attach: attach, canRead: canRead, speaking: speaking, toggle: toggle, onDone: onDone, onFail: onFail, onOpen: onOpen, noteLine: noteLine, _v: function () { return V; }, _chunks: chunks };
+  global.JarvisPcVoice = { attach: attach, canRead: canRead, speaking: speaking, toggle: toggle, stop: function () { stopSound(); if (V.mic) endMic(''); else paint(); }, onDone: onDone, onFail: onFail, onOpen: onOpen, noteLine: noteLine, _v: function () { return V; }, _chunks: chunks };
 })(window);

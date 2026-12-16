@@ -150,9 +150,9 @@
   function moveToJarvis() {
     if (!canJarvis()) return;
     var ta = $('chatInput'), txt = ta ? ta.value : base;
-    var why = JarvisChat.shareWhy(last);
+    var files = (global.SmartHome && SmartHome.pendingOf) ? SmartHome.pendingOf(last) : [];   // ×로 뺐거나 이미 보낸 것은 옮기지 않는다
+    var why = JarvisChat.shareWhy(files);
     if (why) { toast(why, 5000); return; }          // 못 받으면 케이 쪽에 그대로 둔다
-    var files = last.slice();
     if (files.length) { if (!global.SmartHome || !SmartHome.unshare) { toast('옮기지 못했어요.'); return; } SmartHome.unshare(files); }
     setInput(''); hideChips();
     JarvisChat.shareIn(txt, files);

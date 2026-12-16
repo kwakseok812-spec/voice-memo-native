@@ -77,3 +77,7 @@ html .jv-sheet .jv-sh-a .jv-act{text-align:center}
 /* O-1353 3단계: 컴퓨터·브라우저의 「읽어 주기」 — 좁은 화면에서는 그림만 */
 html #jarvisView #jvReadChip{flex:none; margin:0; height:44px; min-height:44px; min-width:44px; align-self:flex-end}
 @media (max-width:599px){ #jvReadChip .jv-rl{display:none} }
+#jvReadChip .jv-rs{display:none}
+@media (max-width:599px){ #jvReadChip .jv-rs{display:block; font-size:10.5px; line-height:1.1} html #jarvisView #jvReadChip{padding:0 8px; border-radius:14px; line-height:1.1} }
+/* 공유 칩은 한 줄(옆으로 넘기기) — 둘째 줄이 입력칸 뒤에 가려지지 않게 */
+#shareChips .chips{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none} #shareChips .chips::-webkit-scrollbar{display:none} #shareChips .chip{flex:none}
