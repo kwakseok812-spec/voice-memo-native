@@ -48,4 +48,14 @@ test('파일 종류와 이름', () => {
   assert.equal(M.kindOf('d.docx'), 'file');
   assert.equal(M.safeName('a/b:c?.png'), 'a_b_c_.png');
   assert.equal(M.safeName(''), 'download');
+  const long = M.safeName('가'.repeat(200) + '.docx');
+  assert.ok(Buffer.byteLength(long) <= 240 && long.endsWith('가.docx'), long);
+  assert.ok(Buffer.byteLength(M.safeName('😀'.repeat(100))) <= 240);
+});
+
+test('저장: 보관본이 없고 주소만 있으면 본문을 받지 않고 기존 저장 길(download)로 넘긴다', async () => {
+  const got = [];
+  M.config({ download: (u, n) => got.push([u, n]), toast() {} });
+  assert.equal(await M.save({ name: 'big.mp4', load: () => Promise.resolve({ url: 'https://x.example/v' }) }), true);
+  assert.deepEqual(got, [['https://x.example/v', 'big.mp4']]);
 });

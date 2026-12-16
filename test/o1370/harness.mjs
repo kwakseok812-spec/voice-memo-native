@@ -21,6 +21,9 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 globalThis.getComputedStyle = () => ({ display: 'none' });       // 방은 닫힌 것으로(상태 조회 시계를 돌리지 않는다)
 globalThis.addEventListener = () => {};
 globalThis.setInterval = () => 0;
+// 방이 걸어 두는 다시 묻기 시계는 시험이 끝나면 프로세스를 붙잡지 않게(강제 종료 옵션 없이 끝나도록)
+const realTimeout = globalThis.setTimeout;
+globalThis.setTimeout = (...a) => { const h = realTimeout(...a); h.unref(); return h; };
 
 export const made = [], sent = [], toasts = [], puts = [], dels = [], views = [], replies = new Map(), store = new Map();
 globalThis.document.createElement = () => { const e = el(); made.push(e); return e; };
@@ -46,7 +49,7 @@ export function start(extra) {
   C._st().link = { state: 'on', feat: ['talk', 'rec'] };
   return C;
 }
-export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+export const wait = (ms) => new Promise((r) => realTimeout(r, ms));
 const target = (sel, attrs) => ({ closest: (q) => (q === sel ? { getAttribute: (n) => attrs[n] ?? null } : null) });
 export const click = (act, id, i, s) => byId('jvLog').fire('click', { preventDefault() {}, target: target('[data-act]', { 'data-act': act, 'data-id': id, 'data-i': i, 'data-s': s }) });
 export const sheet = (sh) => made.filter((e) => e.className === 'jv-sheet').at(-1).fire('click', { target: target('[data-sh]', { 'data-sh': sh }) });

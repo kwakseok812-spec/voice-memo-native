@@ -1070,7 +1070,7 @@
     var p = a.split(':'), what = p[1], s = p[2], t = turnById(p[3]); if (!t) return;
     if (what === 'reply') setReply(t, s);
     else if (what === 'copy') copyText(msgText(t, s), function (ok) { toast(ok ? '복사했어요.' : '복사하지 못했어요. 글을 길게 눌러 고르세요.'); });
-    else if (what === 'del') openSheet('<div class="jv-sh-t">이 대화 한 쌍을 지울까요?</div><div class="jv-sh-d">내 말과 답, 함께 보관한 파일이 지워져요. 되돌릴 수 없어요.</div><div class="jv-sh-a"><button type="button" class="jv-act main" data-sh="m:delok:' + s + ':' + esc(t.id) + '">지우기</button><button type="button" class="jv-act" data-sh="close">그대로 두기</button></div>');
+    else if (what === 'del') openSheet('<div class="jv-sh-t">이 대화 한 쌍을 지울까요?</div><div class="jv-sh-d">내 말과 답, 함께 보관한 파일이 지워져요. 되돌릴 수 없어요.' + (SY ? '<br>함께 보는 다른 기기에서도 지워져요.' : '') + '</div><div class="jv-sh-a"><button type="button" class="jv-act main" data-sh="m:delok:' + s + ':' + esc(t.id) + '">지우기</button><button type="button" class="jv-act" data-sh="close">그대로 두기</button></div>');
     else if (what === 'delok') deleteTurn(t);
   }
   function deleteTurn(t) {

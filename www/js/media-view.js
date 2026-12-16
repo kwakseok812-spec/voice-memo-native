@@ -13,9 +13,15 @@
   function native() { var C = global.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); }
   function plugin() { var C = global.Capacitor; return C && C.Plugins && C.Plugins.FileDownload; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  var NAME_MAX = 240;                                                  // 같은 이름이 있으면 폰이 붙이는 " (1)" 자리를 남긴다
+  function bytes(s) { return new TextEncoder().encode(s).length; }
   function safeName(n) {
     n = String(n || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim() || 'download';
-    if (n.length > 120) { var d = n.lastIndexOf('.'), e = d > 0 && n.length - d <= 10 ? n.slice(d) : ''; n = n.slice(0, 120 - e.length) + e; }
+    if (bytes(n) > NAME_MAX) {                                        // 안드로이드 파일 이름은 UTF-8 255바이트까지(한글 1자=3바이트)
+      var d = n.lastIndexOf('.'), e = d > 0 && n.length - d <= 10 ? n.slice(d) : '', room = NAME_MAX - bytes(e), head = '';
+      Array.from(n.slice(0, n.length - e.length)).some(function (c) { room -= bytes(c); if (room < 0) return true; head += c; return false; });
+      n = head.replace(/[. ]+$/, '') + e;
+    }
     return n;
   }
   var MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', heic: 'image/heic', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
@@ -68,7 +74,7 @@
   function why(e) {
     var m = String((e && (e.code || e.message)) || e || '');
     if (m === 'GONE') return '원본이 이 기기에 없고 서버에서도 지워졌어요.';
-    if (m === 'BIG') return '파일이 너무 커서 여기서는 할 수 없어요. [저장]으로 받아 주세요.';
+    if (m === 'BIG') return '파일이 너무 커서 여기서는 할 수 없어요. 말풍선의 [저장](또는 [받기]) 단추로 받아 주세요.';
     if (/NO_PLUGIN|not implemented|UNIMPLEMENTED/i.test(m)) return '이 기능은 새 앱을 설치해야 써요.';
     if (/NO_APP/.test(m)) return '이 파일을 열 수 있는 앱이 폰에 없어요. [공유]나 [저장]을 써 주세요.';
     return '하지 못했어요. 다시 눌러 주세요.';
@@ -86,12 +92,17 @@
   }
   function save(item) {
     var name = safeName(item.name);
-    if (!item.blob && !item.load && item.url && o.download) { o.download(item.url, name); return Promise.resolve(true); }   // 서버 주소는 기존 저장 길(폰 DownloadManager)
+    var byUrl = function (u) { o.download(u, name); return true; };                                 // 서버 주소는 기존 저장 길(폰 DownloadManager) — 큰 영상도 된다
+    if (!item.blob && !item.load && item.url && o.download) return Promise.resolve(byUrl(item.url));
     return once(function () {
-      return blobOf(item).then(function (blob) {
+      var got = item.blob || !item.load ? Promise.resolve(item) : item.load();
+      return got.then(function (r) {
+        if (r && !r.blob && r.url && o.download) return byUrl(r.url);
+        return blobOf(r && r.blob ? { blob: r.blob } : item).then(function (blob) {
         if (!native()) { anchor(webUrl(blob), name); toast('다운로드 폴더에 저장했어요.'); return true; }
         return writeNative(blob, name).then(function (f) { return plugin().cacheSave(f); }).then(function (r) {
           toast(r && r.where === 'app' ? '앱 저장 칸에 저장했어요.' : '폰 「다운로드」 폴더에 저장했어요.', 3000); return true;
+        });
         });
       });
     });
