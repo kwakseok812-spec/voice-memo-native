@@ -829,6 +829,7 @@
     o = o || {};
     var meta = { app: 'voice-memo-test', op: o.op || 'ask', thread: 'credit' };
     if (o.model) meta.model = o.model;
+    if (o.deep) meta.deep = true;                                  // O-1335: 「깊게」 — 그 질문 하나만
     if (o.conv) meta.conv = String(o.conv).slice(0, 40);
     if (o.watch) meta.watch = true;
     if (o.targetId) meta.target_id = o.targetId;

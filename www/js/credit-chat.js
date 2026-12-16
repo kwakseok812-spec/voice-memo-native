@@ -16,6 +16,7 @@
   var OK_EXT = /\.(txt|md|csv|tsv|json|html?|rtf|docx?|xlsx?|pptx?|od[tsp]|hwpx?|pdf|zip|log|xml|ya?ml|png|jpe?g|webp|gif|bmp)$/i, IMG_EXT = /\.(png|jpe?g|webp|gif|bmp)$/i;   // O-1331: PC 가 읽는 형식 모두
   var S = { conv: '', model: 'sonnet', turns: [], acks: [] };
   var ST = { room: null, at: 0, err: false, busy: false };
+  var DEEP = false;   // O-1335 「깊게」: 다음 질문 하나만. 보내면 꺼지고 저장하지 않는다
   var MODELS = [{ k: 'haiku', label: 'Haiku', hint: '빠름' }, { k: 'sonnet', label: 'Sonnet', hint: '기본' }, { k: 'opus', label: 'Opus', hint: '꼼꼼' }];   // PC 화면과 같은 이름(서버 MODELS 가 다른 값을 주면 그것을 따른다)
   var FKIND = { docx: ['DOC', '워드'], pptx: ['PPT', '발표'], xlsx: ['XLS', '엑셀'], pdf: ['PDF', 'PDF'], md: ['MD', '글'], txt: ['TXT', '글'], csv: ['CSV', '표'], png: ['IMG', '그림'], jpg: ['IMG', '그림'], jpeg: ['IMG', '그림'], gif: ['IMG', '그림'], webp: ['IMG', '그림'], hwp: ['HWP', '한글'], hwpx: ['HWP', '한글'], doc: ['DOC', '워드'], xls: ['XLS', '엑셀'], ppt: ['PPT', '발표'], rtf: ['RTF', '글'], json: ['JSON', '자료'], html: ['HTML', '웹'], tsv: ['TSV', '표'], zip: ['ZIP', '묶음'], bmp: ['IMG', '그림'], odt: ['ODT', '문서'], ods: ['ODS', '표'], odp: ['ODP', '발표'], log: ['LOG', '기록'], xml: ['XML', '자료'], yaml: ['YAML', '자료'], yml: ['YAML', '자료'] };
   var VIEW_EXT = /\.(docx?|pptx?|xlsx?|pdf|hwpx?)$/i;   // 앱 문서 뷰어로 여는 형식(채팅 첨부 [⬇ 다운로드]와 같은 길)
@@ -41,7 +42,7 @@
     var status = String(res.status || '');
     if (status === 'rejected' && !code) code = 'bad_sender';
     var pm = String(res.progress_msg || ''), late = /\+late$/.test(pm);             // 응답기가 「단계이름+late」로 시간 상한이 가까움을 알린다
-    return { status: status, code: code, text: typeof res.content_md === 'string' ? res.content_md : '', prog: pm.replace(/\+late$/, ''), late: late, n: Number(res.progress) || 0, msg: sj.msg || '', sj: sj };
+    return { status: status, code: code, text: (typeof res.content_md === 'string' && res.content_md) ? res.content_md : (typeof sj.kept === 'string' ? sj.kept : ''), prog: pm.replace(/\+late$/, ''), late: late, n: Number(res.progress) || 0, msg: sj.msg || '', sj: sj };
   }
   function errMap() { return {
     busy: '앞 질문에 답하는 중이에요. 잠시 뒤에 다시 보내 주세요.',
@@ -141,7 +142,7 @@
       var cont = (t.code === 'restarted' || t.code === 'timeout' || t.code === 'nopc') && docsOn() ? '<button type="button" class="cr-retry" data-cont="1">이어서</button> ' : '';
       h += '<div class="cr-row"><span class="cr-av" aria-hidden="true"></span><div class="cr-b k err">' + fmt(t.a || errText(t.code)) + '<div class="cr-act">' + cont + '<button type="button" class="cr-retry" data-retry="' + esc(t.id) + '">다시 보내기</button></div></div></div>';
     } else {
-      var meta = t.cost != null ? '<div class="cr-meta">이번 답 ' + esc(money(t.cost)) + (t.searches ? ' · 검색 ' + t.searches + '번' : '') + (t.files ? ' · 파일 ' + t.files + '개 읽음' : '') + (t.steps >= 2 ? ' · ' + t.steps + '단계' : '') + '</div>' : '';
+      var meta = t.cost != null ? '<div class="cr-meta">이번 답 ' + esc(money(t.cost)) + (t.deep ? ' · 깊게' : '') + (t.searches ? ' · 검색 ' + t.searches + '번' : '') + (t.files ? ' · 파일 ' + t.files + '개 읽음' : '') + (t.steps >= 2 ? ' · ' + t.steps + '단계' : '') + '</div>' : '';
       var outs = (t.outs || []).map(function (o, i) { return fileCard(o, t, i); }).join('');
       if (outs) outs = '<div class="cr-outs">' + outs + '</div>';
       var cont2 = (wantsContinue(t) && t === lastDone() && docsOn()) ? '<div class="cr-act"><button type="button" class="cr-retry" data-cont="1">이어서</button></div>' : '';
@@ -193,8 +194,17 @@
       btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-m') === S.model ? 'true' : 'false');
     }
   }
+  function paintDeep() {
+    var d = (ST.room && isObj(ST.room.deep)) ? ST.room.deep : null, on = !!(d && d.on);
+    if (!on) DEEP = false;
+    el.deep.style.display = on ? '' : 'none';
+    el.deep.setAttribute('aria-pressed', DEEP ? 'true' : 'false');
+    var tx = on ? String((d.est || {})[S.model] || '').slice(0, 20) : '';
+    if (el.deep.lastChild.textContent !== tx) el.deep.lastChild.textContent = tx;
+  }
   function paintTop() {
     applyRoom();
+    paintDeep();
     var s = stateText(ST.err ? null : ST.room);
     if (ST.err) s = { cls: 'unk', tx: 'PC와 연결이 멈춰 있어요' };
     el.dot.className = 'cr-dot ' + s.cls; el.stx.textContent = s.tx;
@@ -228,7 +238,7 @@
     var stage = 'upload';
     uploadAll(t).then(function (keys) {
       stage = 'send';
-      return bridge().sendCredit({ id: t.id, token: t.tok, op: 'ask', model: t.model, conv: S.conv, note: t.q, files: keys });
+      return bridge().sendCredit({ id: t.id, token: t.tok, op: 'ask', model: t.model, deep: !!t.deep, conv: S.conv, note: t.q, files: keys });
     }).then(function () {
       t.st = 'wait'; t.sentAt = now(); t.live = true; t.prog = ''; save(); paintTurn(t); paintTop(); schedulePoll(400);
     }).catch(function (e) {
@@ -240,6 +250,7 @@
     if ((!text && !ATT.length) || active()) return;
     if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass && ctx.askPass(NAME + '를 쓰려면 연동 암호가 필요해요'); } catch (e) {} return; }
     var t = { id: uuid(), tok: uuid(), q: text || '(첨부만 보냄)', a: '', st: 'send', ts: now(), model: S.model };
+    if (DEEP) { t.deep = true; DEEP = false; }
     if (ATT.length) { t.atts = ATT.map(function (f) { return { name: f.name }; }); PEND[t.id] = ATT; ATT = []; paintChips(); }
     S.turns.push(t); save(); renderLog(); paintTop(); toBottom();
     if (!fromBtn) { el.input.value = ''; grow(); }
@@ -407,7 +418,7 @@
   }
   function newChat() {
     if (active()) { ctx.toast && ctx.toast('답하는 중에는 새 대화를 시작할 수 없어요'); return; }
-    S.conv = uuid().replace(/-/g, '').slice(0, 16); S.turns = []; ATT = []; PEND = {}; paintChips(); save(); renderLog(); paintTop();
+    S.conv = uuid().replace(/-/g, '').slice(0, 16); S.turns = []; ATT = []; PEND = {}; DEEP = false; paintChips(); save(); renderLog(); paintTop();
   }
   function open() { if (!inited) return; ctx.openScreen(); renderLog(); paintTop(); setTimeout(toBottom, 30); ST.err = false; statusTick(); var t = active(); if (t) { if (t.st === 'send') submit(t); else schedulePoll(0); } flushAcks(); }
   function back() { return false; }
@@ -415,7 +426,7 @@
     if (inited) return true;
     ctx = c || {}; root = $('creditView'); if (!root) return false;
     el = { log: $('crLog'), input: $('crInput'), send: $('crSend'), dot: $('crDot'), stx: $('crStatusTx'), seg: $('crSeg'), hint: $('crHint'), newBtn: $('crNew'),
-      band: $('crBand'), bandBtn: $('crBandBtn'), b1: $('crB1'), b2: $('crB2'), more: $('crMore'), moreTx: $('crMoreTx'), add: $('crAdd'), file: $('crFile'), chips: $('crChips'), recent: $('crRecent') };
+      band: $('crBand'), bandBtn: $('crBandBtn'), b1: $('crB1'), b2: $('crB2'), more: $('crMore'), moreTx: $('crMoreTx'), add: $('crAdd'), file: $('crFile'), chips: $('crChips'), recent: $('crRecent'), deep: $('crDeep') };
     for (var k in el) if (!el[k]) return false;
     load();
     S.turns.forEach(function (t) { if (t.st === 'send' && now() - t.ts > 300000) { t.st = 'err'; t.code = 'offline'; } });
@@ -439,6 +450,7 @@
     root.addEventListener('drop', function (e) { e.preventDefault(); if (!active() && e.dataTransfer) addFiles(e.dataTransfer.files); });
     el.input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && global.innerWidth > 700) { e.preventDefault(); ask(el.input.value); } });
     el.newBtn.addEventListener('click', newChat);
+    el.deep.addEventListener('click', function () { if (active()) return; DEEP = !DEEP; paintDeep(); });
     el.seg.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-m]'); if (!b || active()) return; S.model = b.getAttribute('data-m'); save(); paintTop(); });
     el.log.addEventListener('click', function (e) {
       var d = e.target.closest && e.target.closest('[data-dl]');
