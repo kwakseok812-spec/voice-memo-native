@@ -39,6 +39,8 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
+import android.util.Base64;
+import java.io.RandomAccessFile;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -276,7 +278,10 @@ public class NativeInputPlugin extends Plugin {
                     // 지난번에 고른 임시 사본(앱 캐시 폴더 안)은 이미 JS 가 읽어 갔으므로 지운다
                     if (dir.exists()) {
                         File[] old = dir.listFiles();
-                        if (old != null) for (File f : old) { try { f.delete(); } catch (Exception ignored) {} }
+                        // 60MB 넘는 사본은 아직 조각으로 올리는 중일 수 있어 6시간은 남긴다(O-1368, readPick)
+                        if (old != null) for (File f : old) {
+                            try { if (f.length() <= 60L * 1024 * 1024 || System.currentTimeMillis() - f.lastModified() > 6 * 3600000L) f.delete(); } catch (Exception ignored) {}
+                        }
                     } else {
                         dir.mkdirs();
                     }
@@ -332,6 +337,49 @@ public class NativeInputPlugin extends Plugin {
                 }
             }
         }).start();
+    }
+
+    /** pickFiles 가 만든 앱 캐시 사본(ni_pick 폴더 안)만 가리키는 파일인지 — 그 밖의 경로는 거절. */
+    private File pickFile(String path) {
+        try {
+            if (path == null) return null;
+            File dir = new File(getContext().getCacheDir(), "ni_pick").getCanonicalFile();
+            File f = new File(path).getCanonicalFile();
+            return dir.equals(f.getParentFile()) && f.isFile() ? f : null;
+        } catch (Exception e) { return null; }
+    }
+
+    /** 큰 파일 조각 읽기: {path, offset, length(최대 4MB)} → {data: base64}. 파일 전체를 메모리에 올리지 않기 위한 것. */
+    @PluginMethod
+    public void readPick(final PluginCall call) {
+        final File f = pickFile(call.getString("path"));
+        final long offset = call.getData().optLong("offset", -1);
+        final int length = call.getData().optInt("length", 0);
+        if (f == null || offset < 0 || length <= 0 || length > 4 * 1024 * 1024) { call.reject("읽을 수 없습니다"); return; }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try (RandomAccessFile in = new RandomAccessFile(f, "r")) {
+                    int n = (int) Math.max(0, Math.min((long) length, in.length() - offset));
+                    byte[] buf = new byte[n];
+                    in.seek(offset);
+                    in.readFully(buf);
+                    JSObject o = new JSObject();
+                    o.put("data", Base64.encodeToString(buf, Base64.NO_WRAP));
+                    call.resolve(o);
+                } catch (Exception e) {
+                    call.reject("고른 파일을 읽지 못했습니다: " + e.getMessage());
+                }
+            }
+        }).start();
+    }
+
+    /** 다 올린 사본 지우기(ni_pick 안의 것만). */
+    @PluginMethod
+    public void dropPick(final PluginCall call) {
+        File f = pickFile(call.getString("path"));
+        if (f != null) { try { f.delete(); } catch (Exception ignored) {} }
+        call.resolve();
     }
 
     /** content:// 에서 사람이 읽는 파일명(없으면 경로 끝 조각). */

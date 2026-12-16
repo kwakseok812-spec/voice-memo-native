@@ -201,6 +201,35 @@
    *        app.js 의 첨부 입구(window.SmartAttach)로 넘긴다 → 대기줄·전송은 웹 그대로.
    *        옛 APK(플러그인에 pickFiles 없음)면 예전 방식(웹 버튼 클릭)으로 동작한다. */
   var NATIVE_PICK_MAX = 300 * 1024 * 1024;   // 이보다 큰 파일은 메모리 부담 → 입력 바를 닫고 웹 ＋로 안내
+  var LAZY_OVER = 60 * 1024 * 1024, LAZY_MAX = 2048 * 1024 * 1024;   // O-1368 Codex 방: 이보다 큰 파일은 메모리에 올리지 않고 조각씩 읽는다(새 APK 의 readPick)
+
+  function hasMethod(name) {
+    try {
+      var hs = Cap.PluginHeaders || [];
+      for (var i = 0; i < hs.length; i++) if (hs[i] && hs[i].name === 'NativeInput') return (hs[i].methods || []).some(function (m) { return m && m.name === name; });
+    } catch (e) {}
+    return false;
+  }
+  // 앱 캐시의 사본을 필요한 만큼만 읽는 가짜 File — {name,size,lazySlice(from,to) → Promise<Blob>, drop()}
+  function lazyFile(f) {
+    var STEP = 3 * 1024 * 1024;
+    return { name: f.name || '파일', size: f.size || 0, type: f.mime || '', lastModified: Date.now(),
+      lazySlice: function (from, to) {
+        var bufs = [];
+        function next(at) {
+          if (at >= to) return Promise.resolve(new Blob(bufs));
+          return NI.readPick({ path: f.path, offset: at, length: Math.min(STEP, to - at) }).then(function (r) {
+            var s = atob((r && r.data) || ''), a = new Uint8Array(s.length);
+            if (!s.length) throw new Error('고른 파일을 읽지 못했어요. 다시 골라 주세요.');
+            for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+            bufs.push(a);
+            return next(at + s.length);
+          });
+        }
+        return next(from);
+      },
+      drop: function () { try { var p = NI.dropPick({ path: f.path }); if (p && p.catch) p.catch(function () {}); } catch (e) {} } };
+  }
 
   function hasNativePick() {
     try {
@@ -239,14 +268,16 @@
       var list = (res && res.files) || [];
       var requested = (res && res.requested) || 0;
       if (!list.length) { if (requested > 0) say('고른 파일을 읽지 못했습니다. 다시 시도해 주십시오.'); return; }
-      var big = list.filter(function (f) { return (f.size || 0) > NATIVE_PICK_MAX; });
-      var ok = list.filter(function (f) { return (f.size || 0) <= NATIVE_PICK_MAX; });
-      return Promise.all(ok.map(toFile)).then(function (files) {
+      var lazy = hookName === 'codex' && hasMethod('readPick');
+      var max = lazy ? LAZY_MAX : NATIVE_PICK_MAX;
+      var big = list.filter(function (f) { return (f.size || 0) > max; });
+      var ok = list.filter(function (f) { return (f.size || 0) <= max; });
+      return Promise.all(ok.map(function (f) { return lazy && f.size > LAZY_OVER ? lazyFile(f) : toFile(f); })).then(function (files) {
         files = files.filter(Boolean);
         if (files.length) hook(files);
         var failed = ok.length - files.length + (requested > list.length ? requested - list.length : 0);
         if (big.length) {
-          say('300MB가 넘는 파일(' + big.length + '개)은 입력창을 닫고 아래 ＋ 버튼으로 붙여 주십시오.', 4000);
+          say(lazy ? '2GB가 넘는 파일(' + big.length + '개)은 올릴 수 없어요.' : '300MB가 넘는 파일(' + big.length + '개)은 입력창을 닫고 아래 ＋ 버튼으로 붙여 주십시오.', 4000);
         } else if (failed > 0) {
           say('파일 ' + failed + '개를 읽지 못했습니다. 다시 골라 주십시오.', 3000);
         }

@@ -6,7 +6,9 @@
   'use strict';
   var ctx = null, root, log, input, sendBtn, stat, timer = 0, jobs = null, busy = false, sending = false, pending = null, seq = 0, sig = '', badPass = null;
   var WAIT = { queued: 'PC가 받기를 기다리는 중', running: 'Codex가 일하는 중' };
-  var att = [], preparing = 0, chips, fileIn, camIn, MAX_MB = 200, TOTAL_MB = 200;   // APK 는 받고, 다른 실행 파일은 그대로 막는다
+  var att = [], preparing = 0, chips, fileIn, camIn, MAX_MB = 2048, TOTAL_MB = 2048;   // APK 는 받고, 다른 실행 파일은 그대로 막는다
+  var PART = 30 * 1048576;                 // 큰 파일은 이 크기로 나눠 한 조각씩만 읽어 올린다(PC codex_files.PART_BYTES)
+  var BIG_WEB = 200 * 1048576;             // PC판: 이보다 큰 결과는 메모리에 담지 않고 브라우저가 바로 받는다
   var OPT_KEY = 'smart_codex_opts', opt = { model: '', effort: '' }, cat = null, catAt = 0, modelSel, effortSel;
   var EFFORT = { low: '낮음', medium: '보통', high: '높음', xhigh: '아주 높음', max: '최대', ultra: '울트라(나눠 맡김)' };
   var SECRET = { pfx: 1, p12: 1, pem: 1, key: 1, der: 1, crt: 1 };
@@ -94,7 +96,7 @@
     global.OfficeBridge.listCodex(p).then(function (list) {
       if (my !== seq) return;
       jobs = list; render(); paintBusy();
-      setStat(busy ? '작업 중' : '연결됨', busy ? 'busy' : 'ok');
+      if (!sending) setStat(busy ? '작업 중' : '연결됨', busy ? 'busy' : 'ok');   // 올리는 동안에는 진행 % 를 덮지 않는다
       schedule(busy ? 3000 : 20000);
     }).catch(function (e) {
       if (my !== seq) return;
@@ -113,7 +115,8 @@
     b.appendChild(node('small', '', old ? '받는 기간(7일)이 지났어요' : global.JarvisPure.fmtSize(f.size) + ' · 눌러서 받기'));
     b.addEventListener('click', function () {
       if (old) { ctx.toast('받는 기간이 지났어요. PC 작업 폴더의 outbox 에 남아 있어요.', 3500); return; }
-      if (ctx.download) ctx.download(f.url, f.name, f.mime); else global.open(f.url, '_blank');
+      var C = global.Capacitor, phone = !!(C && C.isNativePlatform && C.isNativePlatform());
+      if (ctx.download && (phone || f.size <= BIG_WEB)) ctx.download(f.url, f.name, f.mime); else global.open(f.url, '_blank');
     });
     return b;
   }
@@ -135,10 +138,11 @@
     if (SECRET[ext]) return f.name + ': 인증서·키 파일은 올리지 않아요.';
     if (att.some(function (a) { return a.oname === f.name && a.osize === f.size; })) return f.name + ': 이미 붙였어요.';
     var why = ext !== 'apk' ? P.attachProblem(f, [], MAX_MB, true)        // 자비스 방 검사는 APK 를 막으므로 APK 는 크기만 본다
-      : !(f.size > 0) ? f.name + ': 빈 파일이에요.' : f.size > MAX_MB * 1048576 ? f.name + ': 파일이 너무 커요. ' + MAX_MB + 'MB까지 올릴 수 있어요.' : '';
+      : !(f.size > 0) ? f.name + ': 빈 파일이에요.' : '';
+    if (f.size > MAX_MB * 1048576) return f.name + ': 파일이 너무 커요. 2GB까지 올릴 수 있어요.';
     if (why) return why;
     if (att.length + preparing >= P.attachMax()) return '한 번에 ' + P.attachMax() + '개까지만 붙일 수 있어요.';
-    if (att.reduce(function (s, a) { return s + a.size; }, 0) + f.size > TOTAL_MB * 1048576) return f.name + ': 한 번에 올리는 크기가 ' + TOTAL_MB + 'MB 를 넘어요.';
+    if (att.reduce(function (s, a) { return s + a.size; }, 0) + f.size > TOTAL_MB * 1048576) return f.name + ': 한 번에 올리는 크기가 2GB 를 넘어요.';
     return '';
   }
   function addFiles(list) {
@@ -147,10 +151,10 @@
       var why = whyNot(f);
       if (why) { bad.push(why); return; }
       var P = global.JarvisPure, push = function (x) {
-        att.push({ blob: x.blob, name: P.shortName(x.name), size: x.size, oname: f.name, osize: f.size });
+        att.push({ blob: x.blob, name: P.shortName(x.name), size: x.size, oname: f.name, osize: f.size, drop: f.drop });
         paintChips();
       };
-      if (!P.isImage(f.name)) { push({ blob: f, name: f.name, size: f.size }); return; }
+      if (!P.isImage(f.name) || f.lazySlice) { push({ blob: f, name: f.name, size: f.size }); return; }
       preparing++; paintChips();
       P.prepImage(f).then(function (x) {
         preparing--;
@@ -163,10 +167,29 @@
     if (added > 0 && !bad.length) ctx.toast(added + '개를 붙였어요.', 1800);          // 폰 입력 바가 열려 있으면 칩이 가려질 수 있어 알려 준다
     if (bad.length) ctx.toast(bad.filter(function (x, i) { return bad.indexOf(x) === i; }).slice(0, 3).join(' / '), 5000);
   }
-  function upload(id, files) {
-    var out = [];
+  /* 조각 올리기(케이 채팅·자비스 녹음과 같은 방식): 한 조각(30MB)만 메모리로 읽어 올리고 다음으로.
+   * 끊겨서 다시 보내면 이미 올라간 조각(pending.done)은 건너뛴다. 큰 파일의 서버 표시는 {key, parts} */
+  function piece(blob, from, to) {
+    if (blob.lazySlice) return blob.lazySlice(from, to);                        // 폰 입력 바로 고른 큰 파일
+    return blob.slice(from, to).arrayBuffer().then(function (b) { return new Blob([b]); });
+  }
+  function upload(id, files, done) {
+    var out = [], B = global.OfficeBridge, sent = 0, all = files.reduce(function (s, f) { return s + f.size; }, 0);
+    function note() { setStat('파일 올리는 중 ' + Math.floor(sent / all * 100) + '% (앱을 켜 두세요)', 'busy'); }
     return files.reduce(function (p, f, i) {
-      return p.then(function () { return global.OfficeBridge.uploadJarvis(id, i, f.blob, f.name).then(function (m) { out.push(m); }); });
+      return p.then(function () {
+        if (f.size <= PART && !f.blob.lazySlice) return B.uploadJarvis(id, i, f.blob, f.name).then(function (m) { out.push(m); sent += f.size; note(); });
+        var count = Math.ceil(f.size / PART), ext = global.JarvisPure.extOf(f.name) || 'bin';
+        function step(n) {
+          if (n >= count) { out.push({ key: id + '/f' + i + '.' + ext, ext: ext, name: f.name, size: f.size, mime: f.blob.type || '', parts: count }); return null; }
+          var len = Math.min(PART, f.size - n * PART), mark = i + ':' + n;
+          if (done[mark]) { sent += len; note(); return step(n + 1); }
+          return piece(f.blob, n * PART, n * PART + len)
+            .then(function (c) { if (c.size !== len) throw new Error('파일을 끝까지 읽지 못했어요. 빼고 다시 골라 주세요.'); return B.uploadJarvis(id, i, c, f.name, n); })
+            .then(function () { done[mark] = 1; sent += len; note(); return step(n + 1); });
+        }
+        return step(0);
+      });
     }, Promise.resolve()).then(function () { return out; });
   }
 
@@ -180,18 +203,24 @@
     if (sending || busy) { ctx.toast('앞 작업이 끝난 뒤 보내 주세요.'); return; }
     var choice = { model: opt.model, effort: opt.effort };
     var key = text + '|' + choice.model + '|' + choice.effort + '|' + files.map(function (f) { return f.name + ':' + f.size; }).join(',');
-    if (!pending || pending.key !== key) pending = { id: global.OfficeBridge.uuid(), key: key };   // 다시 눌러도 같은 번호 = 두 번 실행 안 됨
+    if (!pending || pending.key !== key) pending = { id: global.OfficeBridge.uuid(), key: key, done: {} };   // 다시 눌러도 같은 번호 = 두 번 실행 안 됨
     var id = pending.id, p = pass();
     sending = true; paintBusy();
-    if (files.length) setStat('파일 올리는 중', 'busy');
-    (files.length ? upload(id, files) : Promise.resolve([])).then(function (metas) {
+    var lock = null;
+    if (files.length) {
+      setStat('파일 올리는 중', 'busy');
+      try { navigator.wakeLock.request('screen').then(function (l) { lock = l; }, function () {}); } catch (e) {}   // 큰 파일: 화면이 꺼지지 않게(되는 기기만)
+    }
+    function unlock() { if (lock) { try { lock.release(); } catch (e) {} lock = null; } }
+    (files.length ? upload(id, files, pending.done) : Promise.resolve([])).then(function (metas) {
       return global.OfficeBridge.sendCodex(p, id, text, metas, choice);
     }).then(function () {
-      pending = null; input.value = ''; fit();
+      pending = null; input.value = ''; fit(); unlock();
+      att.forEach(function (f) { if (f.drop) f.drop(); });          // 폰 입력 바가 앱 안에 만들어 둔 큰 사본 지우기
       att = []; paintChips();
       sending = false; seq++; refresh();
     }).catch(function (e) {
-      sending = false; paintBusy();
+      sending = false; unlock(); paintBusy();
       ctx.toast(e.message || '보내지 못했어요. 붙인 파일은 그대로 있어요.', 3500);
       if (e.badpass) ctx.askPass('연동 암호를 다시 넣어 주십시오.');
     });
