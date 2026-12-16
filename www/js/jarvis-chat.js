@@ -402,6 +402,11 @@
    * 3. 화면
    * ===================================================================*/
   var ctx = null, root = null, el = {};
+  var fineFile = null;                                                     // 컴퓨터(마우스) 화면의 파일 고르기 칸
+  function paintAccept() {                                                 // 녹음 확장자는 PC 가 rec 를 줄 때만
+    if (!fineFile) return;
+    fineFile.setAttribute('accept', 'image/*,' + Object.keys(ATTACH_KINDS).concat(REC ? Object.keys(REC_EXT) : []).map(function (k) { return '.' + k; }).join(','));
+  }
   var X = null;                                                            // O-1282 말로 대화(jarvis-voice.js) — 없거나 오류면 글로만 쓴다
   var PCV = null;                                                          // O-1353 4단계 컴퓨터(웹)의 읽어 주기·말하기(jarvis-pcvoice.js)
   var RESEND = 'off', SHARE = 'off', PREWAKE = 'off', lastPre = 0;          // O-1353 3단계 스위치(app.js JARVIS_RESEND · JARVIS_SHARE · JARVIS_PREWAKE)
@@ -416,6 +421,12 @@
   function calm() { try { return !!(ctx && ctx.calm && ctx.calm()); } catch (e) { return false; } }
   function foreign(t) { return !!(SY && SY.foreign(t)); }                 // 이 기기의 다른 창이 맡은 말
   function activeTurn() { for (var i = S.turns.length - 1; i >= 0; i--) { var t = S.turns[i]; if ((t.st === 'send' || t.st === 'wait') && !t.remote && !foreign(t)) return t; } return null; }     // remote = 다른 기기가 보낸 말(여기서는 기다리기만 보여 준다)
+  /* O-1367 이 창이 맡은 그림·영상 주문이 도는 중인가(끝나면 sendHeld 가 맡아 둔 글을 보낸다) */
+  function localGen() { return S.turns.some(function (t) { return t.kind === 'gen' && (t.st === 'send' || t.st === 'wait') && !t.remote && !foreign(t); }); }
+  /* O-1367 만드는 중에 바로 보내 보는 말인가. act = 이 창의 지금 턴. 앞의 바로 보낸 말(act.side)을 기다리는 중에도 만드는 중이면 그대로 */
+  function isSide(act, hasFiles) {
+    return GEN === 'on' && feat('talk') && !hasFiles && S.mode !== 'order' && (!act || act.kind === 'gen' || !!act.side) && (localGen() || (!!ST.link && ST.link.state === 'making'));
+  }
   function queued() { return S.turns.filter(function (t) { return t.st === 'queue' && !foreign(t); }); }
   /* 다른 창이 닫혀 주인이 없어진 말을 이 창이 이어받는다 */
   function claimTurns() {
@@ -663,6 +674,7 @@
     var mk = GEN === 'on' && ST.link && ST.link.state === 'making';
     var genAct = GEN === 'on' && act && act.kind === 'gen';
     var sdim = qon ? (!!off || (mk && !genAct)) : ((busy && !genAct) || !!off || (mk && !genAct));       // 이어 보내기가 켜져 있으면 답하는 중에도 보내기 단추는 켜져 있다
+    if (sdim && !off && isSide(act, ATT.length > 0)) sdim = false;              // O-1367: 만드는 중에도 바로 보낼 수 있으면 켜 둔다
     el.send.setAttribute('aria-disabled', sdim ? 'true' : 'false');
     el.send.classList.toggle('dim', sdim);
     var ez = EASY === 'on';
@@ -912,7 +924,7 @@
     var act0 = activeTurn();
     if (files.length && (act0 || queued().length)) { toast('앞 답이 끝나면 문서를 보낼 수 있어요.'); return false; }
     if (files.length && S.mode === 'order') { toast('그림·영상 주문에는 문서를 붙일 수 없어요. 🎨를 먼저 꺼 주세요.'); return false; }
-    var side = GEN === 'on' && feat('talk') && !files.length && S.mode !== 'order' && ((!!act0 && act0.kind === 'gen') || (!act0 && !!ST.link && ST.link.state === 'making'));
+    var side = isSide(act0, files.length > 0);
     if (side) { act0 = null; }
     if (GEN === 'on' && act0 && act0.kind === 'gen') { S.held = text; save(true); el.input.value = ''; grow(); paintTurn(act0, true); toast('만드는 중이라 끝나면 보낼게요.'); return false; }
     var qn0 = queued().length;
@@ -991,11 +1003,14 @@
   }
   function uploadFor(t) {                                                  // O-1322: 붙인 문서를 서버 보관함에 올린다(케이 채팅 사진과 같은 방식)
     var files = PEND[t.id] || [], out = [];
+    var alive = function () { var c = turnById(t.id); return !!c && c.st === 'send'; };   // O-1367: [취소]·실패 뒤에는 남은 파일·조각을 올리지 않는다
+    var stop = function () { return Promise.reject(new Error('stopped')); };
     return files.reduce(function (p, f, i) {
-      if (!isAudio(f.name) || f.blob.size <= REC_PART) return p.then(function () { return bridge().uploadJarvis(t.id, i, f.blob, f.name).then(function (m) { out.push(m); }); });
+      if (!isAudio(f.name) || f.blob.size <= REC_PART) return p.then(function () { return !alive() ? stop() : bridge().uploadJarvis(t.id, i, f.blob, f.name).then(function (m) { out.push(m); }); });
       var head = null, rest = [];
       var step = function (n) {
         if (n * REC_PART >= f.blob.size) { head.parts = rest; head.size = f.blob.size; out.push(head); return null; }
+        if (!alive()) return stop();
         return bridge().uploadJarvis(t.id, i, f.blob.slice(n * REC_PART, (n + 1) * REC_PART), f.name, n).then(function (m) { if (!head) head = m; else rest.push(m.key); return step(n + 1); });
       };
       return p.then(function () { return step(0); });
@@ -1031,16 +1046,22 @@
   }
   function fail(t, code, extra) {
     if (t.st === 'err' || t.st === 'done') return;
-    if (code === 'making' && t.side && !S.held && GEN === 'on') {          // O-1367: 만드는 중에 바로 답할 수 없는 말 → 예전처럼 맡아 뒀다가 끝나면 보낸다
-      queueAck(t.id); S.held = t.q; var si = S.turns.indexOf(t); if (si >= 0) S.turns.splice(si, 1); if (SY) SY.drop(t.id);
-      save(true); renderLog(); paintAll(); toast('만드는 중이라 끝나면 보낼게요.'); return;
-    }
     if (code === 'making' && t.fromHeld != null && GEN === 'on') {          // 보류했던 글이 아직 「만드는 중」에 걸림 → 글을 되살려 잠시 뒤 다시
       var i0 = S.turns.indexOf(t); if (i0 >= 0) S.turns.splice(i0, 1); if (SY) SY.removed(t);
       queueAck(t.id); S.held = t.q; save(true); renderLog(); paintAll();
       if (t.fromHeld >= 8) { S.held = null; el.input.value = t.q; grow(); paintFoot(); save(true); toast('아직 만드는 중이라 글을 입력칸에 돌려놓았어요. 끝나면 보내 주세요.'); }
       else sendHeld(t.fromHeld + 1, 3500);
       return;
+    }
+    if (code === 'making' && t.side && GEN === 'on') {                     // O-1367: 만드는 중에 바로 답할 수 없는 말
+      queueAck(t.id); var si = S.turns.indexOf(t); if (si >= 0) S.turns.splice(si, 1); if (SY) SY.removed(t);
+      if (X && t.speak && X.onDrop) { try { X.onDrop(t); } catch (e) {} }
+      if (localGen() && !S.held) { S.held = t.q; toast('만드는 중이라 끝나면 보낼게요.'); }     // 이 창의 주문이 끝나면 저절로 보낸다
+      else {                                                               // 다른 기기·창이 만드는 중이거나 맡아 둔 글이 이미 있음 → 저절로 보낼 길이 없으니 입력칸에 돌려놓는다
+        el.input.value = el.input.value ? t.q + '\n' + el.input.value : t.q; grow();
+        toast('지금 만드는 중이라 바로 답할 수 없어요. 글을 입력칸에 돌려놓았어요. 끝나면 보내 주세요.', 4000);
+      }
+      save(true); renderLog(); paintAll(); paintFoot(); return;
     }
     if (code === 'cancel') stopWork(t);
     t.st = 'err'; t.code = code; extra = extra || {};
@@ -1214,7 +1235,7 @@
           var lk = { state: r.state, model: r.model || (r.sj && r.sj.model) || null, label: r.label, window: r.window };
           lk.can_off = !!(r.sj && r.sj.can_off);
           lk.feat = (r.sj && Array.isArray(r.sj.feat)) ? r.sj.feat : [];
-          REC = lk.feat.indexOf('rec') >= 0;
+          REC = lk.feat.indexOf('rec') >= 0; paintAccept();
           var hadResend = feat('resend');
           if (!hadResend && lk.feat.indexOf('resend') >= 0) setTimeout(function () { if (isOpen()) renderLog(); }, 0);
           setTimeout(prewake, 0);
@@ -1530,7 +1551,7 @@
         ab.addEventListener('click', function () { try { fi.click(); } catch (e) {} });
         if (UPFMT === 'on') {                                                // O-1331: 컴퓨터(웹)판 파일 고르기 창·끌어다 놓기·붙여넣기(Ctrl+V), 폰 카메라 단추
           var fine = false; try { fine = !!(global.matchMedia && global.matchMedia('(pointer: fine)').matches); } catch (e) {}
-          if (fine) fi.setAttribute('accept', 'image/*,' + Object.keys(ATTACH_KINDS).concat(Object.keys(REC_EXT)).map(function (k) { return '.' + k; }).join(','));     // 컴퓨터는 고르기 창이 알맞은 것만 보이게(폰은 모두 보이게 둔다 — 기기마다 확장자 필터가 파일을 가려서)
+          if (fine) { fineFile = fi; paintAccept(); }     // 컴퓨터는 고르기 창이 알맞은 것만 보이게(폰은 모두 보이게 둔다 — 기기마다 확장자 필터가 파일을 가려서)
           var ci = document.createElement('input'); ci.type = 'file'; ci.id = 'jvCam'; ci.accept = 'image/*'; ci.setAttribute('capture', 'environment'); ci.style.display = 'none';
           bi2.insertBefore(ci, bi2.firstChild);
           ci.addEventListener('change', function () { addFiles(ci.files); ci.value = ''; });
