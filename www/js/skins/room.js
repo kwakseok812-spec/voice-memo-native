@@ -63,7 +63,7 @@
       '</div>' +
       '<div class="rm-ctop" aria-hidden="true"></div>' +
       '<div class="rm-cbody">' +
-        '<div class="rm-acts"><button type="button" class="rm-talk" data-act="chat">' + K.svg('chat', 'rm-ic') + '<span><span class="t1">K</span></span></button><button type="button" class="rm-talk rm-jv jv-ent" data-act="jarvis" aria-label="자비스">' + K.svg('chat', 'rm-ic') + '<span><span class="t1">자비스</span></span><i class="jv-bdg" aria-hidden="true"></i></button><div class="rm-recw"></div></div>' +
+        '<div class="rm-acts"><button type="button" class="rm-talk" data-act="chat">' + K.svg('chat', 'rm-ic') + '<span><span class="t1">K</span></span></button><button type="button" class="rm-talk rm-jv jv-ent" data-act="jarvis" aria-label="자비스">' + K.svg('chat', 'rm-ic') + '<span><span class="t1">자비스</span></span><i class="jv-bdg" aria-hidden="true"></i></button><button type="button" class="rm-talk cx-ent" data-act="codex" aria-label="코덱스">' + K.svg('chat', 'rm-ic') + '<span><span class="t1">코덱스</span></span></button><div class="rm-recw"></div></div>' +
         '<div class="rm-alerts"><div class="rm-say"></div><div class="rm-prog"></div></div>' +
         '<section class="rm-board" aria-label="오늘 일정">' +
           '<div class="rm-bh"><b>오늘 일정 <small></small></b><button type="button" class="rm-rf" data-act="rf" aria-label="오늘 일정 새로 고침">' + K.svg('refresh', 'rm-ic') + '</button></div>' +

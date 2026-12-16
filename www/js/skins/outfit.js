@@ -128,6 +128,7 @@
         '<div class="sk-recw"></div>' +
         '<button type="button" class="sk-dk" data-dk="chat">' + svg('chat') + '<span>케이</span></button>' +
         '<button type="button" class="sk-dk jv-ent" data-dk="jarvis" aria-label="자비스"><span class="jv-orb-s" aria-hidden="true"></span><span>자비스</span><i class="jv-bdg" aria-hidden="true"></i></button>' +
+        '<button type="button" class="sk-dk cx-ent" data-dk="codex" aria-label="코덱스">' + svg('chat') + '<span>코덱스</span></button>' +
         '<button type="button" class="sk-dk" data-dk="all">' + svg('grid') + '<span>모두</span></button>' +
       '</nav>' +
       '<section class="sk-all" aria-label="모두 보기"><div class="sk-ah"><div><h1>모두 보기</h1><p class="sk-acount"></p></div><img class="sk-fig2" alt="" draggable="false"></div><div class="sk-ascroll"></div></section>';
@@ -142,7 +143,7 @@
     // 누르기
     h.on(el, 'click', function (ev) {
       var t = ev.target, b;
-      if ((b = t.closest('.sk-dk'))) { var k = b.getAttribute('data-dk'); if (k === 'home') setAll(false); else if (k === 'all') setAll(!M.all); else if (k === 'meetings') U().press($('btnMeetings')); else if (k === 'chat') U().press($('btnVoiceChat')); else if (k === 'jarvis') U().press($('btnJarvisChat')); return; }
+      if ((b = t.closest('.sk-dk'))) { var k = b.getAttribute('data-dk'); if (k === 'home') setAll(false); else if (k === 'all') setAll(!M.all); else if (k === 'meetings') U().press($('btnMeetings')); else if (k === 'chat') U().press($('btnVoiceChat')); else if (k === 'jarvis') U().press($('btnJarvisChat')); else if (k === 'codex') U().press($('btnCodex')); return; }
       if (t.closest('.sk-oc')) { U().press($('kSetBtn')); return; }
       if (t.closest('.sk-kay')) { U().press($('btnVoiceChat')); return; }
       if (t.closest('.sk-bub')) { var kb = $('kBubble'); if (M.bubKind === 'unread' && kb) U().press(kb); else U().press($('btnMeetings')); return; }
@@ -292,6 +293,7 @@
     prim.forEach(function (id) {
       if (id === 'btnVoiceChat') first.push(tile(id, '케이 대화', '#i-chat'));
       else if (id === 'btnJarvisChat') { if (root.getAttribute('data-jventry') === 'on') first.push(tile(id, '자비스 대화', '#i-chat')); }   // O-1292
+      else if (id === 'btnCodex') { if (root.getAttribute('data-cxentry') === 'on') first.push(tile(id, '코덱스 대화', '#i-chat')); }   // O-1368
       else if (id === 'btnRecord') first.push(tile(id, '회의 녹음', '#i-mic'));
       else if (byId[id]) first.push(tile(id, byId[id].name, byId[id].icon));
     });

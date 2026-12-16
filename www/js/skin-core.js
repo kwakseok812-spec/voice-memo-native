@@ -15,7 +15,7 @@
   var SKIN_C = 'on';       // 화보(배포 2)
   var SKIN_P = 'on';       // O-1181 「기본 · 케이 없음」(저장 값 plain) — 'off' 로 바꿔 새 번호로 내면 고르기 카드가 없고, 저장된 값이 plain 이어도 「기본」으로 시작한다(오류·안내 없음)
   var SKIN_K = 'on';       // 케이와 함께(O-1130 시험판) — 'off' 로 바꿔 새 번호로 내면 고르기 카드도 첫 자동 전환도 없고, 저장된 값이 kay 여도 기본 디자인으로 시작한다
-  var SKIN_PRIMARY = ['btnMeetings', 'btnHealth', 'btnVoiceChat', 'btnJarvisChat', 'btnRecord', 'btnDocs', 'btnPcStatus'];   // 겉모습 홈의 「자주 쓰는 것」으로 올릴 홈 단추 id(나머지는 자동으로 「모두」에 모인다)
+  var SKIN_PRIMARY = ['btnMeetings', 'btnHealth', 'btnVoiceChat', 'btnJarvisChat', 'btnCodex', 'btnRecord', 'btnDocs', 'btnPcStatus'];   // 겉모습 홈의 「자주 쓰는 것」으로 올릴 홈 단추 id(나머지는 자동으로 「모두」에 모인다)
   var LS = 'smart_skin', LS_TRY = 'smart_skin_try', LS_FELL = 'smart_skin_fell', LS_BAD = 'smart_skin_bad', LS_SEEN = 'smart_skin_seen', LS_KAYAUTO = 'smart_skin_kay_auto';
   var doc = document, root = doc.documentElement;
   var DEFS = [

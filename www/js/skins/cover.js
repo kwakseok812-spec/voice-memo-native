@@ -78,7 +78,7 @@
           '<div class="cv-more"></div></section>' +
       '</div>' +
       '<section class="cv-toc" aria-label="목차"><div class="cv-tochd"><div class="cv-kick">CONTENTS</div><h2>목차</h2><p class="cv-acount"></p></div><div class="cv-tocs"></div></section>' +
-      '<nav class="cv-dock" aria-label="아래 줄"><button type="button" class="cv-dk" data-act="all">' + K.svg('list', 'cv-ic') + '<span>목차</span></button><div class="cv-recw"></div><button type="button" class="cv-dk" data-act="chat">' + K.svg('chat', 'cv-ic') + '<span>케이</span></button><button type="button" class="cv-dk cv-jv jv-ent" data-act="jarvis" aria-label="자비스"><span class="jv-orb-s" aria-hidden="true"></span><span>자비스</span><i class="jv-bdg" aria-hidden="true"></i></button></nav>';
+      '<nav class="cv-dock" aria-label="아래 줄"><button type="button" class="cv-dk" data-act="all">' + K.svg('list', 'cv-ic') + '<span>목차</span></button><div class="cv-recw"></div><button type="button" class="cv-dk" data-act="chat">' + K.svg('chat', 'cv-ic') + '<span>케이</span></button><button type="button" class="cv-dk cv-jv jv-ent" data-act="jarvis" aria-label="자비스"><span class="jv-orb-s" aria-hidden="true"></span><span>자비스</span><i class="jv-bdg" aria-hidden="true"></i></button><button type="button" class="cv-dk cx-ent" data-act="codex" aria-label="코덱스">' + K.svg('chat', 'cv-ic') + '<span>코덱스</span></button></nav>';
     h.add(el, host);
     var q = function (s) { return el.querySelector(s); };
     if (say) h.move(say, q('.cv-say'));

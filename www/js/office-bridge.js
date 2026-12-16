@@ -2125,7 +2125,23 @@
     return e || null;
   }
 
+  /* O-1368 「코덱스」 방 — 인증은 연동 암호(p_key). 1호관 codex_responder.py 가 처리한다. */
+  function codexRpc(name, body) {
+    return _pushRpc(name, body).then(function (r) {
+      if (r.ok) return r.json();
+      return r.json().catch(function () { return {}; }).then(function (p) {
+        var m = (p && p.message) || '';
+        var e = new Error(m === 'CODEX_BUSY' ? '앞 작업이 끝난 뒤 다시 보내 주세요.'
+          : m === 'CODEX_BAD_KEY' ? '연동 암호가 맞지 않습니다.' : '코덱스 서버 요청이 실패했어요(HTTP ' + r.status + ').');
+        if (m === 'CODEX_BAD_KEY') e.badpass = true;
+        throw e;
+      });
+    });
+  }
+
   global.OfficeBridge = {
+    listCodex: function (pass) { return codexRpc('smart_codex_list', { p_key: pass }); },
+    sendCodex: function (pass, id, prompt) { return codexRpc('smart_codex_submit', { p_key: pass, p_id: id, p_prompt: prompt }); },
     CONFIG: CONFIG, uuid: uuid, token: token, extFromBlob: extFromBlob,
     send: send, sendBatch: sendBatch, sendVideoChunked: sendVideoChunked, sendAudioChunked: sendAudioChunked,
     resumeAudioUploads: resumeAudioUploads, setAudioUploadHooks: setAudioUploadHooks,   // v9.7x(O-0727 안2) 긴 녹음 이어 올리기·화면 켜기/진행 문구 연결

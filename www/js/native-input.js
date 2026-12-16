@@ -26,6 +26,7 @@
     chat:   { input: 'chatInput',   send: 'chatSend',   attach: 'chatAttach',   cam: 'chatCam', hint: '메시지 입력', opus: true },
     locker: { input: 'lockerInput', send: 'lockerSend', attach: 'lockerAttach', cam: null,      hint: '여기에 글을 쓰거나 파일을 올리십시오' },
     idea:   { input: 'ideaInput',   send: 'ideaSend',   attach: null,           cam: null,      hint: '떠오른 생각을 적어 주십시오' },   // v5.5 아이디어 수첩
+    codex:  { input: 'cxInput',     send: 'cxSend',     attach: null,           cam: null,      hint: '코덱스에게 시키기' },   // O-1368 v10.93 코덱스 방
     jarvis: { input: 'jvInput',     send: 'jvSend',     attach: 'jvAttach',     cam: 'jvCam',      hint: '자비스에게 말하기' },   // O-1119 v10.62 자비스 방(없으면 wire 가 아무것도 안 함)
     credit: { input: 'crInput',   send: 'crSend',   attach: 'crAdd',       cam: null,      get hint() { return ((global.CreditChat && global.CreditChat.NAME) || '리저브') + '에게 물어보기'; } }   // O-1321 v10.74 크레딧 방 — 케이 채팅과 같은 네이티브 입력 바(웹 textarea 한글 조합 씹힘 회피). 없으면 wire 가 아무것도 안 함
   };
@@ -307,7 +308,7 @@
     return true;
   };
 
-  function init() { wire('chat'); wire('locker'); wire('idea'); wire('jarvis'); wire('credit'); }
+  function init() { wire('chat'); wire('locker'); wire('idea'); wire('jarvis'); wire('credit'); wire('codex'); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
   if (global.console) console.log('[native-input] 네이티브 채팅 입력 활성화(색 자동 일치)');
