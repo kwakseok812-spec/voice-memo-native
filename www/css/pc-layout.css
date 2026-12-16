@@ -69,3 +69,74 @@
   /* ===== 8. 건강 기록 보기 그래프: 옆으로만 늘어나 숫자가 눌려 보이지 않게, 가로·세로 비율을 지킨 채 폭 상한 ===== */
   html:not([data-pc="off"]) .hsvg{width:100%;max-width:480px;height:auto;aspect-ratio:320/120;margin:0 auto}
 }
+
+/* ===== v10.83(O-1340) 홈에서 들어가는 화면의 폭 풀기 — 창 크기에 맞춰 넓어진다(홈 화면은 위 규칙 그대로).
+   조건: 폭 700px 이상 + 마우스. 폰·폴드·태블릿·APK 는 한 줄도 먹지 않는다.
+   끄기: app.js 의 PC_WIDE = 'off'(= <html data-pcwide="off">) → v10.81 모양. */
+@media (min-width:700px) and (hover:hover) and (pointer:fine){
+
+  /* 1. 바깥 틀(모든 하위 화면 공통 원인: .app 최대 폭 520/760/860px). 아주 큰 화면은 1600px 에서 멈춘다. 음성 대화 전체 화면(convo-mode)은 원래 창 전체라 건드리지 않는다. */
+  html:not([data-pc="off"]):not([data-pcwide="off"]):not(.home-on):not(.convo-mode) .app{max-width:min(1600px,100%);padding-left:32px;padding-right:32px}
+  html:not([data-pc="off"]):not([data-pcwide="off"]):not(.home-on):not(.convo-mode) footer{max-width:min(1600px,100%)}
+
+  /* 2. 대화 방(케이 · 자비스 · 크레딧 · 공유함): 1400px 까지, 글은 조금 촘촘하게(글자 크기 설정 --fsx 는 그대로 따른다) */
+  html:not([data-pc="off"]):not([data-pcwide="off"]):not(.convo-mode) #chatView,
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #jarvisView, html:not([data-pc="off"]):not([data-pcwide="off"]) #creditView, html:not([data-pc="off"]):not([data-pcwide="off"]) #lockerView{width:100%;max-width:1400px;margin-left:auto;margin-right:auto}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #chatView .chatlog, html:not([data-pc="off"]):not([data-pcwide="off"]) #lockerView .chatlog{gap:7px}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #chatView .bubble, html:not([data-pc="off"]):not([data-pcwide="off"]) #lockerView .bubble{max-width:min(80%,960px);font-size:calc(15px * var(--fsx,1));line-height:1.5;padding-top:9px;padding-bottom:9px}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #chatView .waitnote{max-width:min(80%,960px)}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #jarvisView .jv-b, html:not([data-pc="off"]):not([data-pcwide="off"]) #creditView .cr-b{max-width:min(80%,960px);font-size:calc(15px * var(--fsx,1));line-height:1.5;padding:9px 14px}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #jarvisView #jvNote{max-width:960px}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #chatView:not(.convo-full) .voicerow, html:not([data-pc="off"]):not([data-pcwide="off"]) #chatView:not(.convo-full) .opusrow{width:100%;max-width:760px;margin-left:auto;margin-right:auto}
+
+  /* 3. 목록 화면: 창이 넓으면 여러 칸(머리말·안내는 한 줄 전체) */
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #meetingsList, html:not([data-pc="off"]):not([data-pcwide="off"]) #ordersBody, html:not([data-pc="off"]):not([data-pcwide="off"]) #remindersBody, html:not([data-pc="off"]):not([data-pcwide="off"]) #starsBody, html:not([data-pc="off"]):not([data-pcwide="off"]) #ideaList, html:not([data-pc="off"]):not([data-pcwide="off"]) #achMain{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));column-gap:12px;align-content:start;align-items:stretch}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #meetingsList > :not([data-mtg]),
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #ordersBody > :not(.ord-item),
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #remindersBody > :not(.ord-item),
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #starsBody > :not(.ord-item),
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #ideaList > :not(.idea-item),
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #achMain > :not(.ach-row):not(.ach-card){grid-column:1 / -1}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #meetingsList > [data-mtg]{margin-top:10px}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #searchResults .list, html:not([data-pc="off"]):not([data-pcwide="off"]) #clResults .cl-grp.open > .cl-body, html:not([data-pc="off"]):not([data-pcwide="off"]) #healthView .hlist, html:not([data-pc="off"]):not([data-pcwide="off"]) #mtgProgress, html:not([data-pc="off"]):not([data-pcwide="off"]) #mtgLocal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:10px;align-items:start}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #mtgProgress > .empty-note, html:not([data-pc="off"]):not([data-pcwide="off"]) #mtgLocal > .empty-note, html:not([data-pc="off"]):not([data-pcwide="off"]) #healthView .hlist > :not(.hday):not(button){grid-column:1 / -1}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #healthView .hlist > .hmonth{grid-column:1 / -1}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #ideasView .ideabar{width:100%;max-width:900px;margin-left:auto;margin-right:auto}
+
+  /* 4. 입력 위주 화면: 칸 하나가 1500px 로 늘어나지 않게 가운데 1100px */
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #recPrep, html:not([data-pc="off"]):not([data-pcwide="off"]) #recordedPanel, html:not([data-pc="off"]):not([data-pcwide="off"]) #filePanel, html:not([data-pc="off"]):not([data-pcwide="off"]) #kwSetPane, html:not([data-pc="off"]):not([data-pcwide="off"]) #transcriptView, html:not([data-pc="off"]):not([data-pcwide="off"]) #meetingsDetail, html:not([data-pc="off"]):not([data-pcwide="off"]) #resultWrap{width:100%;max-width:1100px;margin-left:auto;margin-right:auto}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #remindersAsk{max-width:900px}
+
+  /* 7. 사진첩 · 만화: 그림 크기는 비슷하게 두고 칸 수만 늘린다 */
+  html:not([data-pc="off"]):not([data-pcwide="off"]) .alb-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #mangaView .mg-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #mangaView .mg-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #mangaView .mg-bgrid.c3{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #mangaView .mg-bgrid.c2{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+
+  /* 8. 업무 앱 · 승진 · 급여 · 영수증 */
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #hubList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:8px 10px;align-items:start}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #promoView #promoBody{max-width:1200px;margin:0 auto}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #promoView .pmgrid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #payView #payBody{max-width:1200px;margin:0 auto}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #payView .pychart{max-width:900px;margin-left:auto;margin-right:auto}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #rcbWrap .rcb-body{max-width:1200px}
+}
+
+/* 창이 충분히 넓을 때만 2단 (문서 · 케이 꾸미기 · 건강 입력 · PC 상태) */
+@media (min-width:1100px) and (hover:hover) and (pointer:fine){
+  /* 5. 문서(S-Office): 왼쪽 열기 카드 · 오른쪽 새 문서·방식·최근 */
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #docPick{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);column-gap:24px;align-items:start;align-content:start}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #docPick > *{grid-column:2;min-width:0}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #docPick > .doc-open{grid-column:1;grid-row:1 / span 8}
+
+  /* 6. 케이 꾸미기: 사진은 적당한 크기로 왼쪽, 옷장은 칸 수가 늘어난다 */
+  html:not([data-pc="off"]):not([data-pcwide="off"]).kwf-wide #kWardrobeView{grid-template-columns:minmax(0,440px) minmax(0,1fr)}
+  html:not([data-pc="off"]):not([data-pcwide="off"]).kwf-wide #kWardrobeView .kw-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+  html:not([data-pc="off"]):not([data-pcwide="off"]).kwf-wide #kwSetPane{width:auto;max-width:760px;margin:0}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #healthView #hBody{column-count:2;column-gap:24px}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #healthView #hBody > .hsec{break-after:avoid;margin-top:0}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #healthView #hBody > .hgroup, html:not([data-pc="off"]):not([data-pcwide="off"]) #healthView #hBody > #hExercise{break-inside:avoid;margin-bottom:14px}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #pcView #pcCard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;align-items:start}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #pcView #pcCard > :not(#pcCpuBox):not(#pcMemBox){grid-column:1 / -1}
+}
