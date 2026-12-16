@@ -4258,6 +4258,7 @@
   APP_VERSION = 'v10.85';       // v10.85(O-1335): 리저브 첨부를 구글 드라이브(비공개)로 올림(안 되면 예전 서버 길) · 첨부 상한 안내 1개 200MB / 합계 400MB · 안내 문구 정리 · 서버 함수 변경 0 · versionCode 229
   APP_VERSION = 'v10.86';       // v10.86(O-1353): 자비스 대화를 1호관에 보관해 폰·컴퓨터가 같이 봄([지난 대화]·새 대화는 지우지 않고 넘김) · 컴퓨터 화면 [끄기] · ?open=jarvis 로 바로 열기 · 긴 글 10,500자. 스위치 JARVIS_SYNC · JARVIS_DEEPLINK
   APP_VERSION = 'v10.87';       // v10.87(O-1351): 리저브 「PC·홈페이지」 — 1랩·자비스 상태와 멈춤, 학과 홈페이지 고친 것 확인 카드(전후 그림)·올려·되돌리기 · versionCode 231
+  APP_VERSION = 'v10.88';       // v10.88(O-1353): 자비스 — 지난 파일 [다시 받기] · 폰 [공유]로 자비스에 붙이기 · 방에 들어오면 미리 깨우기 · 컴퓨터에서 답 읽어 주기와 말로 대화(받아쓰기는 그 컴퓨터 안에서만) · versionCode 232
   // (v10.77 이전 설명, O-1325)  v10.77(O-1325 3단계): 「크레딧 채팅」 → 「리저브」(스위치 [케이 | 리저브]·머리·빈 화면·입력 안내, 이름은 credit-chat.js 상수 한 곳) · 모델 선택을 Haiku / Sonnet / Opus 칩(빠름·기본·꼼꼼)으로 바꿔 입력창 바로 위로(PC 화면과 같은 이름) · 위쪽 띠를 한 줄로(남은 약 $ · 오늘 $, 누르면 자세히) · 문서 결과 파일 카드(워드·발표·엑셀·PDF — 한 번 눌러 받으면 저장 확인 뒤 앱 문서 뷰어로 열고 뒤로 = 리저브 방) · 진행 숫자·경과 시간(「파일 만드는 중… · 4단계 · 0:42」) · 멈추기 · 이어서 · 최근 파일(op=cancel·recent, PC 응답기 새 판 필요 — 옛 응답기면 멈추기·최근 파일만 안 되고 나머지는 그대로) · 문서 만들기 기다림 20분 · versionCode 221
   // (v10.76 이전 설명)        v10.76(O-1322 후속): ① 자비스 방에 문서 올리기 — 입력 줄 [＋]로 워드·엑셀·PPT·한글·PDF 를 3개(각 40MB)까지 붙이면 고르는 즉시 이름·종류·크기를 보여 주고, 보내면 컴퓨터의 자비스가 읽거나 사본으로 고쳐 답 아래 [받기]로 돌려준다(이어서 말하면 같은 문서로 계속, [끝내기]) · 스위치 JARVIS_ATTACH(컴퓨터 쪽 문서 작업이 켜진 뒤에만 쓸 수 있다) ② 좁은 폰 화면 — 자비스 방 위쪽(모델 고르기·상태·안내)을 한 줄로 줄이고(눌러서 펼침) 대화를 내려 읽으면 접는다, 글을 쓰려고 입력 바가 열리면 위쪽 띠를 숨기고 가장 최근 대화가 덮이지 않게 맨 아래로, 키보드가 화면 위에 겹치는 기기에서 입력 줄을 키보드 위로 · 크레딧 방의 위 띠도 내려 읽을 땐 접음 · 스위치 ROOM_FIT · 새 권한·서버 변경 0 · versionCode 220
   // (v10.75 이전 설명)        v10.75: 크레딧 채팅 사진 첨부 때 뜨던 확인창 삭제(교수님 지시) · versionCode 219
@@ -10934,6 +10935,10 @@
   var JARVIS_SYNC = 'on';
   /* O-1353 스위치 JARVIS_DEEPLINK: 주소에 ?open=jarvis 가 붙어 있으면(1호관 바탕화면 「자비스」 아이콘) 바로 자비스 방을 연다. */
   var JARVIS_DEEPLINK = 'on';
+  /* O-1353 3·4단계 스위치(각각 'off' 면 v10.87 과 똑같다 · 되돌리는 길: 'off' 로 새 번호 재배포)
+   *   JARVIS_RESEND  만료된 결과 [다시 받기] · JARVIS_SHARE 폰 [공유] → 자비스 · JARVIS_PREWAKE 방에 들어오면 미리 깨우기(PC 가 된다고 알릴 때만)
+   *   JARVIS_PCVOICE 컴퓨터(웹)에서 답 읽어 주기(컴퓨터 안 목소리만) · 마이크가 있고 크롬이 컴퓨터 안 받아쓰기를 되는 때만 말하기 */
+  var JARVIS_RESEND = 'on', JARVIS_SHARE = 'on', JARVIS_PREWAKE = 'on', JARVIS_PCVOICE = 'on';
   if (JARVIS_CHAT !== 'off' && window.JarvisChat) {
     try {
       JarvisChat.init({ toast: toast, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); },
@@ -10949,7 +10954,8 @@
         },
         gen: JARVIS_GEN, sync: JARVIS_SYNC, download: function (u, n, o) { downloadAttachment(u, n, o); }, easy: JARVIS_EASY,
         queue: JARVIS_QUEUE, fix: JARVIS_FIX, roomSwitch: JARVIS_ROOM_SWITCH,       // O-1291
-        attach: JARVIS_ATTACH, upfmt: JARVIS_UPFMT, fit: ROOM_FIT, ux: JARVIS_UX });                                      // O-1322
+        attach: JARVIS_ATTACH, upfmt: JARVIS_UPFMT, fit: ROOM_FIT, ux: JARVIS_UX,
+        resend: JARVIS_RESEND, share: JARVIS_SHARE, prewake: JARVIS_PREWAKE, pcvoice: JARVIS_PCVOICE });                                      // O-1322
     } catch (e) {}
   }
 
@@ -11702,6 +11708,13 @@
       setTimeout(function () { try { startConvo(); } catch (e) {} }, 350);
     },
     // v8.2(O-0157) 다른 앱 [공유]로 받은 것(share-in.js) → 채팅 첨부 대기줄에 붙이고 채팅 열기(보내지 않음)
+    // O-1353: 공유로 붙인 것을 자비스로 옮길 때 케이 대기줄에서 뺀다(그 파일만)
+    unshare: function (files) {
+      var gone = files || [];
+      chatPendingImages = chatPendingImages.filter(function (f) { return gone.indexOf(f) < 0; });
+      chatPendingFiles = chatPendingFiles.filter(function (f) { return gone.indexOf(f) < 0; });
+      renderPending();
+    },
     shareToChat: function (o) {
       o = o || {};
       openChat();

@@ -102,6 +102,7 @@
         '<div class="shin-file"><svg><use href="#i-doc"/></svg><span class="nm">' + esc(file.name) + '</span><small>' + esc(sizeLabel(file.size)) + '</small></div>' +
         '<button type="button" class="sheet-btn primary" data-act="view"><svg><use href="#i-doc"/></svg><span>문서 열기</span></button>' +
         '<button type="button" class="sheet-btn" data-act="chat"><svg><use href="#i-chat"/></svg><span>케이에게 보내기</span></button>' +
+        (canJarvis() ? '<button type="button" class="sheet-btn" data-act="jarvis"><svg><use href="#i-spark"/></svg><span>자비스에게 붙이기</span></button>' : '') +
         '<button type="button" class="sheet-btn" data-act="cancel">취소</button>' +
       '</div>';
     sheet.addEventListener('click', function (ev) {
@@ -109,6 +110,7 @@
       if (!b) { if (ev.target === sheet) closeSheet(); return; }
       var act = b.getAttribute('data-act');
       closeSheet();
+      if (act === 'jarvis') { var why = JarvisChat.shareIn('', [file]); if (why) toast(why, 5000); return; }
       if (act === 'view') { if (global.SmartHome && SmartHome.openDocFile) SmartHome.openDocFile(file); }
       else if (act === 'chat') toChat('', [file]);
     });
@@ -142,6 +144,20 @@
     document.body.appendChild(sheet);
   }
 
+  /* ---- O-1353: 자비스로 넘기기 — 케이 대기줄에 붙였던 것을 빼서 자비스 입력칸에 옮긴다(보내지 않음) ---- */
+  function canJarvis() { return !!(global.JarvisChat && JarvisChat.canShare && JarvisChat.canShare()); }
+  var last = [];                                   // 이번에 공유받아 케이 대기줄에 붙인 파일
+  function moveToJarvis() {
+    if (!canJarvis()) return;
+    var ta = $('chatInput'), txt = ta ? ta.value : base;
+    var why = JarvisChat.shareWhy(last);
+    if (why) { toast(why, 5000); return; }          // 못 받으면 케이 쪽에 그대로 둔다
+    var files = last.slice();
+    if (files.length) { if (!global.SmartHome || !SmartHome.unshare) { toast('옮기지 못했어요.'); return; } SmartHome.unshare(files); }
+    setInput(''); hideChips();
+    JarvisChat.shareIn(txt, files);
+  }
+
   /* ---- 채팅으로: 첨부 대기줄 + 입력창 채우기 + 빠른 칩 ---- */
   var base = '';                                   // 공유받은 글(입력창 본문)
   function toChat(text, files) {
@@ -149,6 +165,7 @@
     var imgs = [], others = [];
     files.forEach(function (f) { if (isImg(f) && imgs.length < MAX_IMAGES) imgs.push(f); else others.push(f); });
     SmartHome.shareToChat({ images: imgs, files: others });
+    last = imgs.concat(others);
     base = text ? '[공유받은 내용]\n' + text : '';
     setInput(base);
     showChips(files.length, !!text);
@@ -175,11 +192,13 @@
     row.id = 'shareChips'; row.className = 'sharebar'; row.style.display = 'none';
     var html = '<div class="sb-head"><svg><use href="#i-spark"/></svg><b>공유받은 내용 — 무엇을 할까요?</b>' +
                '<button type="button" class="sb-x" aria-label="칩 닫기"><svg><use href="#i-x"/></svg></button></div><div class="chips">';
+    html += '<button type="button" class="chip hchip" data-jarvis="1" hidden>자비스에게</button>';
     CHIPS.forEach(function (c) { html += '<button type="button" class="chip hchip" data-chip="' + c.id + '">' + c.label + '</button>'; });
     html += '</div><small class="sb-hint">고치려면 입력창을 누르십시오 · [보내기]를 눌러야 전송됩니다</small>';
     row.innerHTML = html;
     row.addEventListener('click', function (ev) {
       if (ev.target.closest && ev.target.closest('.sb-x')) { hideChips(); return; }
+      if (ev.target.closest && ev.target.closest('[data-jarvis]')) { moveToJarvis(); return; }
       var b = ev.target.closest ? ev.target.closest('[data-chip]') : null; if (!b) return;
       var id = b.getAttribute('data-chip'), on = b.classList.contains('on');
       var ta = $('chatInput'); var body = stripInstr(ta ? ta.value : base);
@@ -198,6 +217,7 @@
   function showChips() {
     var row = chipRow(); if (!row) return;
     Array.prototype.forEach.call(row.querySelectorAll('[data-chip]'), function (x) { x.classList.remove('on'); });
+    var jb = row.querySelector('[data-jarvis]'); if (jb) jb.hidden = !canJarvis();
     row.style.display = '';
   }
   function hideChips() { var row = $('shareChips'); if (row) row.style.display = 'none'; base = ''; }

@@ -73,3 +73,7 @@ html[data-fs] #jarvisView .jv-vt small{font-size:calc(13px * var(--fsx))}
 /* 목소리 창은 body 에 붙어 #jarvisView 의 색 변수가 닿지 않는다 — 확인 단추 색을 직접 지정 */
 html .jv-sheet .jv-sh-a .jv-act.main{background:linear-gradient(135deg,#0F9F93,#0B7285); color:#fff; border-color:transparent; text-align:center}
 html .jv-sheet .jv-sh-a .jv-act{text-align:center}
+
+/* O-1353 3단계: 컴퓨터·브라우저의 「읽어 주기」 — 좁은 화면에서는 그림만 */
+html #jarvisView #jvReadChip{flex:none; margin:0; height:44px; min-height:44px; min-width:44px; align-self:flex-end}
+@media (max-width:599px){ #jvReadChip .jv-rl{display:none} }
