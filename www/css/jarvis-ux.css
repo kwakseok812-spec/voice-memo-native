@@ -53,3 +53,44 @@ html.ni-open #jarvisView .jv-mrow, html.ni-open #jarvisView .jv-down{display:non
 
 @media (prefers-reduced-motion: reduce){ #jarvisView .jv-down{animation:none} }
 #jarvisView[data-calm="1"] .jv-down{animation:none}
+
+/* ===== v10.84 더 쉽게(스위치 JARVIS_EASY='on' 일 때만 jv-easy 클래스와 아래 칸들이 생긴다) ===== */
+/* 8) 모델 줄 = [빠름|깊게] [만들기] …… [새 대화]. 걸리는 시간 글은 있을 때만 그 위 한 줄 */
+#jarvisView.jv-easy .jv-mrow{flex-wrap:wrap; gap:6px 8px}
+#jarvisView.jv-easy .jv-mnote{order:-1; flex:0 0 100%}
+#jarvisView.jv-easy .jv-mnote:empty{display:none}
+html #jarvisView.jv-easy .jv-mrow .jv-seg button{min-width:60px; padding:0 12px}
+html #jarvisView.jv-easy .jv-mrow .jv-genbtn{align-self:center; height:44px; margin:0; padding:0 12px; border-radius:13px; background:var(--float-bg)}
+html #jarvisView.jv-easy .jv-mrow .jv-genbtn.on{background:var(--accent, #0f766e)}
+html #jarvisView.jv-easy .jv-mrow .jv-genbtn .jv-gl{display:inline}
+html #jarvisView.jv-easy .jv-mrow .jv-new{min-height:44px; margin-left:auto; padding:0 12px; background:var(--float-bg)}
+html #jarvisView.jv-easy .jv-mrow .jv-new.hot{background:linear-gradient(135deg,#F59E0B,#EA580C)}
+#jarvisView.jv-easy .jv-foot[hidden]{display:none}
+#jarvisView.jv-easy .jv-name-tx small{display:none}
+
+/* 9) 할 일 단추 한 줄(넘치면 옆으로 넘김) */
+#jarvisView .jv-tasks{display:flex; gap:8px; overflow-x:auto; padding:2px 0 8px; scrollbar-width:none; -webkit-overflow-scrolling:touch}
+#jarvisView .jv-tasks::-webkit-scrollbar{display:none}
+#jarvisView .jv-tasks[hidden]{display:none}
+#jarvisView .jv-tasks button{flex:none; min-height:44px; padding:0 15px; border-radius:22px; border:1px solid var(--jv-line); background:var(--float-bg); color:var(--text); font:inherit; font-weight:700; font-size:14.5px; cursor:pointer; animation:jvTaskIn .16s ease-out; transition:transform .1s ease}
+#jarvisView .jv-tasks button:active{transform:scale(.94)}
+html[data-fs] #jarvisView .jv-tasks button{font-size:calc(14.5px * var(--fsx))}
+@keyframes jvTaskIn{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none}}
+
+/* 10) 붙인 파일 칩은 가로 한 줄(넘기기) */
+#jarvisView.jv-easy .jv-chips{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none}
+#jarvisView.jv-easy .jv-chips::-webkit-scrollbar{display:none}
+#jarvisView.jv-easy .jv-chip{flex:0 0 auto; max-width:min(260px, 82%)}
+#jarvisView.jv-easy .jv-chip-t b{max-width:170px}
+
+/* 11) 이어 하기 띠 · 끝났다는 한 줄 */
+#jarvisView.jv-easy .jv-wn{flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+#jarvisView .jv-ended{display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 10px; padding:2px 0; font-size:13px; line-height:1.4; font-weight:600; color:var(--muted); text-align:center}
+#jarvisView .jv-ended button{border:1px solid var(--jv-line); background:var(--float-bg); color:var(--text); font:inherit; font-weight:700; font-size:13.5px; min-height:40px; padding:0 14px; border-radius:12px; cursor:pointer}
+#jarvisView .jv-ended button:active{transform:scale(.95)}
+html[data-fs] #jarvisView .jv-ended{font-size:calc(13px * var(--fsx))}
+
+/* 폰 네이티브 입력 바가 열려 있으면 그 안의 글을 아직 모르므로 할 일 단추를 감춘다 */
+html.ni-open #jarvisView .jv-tasks{display:none}
+@media (prefers-reduced-motion: reduce){ #jarvisView .jv-tasks button{animation:none; transition:none} #jarvisView .jv-tasks button:active{transform:none} }
+#jarvisView[data-calm="1"] .jv-tasks button{animation:none}

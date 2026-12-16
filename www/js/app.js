@@ -4254,6 +4254,7 @@
   APP_VERSION = 'v10.81';       // v10.81(O-1331): 리저브 방 올리기·받기 형식 확대 — 올리기 고르기 창을 모든 파일로 열고, PC 리저브가 읽는 형식(한글·구형 오피스·오픈 문서·rtf·html·zip·log·xml·yaml·bmp 등)은 올릴 수 있게 · 받기 카드 최대 5개·형식 배지 추가 · 새 권한·서버 변경 0 · versionCode 225
   APP_VERSION = 'v10.82';       // v10.82(O-1335): 리저브 방 「깊게」 단추(그 질문 하나만 더 오래 생각 · 예상 비용 표시) · 새 권한·서버 함수 변경 0 · versionCode 226
   APP_VERSION = 'v10.83';       // v10.83(O-1340): PC 브라우저에서 홈에서 들어가는 화면(채팅 3종·공유함·회의록·건강·성과·사진첩·업무 앱 등)의 폭 고정을 풀고 창 크기에 맞춤(css/pc-layout.css). 폰·APK 변화 0. 스위치 PC_WIDE='off' · versionCode 227
+  APP_VERSION = 'v10.84';       // v10.84: 자비스 방 더 쉽게 — ① 파일을 붙이면 종류별 할 일 단추(누르면 바로 보냄, [취소]로 멈춤) ② 빈 대화에 시작 단추(시험 문제·메일 초안·인사말) ③ 이어 하기 띠에 파일 이름, 30분 안 쓰면 끝(알림+[다시 이어서]) ④ 새 대화·만들기를 모델 줄로, 입력칸 넓힘, 대화 길이 줄은 길 때만 ⑤ [받기]는 앱 문서 뷰어로. 스위치 JARVIS_EASY · 새 권한·서버·PC 변경 0 · versionCode 226
   // (v10.77 이전 설명, O-1325)  v10.77(O-1325 3단계): 「크레딧 채팅」 → 「리저브」(스위치 [케이 | 리저브]·머리·빈 화면·입력 안내, 이름은 credit-chat.js 상수 한 곳) · 모델 선택을 Haiku / Sonnet / Opus 칩(빠름·기본·꼼꼼)으로 바꿔 입력창 바로 위로(PC 화면과 같은 이름) · 위쪽 띠를 한 줄로(남은 약 $ · 오늘 $, 누르면 자세히) · 문서 결과 파일 카드(워드·발표·엑셀·PDF — 한 번 눌러 받으면 저장 확인 뒤 앱 문서 뷰어로 열고 뒤로 = 리저브 방) · 진행 숫자·경과 시간(「파일 만드는 중… · 4단계 · 0:42」) · 멈추기 · 이어서 · 최근 파일(op=cancel·recent, PC 응답기 새 판 필요 — 옛 응답기면 멈추기·최근 파일만 안 되고 나머지는 그대로) · 문서 만들기 기다림 20분 · versionCode 221
   // (v10.76 이전 설명)        v10.76(O-1322 후속): ① 자비스 방에 문서 올리기 — 입력 줄 [＋]로 워드·엑셀·PPT·한글·PDF 를 3개(각 40MB)까지 붙이면 고르는 즉시 이름·종류·크기를 보여 주고, 보내면 컴퓨터의 자비스가 읽거나 사본으로 고쳐 답 아래 [받기]로 돌려준다(이어서 말하면 같은 문서로 계속, [끝내기]) · 스위치 JARVIS_ATTACH(컴퓨터 쪽 문서 작업이 켜진 뒤에만 쓸 수 있다) ② 좁은 폰 화면 — 자비스 방 위쪽(모델 고르기·상태·안내)을 한 줄로 줄이고(눌러서 펼침) 대화를 내려 읽으면 접는다, 글을 쓰려고 입력 바가 열리면 위쪽 띠를 숨기고 가장 최근 대화가 덮이지 않게 맨 아래로, 키보드가 화면 위에 겹치는 기기에서 입력 줄을 키보드 위로 · 크레딧 방의 위 띠도 내려 읽을 땐 접음 · 스위치 ROOM_FIT · 새 권한·서버 변경 0 · versionCode 220
   // (v10.75 이전 설명)        v10.75: 크레딧 채팅 사진 첨부 때 뜨던 확인창 삭제(교수님 지시) · versionCode 219
@@ -4747,13 +4748,14 @@
     } catch (e) { return null; }
   }
   function docFromAlive(from) {      // 폰 다운로드가 끝나 문서를 여는 순간, 눌렀던 화면이 아직 열려 있나
-    try { return !!from && isOpen(from.screen === 'locker' ? lockerView : (from.screen === 'credit' ? $('creditView') : chatView)); } catch (e) { return false; }   // O-1325: 리저브 방도 돌아갈 곳
+    try { return !!from && isOpen(from.screen === 'locker' ? lockerView : (from.screen === 'credit' ? $('creditView') : (from.screen === 'jarvis' ? $('jarvisView') : chatView))); } catch (e) { return false; }   // O-1325: 리저브 방도 돌아갈 곳
   }
   function docBackTo(from) {         // 뷰어가 뒤로 → 눌렀던 화면으로(docviewer.js 의 leaveToOrigin 이 부른다). 갔으면 true, 못 갔으면 false(= 예전처럼 문서 고르기에 머묾)
     try {
       if (!from) return false;
       if (from.screen === 'locker') { openLocker(); return true; }
       if (from.screen === 'credit') { if (window.CreditChat && CreditChat.open) { CreditChat.open(); return true; } return false; }   // O-1325 v10.77: 리저브 방의 파일 카드에서 연 문서는 뒤로 = 그 방
+      if (from.screen === 'jarvis') { if (window.JarvisChat && JarvisChat.open) { JarvisChat.open(); return true; } return false; }   // 12/16: 자비스 방 [받기]에서 연 문서는 뒤로 = 그 방
       if (from.screen === 'chat') {
         var v = from.view || (from.uid ? { uid: from.uid, top: chatHeadOffset() } : null);
         chatBackView = v; chatBackAt = Date.now(); chatBackUntil = chatBackAt + 6000;
@@ -10917,6 +10919,9 @@
   /* O-1330(v10.77) 스위치 JARVIS_UX: 'on' = 자비스 방 쓰기 편하게 — 모델 고르기(빠름|깊게)를 위 띠에서 입력 줄 바로 위로(대화를 내려도 늘 보임) · 맨 아래로 단추 · 답 아래 복사 · 오래 걸리면 그만두기 · 컴퓨터 연결이 끊겼을 때 안내 문구 · 누르는 칸 키움 · 입력 바 안내 글에 지금 모델 표시
    * 'off' = v10.76 과 똑같다(칸이 하나도 만들어지지 않는다). 되돌리는 길: 이 값을 'off' 로 새 번호로 낸다(꺼진 채로 내지 않는다). */
   var JARVIS_UX = 'on';
+  /* v10.84 스위치 JARVIS_EASY: 'on' = 자비스 방 더 쉽게 — 붙인 파일 종류별 할 일 단추(누르면 바로 보냄·[취소]) · 빈 대화의 시작 단추 3개 · 이어 하기는 30분 안 쓰면 끝(알림 한 줄 + [다시 이어서]) ·
+   *   새 대화·만들기 단추를 모델 줄로(입력칸 넓게) · 대화 길이 줄은 길 때만 · [받기]는 앱 문서 뷰어로. JARVIS_UX='on' 일 때만 동작. 'off' 면 v10.81 과 똑같다. 되돌리는 길: 'off' 로 새 번호 재배포. */
+  var JARVIS_EASY = 'on';
   if (ROOM_FIT === 'on' && window.RoomFit) { try { RoomFit.on(); } catch (e) {} }
   /* O-1282(v10.65) 스위치 JARVIS_VOICE: 'on' = 자비스 방 입력 줄에 🎙(말로 대화)와 목소리 고르기 · 'off' = v10.64 와 똑같이 글로만(js/jarvis-voice.js 가 쓰이지 않음).
    *   PC 쪽은 jarvis_responder.voice.OFF 파일로 끈다(그러면 목소리 칸이 안 내려와 🎙 이 사라진다). 되돌리는 길: 이 값을 'off' 로 새 번호 재배포 또는 PC 파일 하나. */
@@ -10934,7 +10939,7 @@
           if (isRecording) return '회의 녹음 중이라 말로 대화를 쓸 수 없어요';
           return '';
         },
-        gen: JARVIS_GEN, download: function (u, n) { downloadAttachment(u, n); },
+        gen: JARVIS_GEN, download: function (u, n, o) { downloadAttachment(u, n, o); }, easy: JARVIS_EASY,
         queue: JARVIS_QUEUE, fix: JARVIS_FIX, roomSwitch: JARVIS_ROOM_SWITCH,       // O-1291
         attach: JARVIS_ATTACH, upfmt: JARVIS_UPFMT, fit: ROOM_FIT, ux: JARVIS_UX });                                      // O-1322
     } catch (e) {}
