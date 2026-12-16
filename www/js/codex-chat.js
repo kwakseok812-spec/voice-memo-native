@@ -6,7 +6,7 @@
   'use strict';
   var ctx = null, root, log, input, sendBtn, stat, timer = 0, jobs = null, busy = false, sending = false, pending = null, seq = 0, sig = '', badPass = null;
   var WAIT = { queued: 'PC가 받기를 기다리는 중', running: 'Codex가 일하는 중' };
-  var att = [], preparing = 0, chips, fileIn, camIn, MAX_MB = 40, TOTAL_MB = 80;
+  var att = [], preparing = 0, chips, fileIn, camIn, MAX_MB = 200, TOTAL_MB = 200;   // APK 는 받고, 다른 실행 파일은 그대로 막는다
   var OPT_KEY = 'smart_codex_opts', opt = { model: '', effort: '' }, cat = null, catAt = 0, modelSel, effortSel;
   var EFFORT = { low: '낮음', medium: '보통', high: '높음', xhigh: '아주 높음', max: '최대', ultra: '울트라(나눠 맡김)' };
   var SECRET = { pfx: 1, p12: 1, pem: 1, key: 1, der: 1, crt: 1 };
@@ -134,7 +134,8 @@
     var P = global.JarvisPure, ext = P.extOf(f.name);
     if (SECRET[ext]) return f.name + ': 인증서·키 파일은 올리지 않아요.';
     if (att.some(function (a) { return a.oname === f.name && a.osize === f.size; })) return f.name + ': 이미 붙였어요.';
-    var why = P.attachProblem(f, [], MAX_MB, true);
+    var why = ext !== 'apk' ? P.attachProblem(f, [], MAX_MB, true)        // 자비스 방 검사는 APK 를 막으므로 APK 는 크기만 본다
+      : !(f.size > 0) ? f.name + ': 빈 파일이에요.' : f.size > MAX_MB * 1048576 ? f.name + ': 파일이 너무 커요. ' + MAX_MB + 'MB까지 올릴 수 있어요.' : '';
     if (why) return why;
     if (att.length + preparing >= P.attachMax()) return '한 번에 ' + P.attachMax() + '개까지만 붙일 수 있어요.';
     if (att.reduce(function (s, a) { return s + a.size; }, 0) + f.size > TOTAL_MB * 1048576) return f.name + ': 한 번에 올리는 크기가 ' + TOTAL_MB + 'MB 를 넘어요.';
