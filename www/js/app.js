@@ -4269,7 +4269,7 @@
   APP_VERSION = 'v10.99';       // O-1370 자비스 방 채팅 기본 기능(크게 보기·저장·공유·답장·찾기) · versionCode 243
   APP_VERSION = 'v11.00';       // v11.00(O-1368): Codex 방 파일 상한 200MB(파일당·합계) · APK 주고받기 허용(받으면 설치 화면, 설치는 대표님이 누름).
   APP_VERSION = 'v11.01';       // v11.01(O-1368): Codex 방 올리기·받기 파일당·합계 2GB — 큰 파일은 30MB 조각, 폰 입력 바도 조각 읽기.
-  APP_VERSION = 'v11.02';       // 자비스 답변 진행·이어쓰기와 생성 결과 보관 기간 안내 개선.
+  APP_VERSION = 'v11.03';       // v11.03: Codex 방 답·파일 도착 알림을 누르면 Codex 방이 열림 · versionCode 247
   // (v10.77 이전 설명, O-1325)  v10.77(O-1325 3단계): 「크레딧 채팅」 → 「리저브」(스위치 [케이 | 리저브]·머리·빈 화면·입력 안내, 이름은 credit-chat.js 상수 한 곳) · 모델 선택을 Haiku / Sonnet / Opus 칩(빠름·기본·꼼꼼)으로 바꿔 입력창 바로 위로(PC 화면과 같은 이름) · 위쪽 띠를 한 줄로(남은 약 $ · 오늘 $, 누르면 자세히) · 문서 결과 파일 카드(워드·발표·엑셀·PDF — 한 번 눌러 받으면 저장 확인 뒤 앱 문서 뷰어로 열고 뒤로 = 리저브 방) · 진행 숫자·경과 시간(「파일 만드는 중… · 4단계 · 0:42」) · 멈추기 · 이어서 · 최근 파일(op=cancel·recent, PC 응답기 새 판 필요 — 옛 응답기면 멈추기·최근 파일만 안 되고 나머지는 그대로) · 문서 만들기 기다림 20분 · versionCode 221
   // (v10.76 이전 설명)        v10.76(O-1322 후속): ① 자비스 방에 문서 올리기 — 입력 줄 [＋]로 워드·엑셀·PPT·한글·PDF 를 3개(각 40MB)까지 붙이면 고르는 즉시 이름·종류·크기를 보여 주고, 보내면 컴퓨터의 자비스가 읽거나 사본으로 고쳐 답 아래 [받기]로 돌려준다(이어서 말하면 같은 문서로 계속, [끝내기]) · 스위치 JARVIS_ATTACH(컴퓨터 쪽 문서 작업이 켜진 뒤에만 쓸 수 있다) ② 좁은 폰 화면 — 자비스 방 위쪽(모델 고르기·상태·안내)을 한 줄로 줄이고(눌러서 펼침) 대화를 내려 읽으면 접는다, 글을 쓰려고 입력 바가 열리면 위쪽 띠를 숨기고 가장 최근 대화가 덮이지 않게 맨 아래로, 키보드가 화면 위에 겹치는 기기에서 입력 줄을 키보드 위로 · 크레딧 방의 위 띠도 내려 읽을 땐 접음 · 스위치 ROOM_FIT · 새 권한·서버 변경 0 · versionCode 220
   // (v10.75 이전 설명)        v10.75: 크레딧 채팅 사진 첨부 때 뜨던 확인창 삭제(교수님 지시) · versionCode 219
@@ -11010,6 +11010,8 @@
   /* O-1368(v10.93) 「코덱스」 방 — 홈 맨 위 2×2 의 네 번째 칸. 스위치 CODEX_ENTRY: 'on' = 칸이 보인다 · 'off' = 칸이 없고 홈은 v10.90 의 세 칸 그대로.
    *   서버 smart_codex_* (연동 암호) · PC 응답기 voice-memo-collector\codex_responder.py. 되돌리는 길: 'off' 로 새 번호 재배포. */
   var CODEX_ENTRY = 'on';
+  // Codex 답·파일 알림(PC codex_notify.py, data.screen='codex') 탭 → Codex 방. 입구가 꺼져 있으면 케이 대화
+  window.addEventListener('smartOpenCodex', function () { if (document.documentElement.getAttribute('data-cxentry') === 'on') CodexChat.open(); else openChat(); });
   if (CODEX_ENTRY !== 'off' && window.CodexChat && $('btnCodex') && $('codexView')) {
     try {
       if (CodexChat.init({ toast: toast, download: function (u, n, m) { downloadAttachment(u, n, /\.apk$/i.test(n) ? {} : { viewer: true, mime: m }); }, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); }, openScreen: function () { openScreen($('codexView')); } })) {
