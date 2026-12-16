@@ -329,8 +329,8 @@
   function pfStatus(row, info) {
     if (row.m === 'e') return { s: 'end', w: 'E' };      // 서비스가 끝난 곳 — PC 상태와 상관없이 늘 이 표시
     if (row.m === 'r') return { s: 'read', w: '' };
-    if (row.m === 'l') return { s: 'link', w: row.w || 'N' };      // 정식 사이트 열기 전용 줄은 PC가 on 을 보내도 읽기로 바뀌지 않는다(앱 표에서 읽기 대상인 곳만 PC 상태를 반영)
     if (info && info.r === 'on') return { s: 'read', w: '' };
+    if (row.m === 'l') return { s: 'link', w: row.w || 'N' };
     if (info && info.r === 'off') return { s: 'link', w: PF_WHYK[info.w] || 'N' };
     return { s: 'chk', w: '' };
   }
