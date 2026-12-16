@@ -332,7 +332,7 @@
     return null;
   }
 
-  var Pure = { _setUpfmt: function (v) { UPFMT = v === 'on' ? 'on' : 'off'; }, attachMax: attachMax, isImage: isImage, fmtSize: fmtSize, extOf: extOf, attachProblem: attachProblem, shortName: shortName, attachLabel: attachLabel, workCtxFrom: workCtxFrom, workNote: workNote,
+  var Pure = { _setUpfmt: function (v) { UPFMT = v === 'on' ? 'on' : 'off'; }, attachMax: attachMax, isImage: isImage, fmtSize: fmtSize, extOf: extOf, attachProblem: attachProblem, prepImage: prepImage, shortName: shortName, attachLabel: attachLabel, workCtxFrom: workCtxFrom, workNote: workNote,
                esc: esc, uuid: uuid, estTokens: estTokens, buildHistory: buildHistory, usage: usage, progressText: progressText, stateInfo: stateInfo,
                errInfo: errInfo, parseRes: parseRes, fmt: fmt, BUDGET_TOK: BUDGET_TOK, MAX_Q_CHARS: MAX_Q_CHARS,
                tasksFor: tasksFor, taskGroup: taskGroup, workName: workName, shortState: shortState, STARTERS: STARTERS };

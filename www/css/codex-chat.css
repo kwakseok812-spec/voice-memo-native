@@ -62,3 +62,18 @@ html[data-cxentry="on"] .cv-dock{padding-left:4px;padding-right:4px}
 html[data-cxentry="on"] .cv-dock .cv-dk{min-width:0;flex:0 1 auto;flex-direction:column;gap:2px;font-size:min(calc(12px * var(--fsx,1)),3.2vw);white-space:nowrap}
 html[data-cxentry="on"] .cv-recw #btnRecord{padding:0 12px 0 8px}
 html[data-cxentry="on"][data-cxentry] .ky-deck > .ky-talk.cx-ent{order:2}
+
+/* ---------- O-1369 파일 ---------- */
+.cx-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 8px}
+.cx-chips[hidden]{display:none}
+.cx-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 6px 6px 10px;border-radius:14px;background:var(--glass);border:1px solid var(--glass-b);color:var(--text);font-size:13px}
+.cx-chip b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
+.cx-chip small{color:var(--muted)}
+.cx-chip button{font:inherit;font-size:18px;line-height:1;width:28px;height:28px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer}
+.cx-file{display:block;margin-top:4px;font-size:12.5px;opacity:.9}
+.cx-dl{display:block;width:100%;text-align:left;margin-top:8px;padding:9px 12px;border-radius:12px;border:1px solid var(--cx-a);background:transparent;color:var(--text);font:inherit;cursor:pointer}
+.cx-dl b{display:block;overflow-wrap:anywhere}
+.cx-dl small{display:block;color:var(--muted);font-size:12px}
+.cx-dl:active{transform:scale(.98)}
+.cx-foot{position:sticky;bottom:0;z-index:5}
+.cx-foot .cx-chips{background:var(--bg1);padding-top:6px}

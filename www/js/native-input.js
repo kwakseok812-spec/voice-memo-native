@@ -26,7 +26,7 @@
     chat:   { input: 'chatInput',   send: 'chatSend',   attach: 'chatAttach',   cam: 'chatCam', hint: '메시지 입력', opus: true },
     locker: { input: 'lockerInput', send: 'lockerSend', attach: 'lockerAttach', cam: null,      hint: '여기에 글을 쓰거나 파일을 올리십시오' },
     idea:   { input: 'ideaInput',   send: 'ideaSend',   attach: null,           cam: null,      hint: '떠오른 생각을 적어 주십시오' },   // v5.5 아이디어 수첩
-    codex:  { input: 'cxInput',     send: 'cxSend',     attach: null,           cam: null,      hint: '코덱스에게 시키기' },   // O-1368 v10.93 코덱스 방
+    codex:  { input: 'cxInput',     send: 'cxSend',     attach: 'cxAttach',     cam: 'cxCam',     hint: 'Codex에게 시키기' },   // O-1368 v10.93 코덱스 방
     jarvis: { input: 'jvInput',     send: 'jvSend',     attach: 'jvAttach',     cam: 'jvCam',      hint: '자비스에게 말하기' },   // O-1119 v10.62 자비스 방(없으면 wire 가 아무것도 안 함)
     credit: { input: 'crInput',   send: 'crSend',   attach: 'crAdd',       cam: null,      get hint() { return ((global.CreditChat && global.CreditChat.NAME) || '리저브') + '에게 물어보기'; } }   // O-1321 v10.74 크레딧 방 — 케이 채팅과 같은 네이티브 입력 바(웹 textarea 한글 조합 씹힘 회피). 없으면 wire 가 아무것도 안 함
   };
@@ -263,7 +263,7 @@
     if (!current) return;
     var m = MAP[current];
     if (!m.cam) return;
-    pickNative(current === 'jarvis' ? 'jarvis' : 'chatCam', 'image/*', el(m.cam));   // O-1331: 자비스 방 카메라 단추는 사진 고르기 창(웹 입력 jvCam 은 capture 로 카메라가 바로 열린다)
+    pickNative(current === 'jarvis' || current === 'codex' ? current : 'chatCam', 'image/*', el(m.cam));   // O-1331: 자비스 방 카메라 단추는 사진 고르기 창(웹 입력 jvCam 은 capture 로 카메라가 바로 열린다)
   });
 
   // 네이티브 입력 바 닫힘 → 웹 하단 바 복원 + 안 보낸 초안을 웹 입력창으로 되돌려 저장(이어쓰기)
