@@ -128,7 +128,7 @@
     if (url && L.photo !== key) { L.photo = key; M.photoFull = full; var im = q('.cv-photo'); im.style.opacity = '0'; im.onload = function () { if (!M) return; M.nat = { w: im.naturalWidth, h: im.naturalHeight }; placePhoto(); im.style.opacity = ''; }; im.src = url; K.alphaOf(url).then(function (a) { if (M) { M.alpha = a; fitHome(); } }); }
     // 곧 N분 뒤(90분 안 일정이 있을 때) — 안 읽은 말이 있으면 그 말
     var soon = q('.cv-soon'), ev = m.ev, shtml = '';
-    if (m.bubKind === 'unread') shtml = '<small>케이의 말</small>' + m.bub;
+    if (m.bubKind === 'unread') shtml = '<small>' + ($('kBubbleWrap').getAttribute('data-src') === 'codex' ? 'Codex의 말' : '케이의 말') + '</small>' + m.bub;
     else if (ev && ev.mins >= 0 && ev.mins <= 90) shtml = '<small>곧 · ' + (ev.mins > 0 ? ev.mins + '분 뒤' : '지금') + '</small><b>' + esc(ev.start || '') + '</b><span>' + esc(ev.title || '') + '</span>' + (ev.place ? '<u>' + esc(ev.place) + '</u>' : '');
     soon.hidden = !shtml; soon.classList.toggle('say', m.bubKind === 'unread'); set('soon', soon, shtml, true); M.bubKind = m.bubKind;
     // 이어지는 일정 2건(곧 줄에 나온 것 다음)

@@ -4270,6 +4270,7 @@
   APP_VERSION = 'v11.00';       // v11.00(O-1368): Codex 방 파일 상한 200MB(파일당·합계) · APK 주고받기 허용(받으면 설치 화면, 설치는 대표님이 누름).
   APP_VERSION = 'v11.01';       // v11.01(O-1368): Codex 방 올리기·받기 파일당·합계 2GB — 큰 파일은 30MB 조각, 폰 입력 바도 조각 읽기.
   APP_VERSION = 'v11.03';       // v11.03: Codex 방 답·파일 도착 알림을 누르면 Codex 방이 열림 · versionCode 247
+  APP_VERSION = 'v11.04';       // v11.04: 홈의 Codex 안 읽은 수 배지·미리보기(케이 방식), 방을 열면 읽음 · versionCode 248
   // (v10.77 이전 설명, O-1325)  v10.77(O-1325 3단계): 「크레딧 채팅」 → 「리저브」(스위치 [케이 | 리저브]·머리·빈 화면·입력 안내, 이름은 credit-chat.js 상수 한 곳) · 모델 선택을 Haiku / Sonnet / Opus 칩(빠름·기본·꼼꼼)으로 바꿔 입력창 바로 위로(PC 화면과 같은 이름) · 위쪽 띠를 한 줄로(남은 약 $ · 오늘 $, 누르면 자세히) · 문서 결과 파일 카드(워드·발표·엑셀·PDF — 한 번 눌러 받으면 저장 확인 뒤 앱 문서 뷰어로 열고 뒤로 = 리저브 방) · 진행 숫자·경과 시간(「파일 만드는 중… · 4단계 · 0:42」) · 멈추기 · 이어서 · 최근 파일(op=cancel·recent, PC 응답기 새 판 필요 — 옛 응답기면 멈추기·최근 파일만 안 되고 나머지는 그대로) · 문서 만들기 기다림 20분 · versionCode 221
   // (v10.76 이전 설명)        v10.76(O-1322 후속): ① 자비스 방에 문서 올리기 — 입력 줄 [＋]로 워드·엑셀·PPT·한글·PDF 를 3개(각 40MB)까지 붙이면 고르는 즉시 이름·종류·크기를 보여 주고, 보내면 컴퓨터의 자비스가 읽거나 사본으로 고쳐 답 아래 [받기]로 돌려준다(이어서 말하면 같은 문서로 계속, [끝내기]) · 스위치 JARVIS_ATTACH(컴퓨터 쪽 문서 작업이 켜진 뒤에만 쓸 수 있다) ② 좁은 폰 화면 — 자비스 방 위쪽(모델 고르기·상태·안내)을 한 줄로 줄이고(눌러서 펼침) 대화를 내려 읽으면 접는다, 글을 쓰려고 입력 바가 열리면 위쪽 띠를 숨기고 가장 최근 대화가 덮이지 않게 맨 아래로, 키보드가 화면 위에 겹치는 기기에서 입력 줄을 키보드 위로 · 크레딧 방의 위 띠도 내려 읽을 땐 접음 · 스위치 ROOM_FIT · 새 권한·서버 변경 0 · versionCode 220
   // (v10.75 이전 설명)        v10.75: 크레딧 채팅 사진 첨부 때 뜨던 확인창 삭제(교수님 지시) · versionCode 219
@@ -5260,7 +5261,10 @@
     var vbtn = $('btnVoiceChat');
     try { var bg = $('khBarBadge'); if (bg) { bg.hidden = !n; bg.textContent = n > 99 ? '99+' : String(n || ''); } } catch (e) {}   // v9.54: 글자 줄의 안 읽은 건수
     var side = wrap.parentNode;                                   // v9.4 .kh-side — 말풍선이 뜨면 그 위의 「오늘 보고 한 줄」은 내린다
-    if (!n) {
+    var km = n ? kBubbleLatest() : null, cx = (cxUn && cxUn.n > 0) ? cxUn : null;
+    if (cx && km && (km.ts || 0) > (Date.parse(cx.at) || 0)) cx = null;   // 케이 소식이 더 새 것이면 케이
+    if (cx) wrap.setAttribute('data-src', 'codex'); else wrap.removeAttribute('data-src');
+    if (!n && !cx) {
       clearTimeout(kBubbleSettleT);
       wrap.classList.remove('on', 'pop', 'settled'); btn.setAttribute('tabindex', '-1'); kBubbleKey = '';
       if (vbtn) vbtn.setAttribute('aria-label', '소장 K(케이)와 대화');
@@ -5269,7 +5273,20 @@
       return;
     }
     if (side) side.classList.add('bub-on');
-    var m = kBubbleLatest();
+    var m = km;
+    if (cx) {                                     // Codex 답·파일 — 같은 말풍선 자리에 미리보기
+      m = null; n = cx.n;
+      if (vbtn && !(chatUnseen > 0)) vbtn.setAttribute('aria-label', '소장 K(케이)와 대화');
+      var cf = cx.files || [];
+      $('kBubbleTitle').textContent = n > 1 ? 'Codex 새 메시지 ' + n + '건이 와 있습니다' : (cf.length ? 'Codex가 파일을 보냈습니다' : 'Codex 답이 도착했습니다');
+      var cp = kBubblePreview({ text: cx.reply, files: cf });
+      var cpv = $('kBubblePrev'); cpv.textContent = cp; cpv.style.display = cp ? '' : 'none';
+      btn.setAttribute('tabindex', '0');
+      btn.setAttribute('aria-label', $('kBubbleTitle').textContent + (cp ? ' — ' + cp : '') + ' (눌러서 Codex 방 열기)');
+      kBubbleKey = 'cx|' + cx.at + '|' + n;
+      wrap.classList.add('on', 'calm', 'settled');
+      return;
+    }
     var mood = (m && m.role === 'k' && window.KChar && KChar.moodFor) ? KChar.moodFor(m.text || '') : { kind: 'news', expr: 'neutral' };
     var seed = m ? String(m.ts || '') + '|' + String(m.text || '').slice(0, 20) : 'n';
     var title = n > 1
@@ -5305,6 +5322,35 @@
     }
   }
   window.addEventListener('resize', function () { if (chatUnseen > 0) renderKBubble(); });
+  /* ---- Codex 방 안 읽은 수(v11.04) ---- 서버 smart_codex_unread(읽음 기준은 서버에 있어 폰·PC 가 같다), 마지막 값은 이 기기에 남겨 켜자마자 보인다.
+   * 배지는 CSS(codex-chat.css, html[data-cxn])라 겉모습 5종의 Codex 단추에도 똑같이 붙는다. 미리보기는 케이 말풍선 자리를 함께 쓴다. */
+  var CX_UN_KEY = 'smart_codex_unread', cxUn = { n: 0 }, cxSeq = 0;
+  try { var cxSaved = JSON.parse(localStorage.getItem(CX_UN_KEY) || 'null'); if (cxSaved && cxSaved.n > 0) cxUn = cxSaved; } catch (e) {}
+  function cxPaint() {
+    var h = document.documentElement, n = cxUn.n > 0 ? cxUn.n : 0;
+    if (n) { h.style.setProperty('--cxn', '"' + (n > 99 ? '99+' : n) + '"'); h.setAttribute('data-cxn', String(n)); }
+    else { h.style.removeProperty('--cxn'); h.removeAttribute('data-cxn'); }
+    var b = $('btnCodex'); if (b) b.setAttribute('aria-label', n ? 'Codex와 대화 — 안 읽은 메시지 ' + n + '건' : 'Codex와 대화');
+    try { localStorage.setItem(CX_UN_KEY, JSON.stringify(cxUn)); } catch (e) {}
+    renderKBubble();
+    try { if (window.TodayCard && TodayCard.paintSay) TodayCard.paintSay(); } catch (e) {}
+  }
+  function cxRoomOpen() { var v = $('codexView'); return !!v && v.style.display !== 'none' && !document.hidden; }
+  function cxPoll() {
+    var p = getSyncPass();
+    if (!p || document.hidden || cxRoomOpen() || document.documentElement.getAttribute('data-cxentry') !== 'on') return;
+    var my = ++cxSeq;
+    OfficeBridge.codexUnread(p).then(function (u) {
+      if (my !== cxSeq || !u || (u.n === cxUn.n && u.at === cxUn.at)) return;
+      cxUn = u; cxPaint();
+    }).catch(function () {});                     // 못 불러오면 마지막 값을 그대로 둔다
+  }
+  function cxRead() {
+    var p = getSyncPass(); if (!p) return;
+    cxSeq++;
+    if (cxUn.n) { cxUn = { n: 0 }; cxPaint(); }
+    OfficeBridge.codexRead(p).catch(function () {});
+  }
   /* ---- 대화 검색(순수 로컬 · 필터 방식) ----
    * 원본은 localStorage(chatMsgs). 검색어가 있으면 '일치하는 말풍선만' 남기고 일치 부분을 강조한다.
    * 닫으면(X) 전체 대화로 정확히 복귀. 대소문자 무시·부분일치. 서버 재조회 없음. */
@@ -6826,7 +6872,7 @@
     var busy = false, co = false;
     try { busy = !!(isRecording || ofBusy()); } catch (e) {}              // 녹음 중 · 음성 통화 · 시작 인사 · 꾸미기 전신 인사
     try { co = isOpen(chatView); } catch (e) {}
-    return { unseen: chatUnseen > 0 ? chatUnseen : 0, say: s ? (s.kind || '') : '', busy: busy, chatOpen: co };
+    return { unseen: chatUnseen > 0 ? chatUnseen : (cxUn && cxUn.n > 0 ? cxUn.n : 0), say: s ? (s.kind || '') : '', busy: busy, chatOpen: co };
   };
   var homeDownShown = false;
   function homeSayRepaint() {
@@ -11014,9 +11060,14 @@
   window.addEventListener('smartOpenCodex', function () { if (document.documentElement.getAttribute('data-cxentry') === 'on') CodexChat.open(); else openChat(); });
   if (CODEX_ENTRY !== 'off' && window.CodexChat && $('btnCodex') && $('codexView')) {
     try {
-      if (CodexChat.init({ toast: toast, download: function (u, n, m) { downloadAttachment(u, n, /\.apk$/i.test(n) ? {} : { viewer: true, mime: m }); }, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); }, openScreen: function () { openScreen($('codexView')); } })) {
+      if (CodexChat.init({ toast: toast, onRead: cxRead, download: function (u, n, m) { downloadAttachment(u, n, /\.apk$/i.test(n) ? {} : { viewer: true, mime: m }); }, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); }, openScreen: function () { openScreen($('codexView')); } })) {
         document.documentElement.setAttribute('data-cxentry', 'on');
         $('btnCodex').addEventListener('click', function () { CodexChat.open(); });
+        var cxBub = $('kBubbleWrap');             // Codex 미리보기를 누르면 케이 채팅이 아니라 Codex 방(케이 쪽 누름보다 먼저 가로챈다)
+        if (cxBub) cxBub.addEventListener('click', function (ev) { if (cxBub.getAttribute('data-src') === 'codex') { ev.stopPropagation(); CodexChat.open(); } }, true);
+        cxPaint(); setTimeout(cxPoll, 1500); setInterval(cxPoll, 20000);
+        document.addEventListener('visibilitychange', cxPoll);
+        window.addEventListener('smartChatPush', function () { setTimeout(cxPoll, 500); });
       }
     } catch (e) {}
   }

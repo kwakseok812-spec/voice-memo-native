@@ -2142,6 +2142,8 @@
   global.OfficeBridge = {
     listCodex: function (pass) { return codexRpc('smart_codex_list', { p_key: pass }); },
     newCodex: function (pass) { return codexRpc('smart_codex_new', { p_key: pass }); },   // 기록은 서버에 남고 화면·이어받기만 새로 시작
+    codexUnread: function (pass) { return codexRpc('smart_codex_unread', { p_key: pass }); },
+    codexRead: function (pass) { return codexRpc('smart_codex_read', { p_key: pass }); },
     codexModels: function (pass) { return codexRpc('smart_codex_models', { p_key: pass }); },   // 1호관 PC 가 올린 이 계정의 모델 목록
     sendCodex: function (pass, id, prompt, files, opt) {   // opt = {model, effort} — 「기본」이면 비움   // O-1369: 올린 파일(uploadJarvis 로 먼저 올린 것)이 있으면 함께
       if (opt && (opt.model || opt.effort)) return codexRpc('smart_codex_submit_opts', { p_key: pass, p_id: id, p_prompt: prompt, p_files: files || [], p_model: opt.model || null, p_effort: opt.effort || null });

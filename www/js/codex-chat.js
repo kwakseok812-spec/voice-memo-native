@@ -28,6 +28,7 @@
     if (s === sig) return;
     var stick = !sig || document.documentElement.scrollHeight - window.scrollY - window.innerHeight < 120;
     sig = s; log.textContent = '';
+    if (jobs && visible() && ctx.onRead) ctx.onRead();          // 방에서 새 내용을 본 것 = 읽음
     if (!jobs) { log.appendChild(node('div', 'cx-empty', '대화를 불러오는 중이에요')); return; }
     if (!jobs.length) log.appendChild(node('div', 'cx-empty', 'PC에서 시킬 일을 적어 주세요.\n＋로 사진·문서·코드 파일도 함께 보낼 수 있어요.'));
     jobs.forEach(function (j) {
@@ -241,6 +242,7 @@
     if (!ctx) return;
     ctx.openScreen();
     render(); window.scrollTo(0, document.documentElement.scrollHeight);
+    if (ctx.onRead) ctx.onRead();
     if (!pass()) ctx.askPass('Codex를 쓰려면 연동 암호가 필요해요');
     refresh();
   }
