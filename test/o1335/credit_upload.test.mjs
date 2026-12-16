@@ -10,7 +10,7 @@ async function scenario(name, opt, fn) {
   win.localStorage.setItem('smart_sync_pass', 'PASS');
   const rows = []; const E_finish = [];
   win.fetch = async (url, init = {}) => {
-    const u = String(url); const body = init.body ? JSON.parse(init.body) : null; calls.push([u, body && body.a]);
+    const u = String(url); const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;   // 서버 저장소 올리기는 본문이 Blob calls.push([u, body && body.a]);
     const R = (c, o) => new Response(JSON.stringify(o), { status: c });
     if (u.includes('/functions/v1/drive-gateway')) {
       if (opt.notDeployed) return R(404, {});
