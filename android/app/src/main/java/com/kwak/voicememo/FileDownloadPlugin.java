@@ -183,6 +183,141 @@ public class FileDownloadPlugin extends Plugin {
         }).start();
     }
 
+    /* ===== O-1370 (v10.99) 폰 안에 있는 파일(자비스 방 보관본)의 저장·공유·열기 =====
+     *  웹이 본문을 조각(base64)으로 cacheWrite → 앱 임시 칸 cache/mv/<token>/<name> → cacheSave / cacheShare / cacheOpen.
+     *  새 권한 없음: 저장 = MediaStore 「다운로드」(안드로이드 9 이하는 앱 전용 폴더), 공유·열기 = 기존 FileProvider(cache-path).
+     *  APK 는 이 길로 열지 않는다(설치는 기존 download 길만). */
+    private java.io.File cacheFile(PluginCall call, boolean mustExist) {
+        String token = call.getString("token");
+        if (token == null || !token.matches("t[a-z0-9]{1,30}")) { call.reject("token", "BAD_TOKEN"); return null; }
+        java.io.File f = new java.io.File(new java.io.File(new java.io.File(getContext().getCacheDir(), "mv"), token), cleanName(call.getString("name")));
+        if (mustExist && !f.isFile()) { call.reject("파일이 없습니다.", "NO_FILE"); return null; }
+        return f;
+    }
+
+    private static void wipe(java.io.File f) {
+        java.io.File[] kids = f.listFiles();
+        if (kids != null) for (java.io.File k : kids) wipe(k);
+        f.delete();
+    }
+
+    private static void copy(java.io.File from, java.io.OutputStream out) throws java.io.IOException {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(from)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
+    }
+
+    @PluginMethod
+    public void cacheWrite(PluginCall call) {
+        java.io.File f = cacheFile(call, false);
+        if (f == null) return;
+        boolean first = Boolean.TRUE.equals(call.getBoolean("first", Boolean.FALSE));
+        String data = call.getString("data", "");
+        try {
+            if (first) {
+                // 하루 넘은 임시 파일은 지운다(공유받은 앱이 읽을 시간은 남긴다)
+                java.io.File[] old = new java.io.File(getContext().getCacheDir(), "mv").listFiles();
+                if (old != null) for (java.io.File d : old) if (System.currentTimeMillis() - d.lastModified() > 86400000L) wipe(d);
+                java.io.File dir = f.getParentFile();
+                if (dir == null || (!dir.isDirectory() && !dir.mkdirs())) { call.reject("임시 칸을 만들지 못했습니다.", "WRITE"); return; }
+            }
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f, !first)) {
+                out.write(android.util.Base64.decode(data, android.util.Base64.DEFAULT));
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("파일을 적지 못했습니다: " + e.getMessage(), "WRITE");
+        }
+    }
+
+    @PluginMethod
+    public void cacheSave(PluginCall call) {
+        java.io.File f = cacheFile(call, true);
+        if (f == null) return;
+        String mime = guessMime(f.getName(), call.getString("mime"));
+        JSObject ret = new JSObject();
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                android.content.ContentResolver cr = getContext().getContentResolver();
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, f.getName());
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                Uri uri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) { call.reject("저장하지 못했습니다.", "SAVE"); return; }
+                try (java.io.OutputStream out = cr.openOutputStream(uri)) {
+                    if (out == null) throw new java.io.IOException("no stream");
+                    copy(f, out);
+                } catch (Exception e) {
+                    cr.delete(uri, null, null);
+                    throw e;
+                }
+                android.content.ContentValues done = new android.content.ContentValues();
+                done.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                cr.update(uri, done, null, null);
+                ret.put("where", "downloads");
+            } else {
+                java.io.File dir = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (dir == null) { call.reject("저장하지 못했습니다.", "SAVE"); return; }
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, f.getName()))) {
+                    copy(f, out);
+                }
+                ret.put("where", "app");
+            }
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("저장하지 못했습니다: " + e.getMessage(), "SAVE");
+        }
+    }
+
+    private Uri shareUri(java.io.File f) {
+        return androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+    }
+
+    @PluginMethod
+    public void cacheShare(PluginCall call) {
+        java.io.File f = cacheFile(call, true);
+        if (f == null) return;
+        try {
+            Uri uri = shareUri(f);
+            Intent s = new Intent(Intent.ACTION_SEND);
+            s.setType(guessMime(f.getName(), call.getString("mime")));
+            s.putExtra(Intent.EXTRA_STREAM, uri);
+            s.setClipData(android.content.ClipData.newRawUri(f.getName(), uri));
+            s.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent chooser = Intent.createChooser(s, "공유");
+            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(chooser);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("공유하지 못했습니다: " + e.getMessage(), "SHARE");
+        }
+    }
+
+    @PluginMethod
+    public void cacheOpen(PluginCall call) {
+        java.io.File f = cacheFile(call, true);
+        if (f == null) return;
+        String mime = guessMime(f.getName(), call.getString("mime"));
+        JSObject ret = new JSObject();
+        if (APK_MIME.equals(mime)) { ret.put("open", "no_app"); call.resolve(ret); return; }
+        try {
+            Intent v = new Intent(Intent.ACTION_VIEW);
+            v.setDataAndType(shareUri(f), mime);
+            v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(v);
+            ret.put("open", "opened");
+        } catch (ActivityNotFoundException e) {
+            ret.put("open", "no_app");
+        } catch (Exception e) {
+            call.reject("열지 못했습니다: " + e.getMessage(), "OPEN");
+            return;
+        }
+        call.resolve(ret);
+    }
+
     /** 이미 받은 파일을 다시 연다(APK 설치 허용을 켜고 돌아왔을 때 등). */
     @PluginMethod
     public void open(PluginCall call) {

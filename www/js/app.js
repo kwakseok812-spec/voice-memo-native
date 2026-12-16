@@ -4266,7 +4266,7 @@
   APP_VERSION = 'v10.95';       // v10.95(O-1369): 화면 표기 코덱스 → Codex · Codex 방 파일 올리기(사진·문서·글·코드, 5개·40MB)와 만든 파일 받기(7일).
   APP_VERSION = 'v10.96';       // v10.96(O-1367): 자비스 방에 녹음 파일 올리기(30MB 조각·200MB까지) · 그림·영상을 만드는 중에도 말 보내기 — PC 응답기 feat rec·talk 일 때만 · versionCode 240
   APP_VERSION = 'v10.97';       // v10.97(O-1368): Codex 방에 모델·노력 고르기(1호관 PC 계정에서 되는 목록만 · 「기본」 = PC Codex 앱 설정 · 고른 값 기억 · 답 아래에 실제 적용값).
-  APP_VERSION = 'v10.98';       // 설치된 Suwayomi 소스를 만화 플랫폼 목록에 표시 · versionCode 242
+  APP_VERSION = 'v10.99';       // O-1370 자비스 방 채팅 기본 기능(크게 보기·저장·공유·답장·찾기) · versionCode 243
   // (v10.77 이전 설명, O-1325)  v10.77(O-1325 3단계): 「크레딧 채팅」 → 「리저브」(스위치 [케이 | 리저브]·머리·빈 화면·입력 안내, 이름은 credit-chat.js 상수 한 곳) · 모델 선택을 Haiku / Sonnet / Opus 칩(빠름·기본·꼼꼼)으로 바꿔 입력창 바로 위로(PC 화면과 같은 이름) · 위쪽 띠를 한 줄로(남은 약 $ · 오늘 $, 누르면 자세히) · 문서 결과 파일 카드(워드·발표·엑셀·PDF — 한 번 눌러 받으면 저장 확인 뒤 앱 문서 뷰어로 열고 뒤로 = 리저브 방) · 진행 숫자·경과 시간(「파일 만드는 중… · 4단계 · 0:42」) · 멈추기 · 이어서 · 최근 파일(op=cancel·recent, PC 응답기 새 판 필요 — 옛 응답기면 멈추기·최근 파일만 안 되고 나머지는 그대로) · 문서 만들기 기다림 20분 · versionCode 221
   // (v10.76 이전 설명)        v10.76(O-1322 후속): ① 자비스 방에 문서 올리기 — 입력 줄 [＋]로 워드·엑셀·PPT·한글·PDF 를 3개(각 40MB)까지 붙이면 고르는 즉시 이름·종류·크기를 보여 주고, 보내면 컴퓨터의 자비스가 읽거나 사본으로 고쳐 답 아래 [받기]로 돌려준다(이어서 말하면 같은 문서로 계속, [끝내기]) · 스위치 JARVIS_ATTACH(컴퓨터 쪽 문서 작업이 켜진 뒤에만 쓸 수 있다) ② 좁은 폰 화면 — 자비스 방 위쪽(모델 고르기·상태·안내)을 한 줄로 줄이고(눌러서 펼침) 대화를 내려 읽으면 접는다, 글을 쓰려고 입력 바가 열리면 위쪽 띠를 숨기고 가장 최근 대화가 덮이지 않게 맨 아래로, 키보드가 화면 위에 겹치는 기기에서 입력 줄을 키보드 위로 · 크레딧 방의 위 띠도 내려 읽을 땐 접음 · 스위치 ROOM_FIT · 새 권한·서버 변경 0 · versionCode 220
   // (v10.75 이전 설명)        v10.75: 크레딧 채팅 사진 첨부 때 뜨던 확인창 삭제(교수님 지시) · versionCode 219
@@ -10168,6 +10168,7 @@
     toast('녹음은 계속됩니다. 위\u2060쪽 띠로 돌아옵니다.', 3500);
   }
   function goBack() {
+    if (window.MediaView && MediaView.isOpen()) { MediaView.back(); return true; }   // O-1370: 크게 보기 화면이 가장 위
     if (window.JarvisChat && JarvisChat.sheetOpen && JarvisChat.sheetOpen()) { JarvisChat.closeSheet(); return true; }   // O-1119: 자비스 방의 작은 창(상대 고르기·메뉴)이 열려 있으면 그것만 닫는다
     if (window.Skin && Skin.back && Skin.back()) return true;                  // O-1096: 겉모습 홈의 「모두」가 열려 있으면 그것만 닫는다(겉모습을 안 쓰면 늘 false)
     if (window.DocScan && DocScan.isOpen()) { DocScan.back(); return true; }   // O-0576: 문서 스캔 화면이 열려 있으면 그 화면만 닫는다(가장 위 덮개)
@@ -10951,6 +10952,8 @@
    *   JARVIS_RESEND  만료된 결과 [다시 받기] · JARVIS_SHARE 폰 [공유] → 자비스 · JARVIS_PREWAKE 방에 들어오면 미리 깨우기(PC 가 된다고 알릴 때만)
    *   JARVIS_PCVOICE 컴퓨터(웹)에서 답 읽어 주기(컴퓨터 안 목소리만) · 마이크가 있고 크롬이 컴퓨터 안 받아쓰기를 되는 때만 말하기 */
   var JARVIS_RESEND = 'on', JARVIS_SHARE = 'on', JARVIS_PREWAKE = 'on', JARVIS_PCVOICE = 'on';
+  /* O-1370 v10.99 자비스 방 채팅 기본 기능: 그림·영상·파일 크게 보기와 저장·공유(media-view.js) · 보낸 파일 보관(jarvis-files.js) · ⋯ 메뉴(답장·복사·삭제)·밀어서 답장·링크·긴 답 접기·대화에서 찾기. 'off' 면 v10.97 과 같다 */
+  var JARVIS_BASICS = 'on';
   if (JARVIS_CHAT !== 'off' && window.JarvisChat) {
     try {
       JarvisChat.init({ toast: toast, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); },
@@ -10967,7 +10970,7 @@
         gen: JARVIS_GEN, sync: JARVIS_SYNC, download: function (u, n, o) { downloadAttachment(u, n, o); }, easy: JARVIS_EASY,
         queue: JARVIS_QUEUE, fix: JARVIS_FIX, roomSwitch: JARVIS_ROOM_SWITCH,       // O-1291
         attach: JARVIS_ATTACH, upfmt: JARVIS_UPFMT, fit: ROOM_FIT, ux: JARVIS_UX,
-        resend: JARVIS_RESEND, share: JARVIS_SHARE, prewake: JARVIS_PREWAKE, pcvoice: JARVIS_PCVOICE });                                      // O-1322
+        resend: JARVIS_RESEND, share: JARVIS_SHARE, prewake: JARVIS_PREWAKE, pcvoice: JARVIS_PCVOICE, basics: JARVIS_BASICS });                                      // O-1322
     } catch (e) {}
   }
 

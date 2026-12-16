@@ -98,6 +98,12 @@
     return Math.ceil(n) + 1;
   }
 
+  /* O-1370 답장: 고른 말을 질문 뒤에 붙여 보낸다(서버·PC 변경 없음). 화면에는 t.q 와 인용 줄을 따로 보인다 */
+  function askText(t) {
+    if (!t || !t.rq || !t.rq.t) return (t && t.q) || '';
+    return t.q + '\n\n(' + (t.rq.s === 'q' ? '앞에서 내가 한' : '앞에서 네가 한') + ' 다음 말에 대한 거야: "' + t.rq.t + '")';
+  }
+
   /* 지난 대화(끝난 턴) → PC 에 싣는 history. cutId 가 있으면 그 턴부터(앞은 기억하지 못함). 반환 {msgs, ids} */
   function buildHistory(turns, cutId) {
     var list = [], started = !cutId, i, t;
@@ -113,7 +119,7 @@
       var c = (t.q || '').length + (t.a || '').length;
       if ((msgs.length + 2 > HIST_MAX_MSGS) || (chars + c > HIST_MAX_CHARS)) break;
       chars += c;
-      msgs.unshift({ role: 'user', content: t.q }, { role: 'assistant', content: t.a });
+      msgs.unshift({ role: 'user', content: askText(t) }, { role: 'assistant', content: t.a });
       ids.unshift(t.id);
     }
     return { msgs: msgs, ids: ids };
@@ -237,9 +243,26 @@
     };
   }
 
-  /* 글 → 화면 글(꾸밈은 굵게·줄바꿈뿐. 링크는 걸지 않는다) */
+  /* 글 → 화면 글(굵게·줄바꿈. O-1370: 링크는 http/https 만, 찾는 말은 표시) */
+  var LINKS = false, MARK = '';
+  var URL_PAT = 'https?:\\/\\/[A-Za-z0-9\\-._~:\\/?#\\[\\]@!$&\'()+,;=%]+';
+  function marked(s) {
+    if (!MARK) return esc(s);
+    var re = new RegExp('(' + MARK.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'i');
+    return String(s).split(re).map(function (x, i) { return i % 2 ? '<mark>' + esc(x) + '</mark>' : esc(x); }).join('');
+  }
+  function plain(s) { return marked(s).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); }
   function fmt(s) {
-    return esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+    s = String(s == null ? '' : s);
+    if (!LINKS) return plain(s);
+    var parts = s.split(new RegExp('(' + URL_PAT + ')')), out = '', tail = '';
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2 === 0) { out += plain(tail + parts[i]); tail = ''; continue; }
+      var m = /[.,;:!?)\]']+$/.exec(parts[i]), url = m ? parts[i].slice(0, m.index) : parts[i];
+      tail = m ? m[0] : '';
+      out += '<a class="chatlink" data-link="' + esc(url) + '">' + marked(url) + '</a>';
+    }
+    return out;
   }
 
   /* ---- O-1322 문서 올리기: 순수 함수 ---- */
@@ -340,7 +363,7 @@
     return null;
   }
 
-  var Pure = { _setUpfmt: function (v) { UPFMT = v === 'on' ? 'on' : 'off'; }, _setRec: function (v) { REC = !!v; }, attachMax: attachMax, isImage: isImage, fmtSize: fmtSize, extOf: extOf, attachProblem: attachProblem, prepImage: prepImage, shortName: shortName, attachLabel: attachLabel, workCtxFrom: workCtxFrom, workNote: workNote,
+  var Pure = { askText: askText, _setLinks: function (v) { LINKS = !!v; }, _setMark: function (v) { MARK = String(v || ''); }, _setUpfmt: function (v) { UPFMT = v === 'on' ? 'on' : 'off'; }, _setRec: function (v) { REC = !!v; }, attachMax: attachMax, isImage: isImage, fmtSize: fmtSize, extOf: extOf, attachProblem: attachProblem, prepImage: prepImage, shortName: shortName, attachLabel: attachLabel, workCtxFrom: workCtxFrom, workNote: workNote,
                esc: esc, uuid: uuid, estTokens: estTokens, buildHistory: buildHistory, usage: usage, progressText: progressText, stateInfo: stateInfo,
                errInfo: errInfo, parseRes: parseRes, fmt: fmt, BUDGET_TOK: BUDGET_TOK, MAX_Q_CHARS: MAX_Q_CHARS,
                tasksFor: tasksFor, taskGroup: taskGroup, workName: workName, shortState: shortState, STARTERS: STARTERS };
@@ -354,7 +377,11 @@
   var KEY = 'smart_jarvis_v1';
   var S = { v: 1, model: '12b', turns: [], cutId: null, introSeen: false, tipSeen: false, acks: [], genHist: [], held: null, mode: '', qhold: '', work: null, ended: null };
   var FLY = {};                   // 지금 보내는 중인 턴 id(같은 말을 겹쳐 보내지 않게)
-  var ATT = [], PEND = {};        // O-1322: 붙인 파일 원본은 메모리에만(폰 저장소에 안 남긴다). PEND = 보내는 중인 턴 id → 파일 목록
+  var ATT = [], PEND = {};        // O-1322: 붙인 파일 원본은 메모리에만. PEND = 보내는 중인 턴 id → 파일 목록(O-1370: 다시 열 사본은 jarvis-files.js 가 따로 보관)
+  var BASICS = 'off';             // O-1370: 채팅 기본 기능(크게 보기·저장·공유·⋯ 메뉴·답장·찾기·링크·접기). app.js 의 JARVIS_BASICS — 'off' 면 v10.97 과 똑같다
+  var RQ = null;                  // O-1370: 지금 걸어 둔 답장 {id, s:'q'|'a', t:짧은 글}
+  var SQ = null;                  // O-1370: 대화에서 찾기(null = 닫힘)
+  var URLS = {};                  // O-1370: 보관해 둔 그림의 화면 주소(키 → blob:)
   function load() {
     try {
       var d = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -461,7 +488,8 @@
     var h = '';
     if (!prevTs || dayKey(prevTs) !== dayKey(t.ts)) h += '<div class="jv-day">' + esc(dayLabel(t.ts)) + '</div>';
     if (S.cutId === t.id) h += '<div class="jv-cut" role="note">여기 앞부분은 기억하지 못해요</div>';
-    h += '<div class="jv-row me" data-t="' + esc(t.id) + '-q"><div class="jv-b me' + (t.st === 'queue' ? ' q' : '') + '">' + filesHtml(t) + (t.kind === 'order' ? '🎨 ' : '') + fmt(t.q) + '</div></div>';
+    var rq = BASICS === 'on' && t.rq ? '<span class="jv-quote">' + esc(t.rq.t) + '</span>' : '';
+    h += '<div class="jv-row me" data-t="' + esc(t.id) + '-q"><div class="jv-b me' + (t.st === 'queue' ? ' q' : '') + '">' + rq + filesHtml(t) + (t.kind === 'order' ? '🎨 ' : '') + fmt(t.q) + moreBtn(t, 'q') + '</div></div>';
     var fx = (t.fixes && t.fixes.length) || t.filler ? (global.JarvisFix ? JarvisFix.note(t.fixes, t.filler) : '') : '';
     if (fx) h += '<div class="jv-row me jv-fxrow"><span class="jv-fixed">고쳐 들었어요 · ' + esc(fx) + '</span></div>';
     h += '<div class="jv-row j' + (t.st === 'queue' ? ' jv-qrow' : '') + '" data-t="' + esc(t.id) + '-a">' + answerHtml(t) + '</div>';
@@ -470,15 +498,25 @@
   /* O-1322 내가 올린 문서 이름(말풍선 위 칩) · 고쳐서 돌려받은 파일 [받기] */
   function filesHtml(t) {
     if (!t.files || !t.files.length) return '';
+    if (files0()) return '<div class="jv-atts">' + t.files.map(function (f, i) {
+      var img = global.MediaView.kindOf(f.name) === 'image', k = fkey(t, 'me', i);
+      return (img ? '<img class="jv-mine" alt="' + esc(f.name) + '" data-fk="' + esc(k) + '"' + (URLS[k] ? ' src="' + esc(URLS[k]) + '"' : ' hidden') + viewAttr(t, 'me', i) + '>' : '') +
+        '<button type="button" class="jv-att"' + viewAttr(t, 'me', i) + '><b>' + esc(f.name) + '</b><small>' + esc(attachLabel(f.name) + ' · ' + fmtSize(f.size) + ' · 눌러서 열기') + '</small></button>';
+    }).join('') + '</div>';
     return '<div class="jv-atts">' + t.files.map(function (f) { return '<span class="jv-att"><b>' + esc(f.name) + '</b><small>' + esc(attachLabel(f.name) + ' · ' + fmtSize(f.size)) + '</small></span>'; }).join('') + '</div>';
   }
   function outsHtml(t) {
     var old = now() - (t.attsAt || t.ts) > 6.5 * 86400000;     // 받을 수 있는 주소는 7일
     var h = '<div class="jv-outs">';
     var again = old && RESEND === 'on' && feat('resend');                    // O-1353: 지났으면 컴퓨터에 남은 것을 다시 올려 받는다
+    var B = !!files0();
     if (again) h += '<button type="button" class="jv-act main" data-act="wres" data-id="' + esc(t.id) + '">다시 받기</button>';
     (t.atts || []).forEach(function (x, k) {
-      h += '<button type="button" class="jv-act ' + (old ? '' : 'main') + ' jv-dl" data-act="dl" data-id="' + esc(t.id) + '" data-i="' + k + '"' + (old ? ' disabled' : '') + '>' + (old ? '기간이 지났어요 · ' : '받기 · ') + esc(x.name || '파일') + (x.size ? ' <small>' + esc(fmtSize(x.size)) + '</small>' : '') + '</button>';
+      var label = esc(x.name || '파일') + (x.size ? ' <small>' + esc(fmtSize(x.size)) + '</small>' : '');
+      var btn = '<button type="button" class="jv-act ' + (old ? '' : 'main') + ' jv-dl" data-act="' + (B && old ? 'view' : 'dl') + '" data-s="out" data-id="' + esc(t.id) + '" data-i="' + k + '"' + (old && !B ? ' disabled' : '') + '>' + (old ? (B ? '보관본 열기 · ' : '기간이 지났어요 · ') : '받기 · ') + label + '</button>';
+      if (!B) { h += btn; return; }
+      var media = global.MediaView.kindOf(x.name) !== 'file';
+      h += '<div class="jv-outrow">' + btn + (media && !old ? '<button type="button" class="jv-act"' + viewAttr(t, 'out', k) + '>보기</button>' : '') + '<button type="button" class="jv-act" data-act="share" data-id="' + esc(t.id) + '" data-i="' + k + '">공유</button></div>';
     });
     return h + '</div>' + (old ? (again ? '<div class="jv-gen-note">받을 수 있는 기간이 지났어요. [다시 받기]를 누르면 컴퓨터에 있는 것을 다시 올려요.</div>' : '') : '<div class="jv-gen-note">7일 안에 받아 주세요. 컴퓨터에도 남아 있어요.</div>');
   }
@@ -489,16 +527,24 @@
     var imgs = a.filter(function (x) { return x.kind === 'image'; });
     h += '<div class="jv-gen-done"><b>' + esc(g.target_label ? g.target_label + '에서 다 만들었어요' : '다 만들었어요') + '</b>' + (g.minutes ? '<span> · ' + esc(g.minutes) + '분 걸렸어요</span>' : '') + '</div>';
     h += '<div class="jv-media' + (imgs.length > 1 ? ' grid' : '') + '">';
+    var B = !!files0();
     a.forEach(function (x, k) {
-      if (x.kind === 'image') h += '<img class="jv-img" src="' + esc(x.url) + '" alt="만든 그림 ' + (k + 1) + '" loading="lazy">';
-      else if (x.kind === 'video') h += '<video class="jv-vid" src="' + esc(x.url) + '" controls playsinline preload="metadata"></video>';
+      var fk = fkey(t, 'out', k), fa = B ? ' data-fk="' + esc(fk) + '"' : '';
+      if (x.kind === 'image') h += '<img class="jv-img" src="' + esc((B && URLS[fk]) || x.url) + '" alt="만든 그림 ' + (k + 1) + '" loading="lazy"' + fa + (B ? viewAttr(t, 'out', k) : '') + '>';
+      else if (x.kind === 'video') h += '<video class="jv-vid" src="' + esc((B && URLS[fk]) || x.url) + '" controls playsinline preload="metadata"' + fa + '></video>';
+      else if (B) h += '<button type="button" class="jv-act"' + viewAttr(t, 'out', k) + '>' + esc(x.name || '파일') + '</button>';
       else h += '<a class="jv-doc" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name || '파일') + '</a>';
     });
     h += '</div><div class="jv-acts">';
+    if (B) a.forEach(function (x, k) {
+      var no = a.length > 1 ? (k + 1) + '번 ' : '';
+      if (x.kind === 'video') h += '<button type="button" class="jv-act"' + viewAttr(t, 'out', k) + '>' + no + '크게 보기</button>';
+      h += '<button type="button" class="jv-act" data-act="share" data-id="' + esc(t.id) + '" data-i="' + k + '">' + no + '공유</button>';
+    });
     a.forEach(function (x, k) { h += '<button type="button" class="jv-act' + (t.saved && t.saved[k] ? '' : ' main') + '" data-act="save" data-id="' + esc(t.id) + '" data-i="' + k + '">' + (t.saved && t.saved[k] ? '저장했어요' : (a.length > 1 ? (k + 1) + '번 저장' : '저장')) + '</button>'; });
     if (RESEND === 'on' && g.id && now() - (t.attsAt || t.ts) > 23.5 * 3600000) h += '<button type="button" class="jv-act main" data-act="gagain" data-id="' + esc(t.id) + '">다시 받기 (24시간이 지났어요)</button>';
     h += '</div><div class="jv-gen-note">' + esc(GEN_KEEP_LINE) + '<br>' + esc(GEN_DISCLAIMER) + ((t.gen && t.gen.note) ? '<br>' + esc(t.gen.note) : '') + '</div>';
-    return h;
+    return h + moreBtn(t, 'a');
   }
   function cardHtml(t) {
     var c = t.card || {}, o = t.order || {}, h = '<div class="jv-card" role="group" aria-label="만들기 주문서"><div class="jv-card-t">만들기 주문서</div>';
@@ -535,13 +581,15 @@
   function answerHtml(t) {
     if ((t.remote || foreign(t)) && (t.st === 'wait' || t.st === 'send')) return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j"><div class="jv-prog">' + dots() + '<span>' + (t.remote ? '다른 기기' : '다른 창') + '에서 보낸 말이에요 · 답하는 중이에요</span></div></div>';
     if (t.st === 'queue') return '<div class="jv-qinfo"><span>순서 기다리는 중 · 앞 답이 끝나면 보내져요</span><button type="button" class="jv-qb" data-act="qedit" data-id="' + esc(t.id) + '">고치기</button><button type="button" class="jv-qb" data-act="qdel" data-id="' + esc(t.id) + '">지우기</button></div>';
-    if (t.kind === 'order' && t.st === 'done' && t.card) return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j">' + (t.a ? '<div class="jv-tx">' + fmt(t.a) + '</div>' : '') + cardHtml(t) + '</div>';
+    if (t.kind === 'order' && t.st === 'done' && t.card) return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j">' + (t.a ? '<div class="jv-tx">' + fmt(t.a) + '</div>' : '') + cardHtml(t) + moreBtn(t, 'a') + '</div>';
     if (t.kind === 'gen' && t.st === 'wait') return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j">' + genProgHtml(t) + '</div>';
     if (t.kind === 'gen' && t.st === 'done') return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j">' + genBox(t) + '</div>';
     var h = '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j' + (t.st === 'err' ? ' err' : '') + '">';
     var shown = t._shown == null ? (t.a || '').length : t._shown;
     var text = (t.a || '').slice(0, shown);
-    if (text) h += '<div class="jv-tx">' + fmt(text) + (t.st === 'wait' || shown < (t.a || '').length ? '<span class="jv-caret" aria-hidden="true"></span>' : '') + '</div>';
+    var long = BASICS === 'on' && t.st === 'done' && SQ === null && S.turns[S.turns.length - 1] !== t && (text.length > 1200 || text.split('\n').length > 24);   // 긴 답은 접어 보인다(맨 마지막 답은 펼친 채)
+    if (text) h += '<div class="jv-tx' + (long && !t._open ? ' jv-fold' : '') + '">' + fmt(text) + (t.st === 'wait' || shown < (t.a || '').length ? '<span class="jv-caret" aria-hidden="true"></span>' : '') + '</div>';
+    if (long) h += '<button type="button" class="jv-foldbtn" data-act="fold" data-id="' + esc(t.id) + '">' + (t._open ? '접기 ▲' : '전체 보기 ▼') + '</button>';
     var quickCancel = EASY === 'on' && t.quick ? '<div class="jv-slow"><button type="button" class="jv-act" data-act="cancel" data-id="' + esc(t.id) + '">취소</button></div>' : '';
     if (t.st === 'send') h += '<div class="jv-prog">' + dots() + '<span>' + (t.files && t.files.length ? '파일을 올리고 보내는 중이에요' : '보내는 중이에요') + '</span></div>' + quickCancel;
     else if (t.st === 'wait') {
@@ -568,6 +616,7 @@
     }
     if (UX === 'on' && t.st === 'done' && !t.kind && text && shown >= (t.a || '').length) h += '<div class="jv-tools">' + (PCV && PCV.canRead() ? '<button type="button" class="jv-tool jv-say" data-act="say" data-id="' + esc(t.id) + '" aria-pressed="' + (PCV.speaking(t.id) ? 'true' : 'false') + '">' + (PCV.speaking(t.id) ? '멈추기' : '듣기') + '</button>' : '') + '<button type="button" class="jv-tool" data-act="copy" data-id="' + esc(t.id) + '" aria-label="이 답 복사">복사</button></div>';
     if (t.st === 'done' && t.atts && t.atts.length && (!t.kind || t.kind === 'wres')) h += outsHtml(t);          // O-1322 고친 파일 받기
+    if (t.st === 'done' || t.st === 'err') h += moreBtn(t, 'a');
     h += '</div>';
     return h;
   }
@@ -576,11 +625,20 @@
 
   function renderLog() {
     var h = '', prev = 0;
+    if (SQ) {                                                    // O-1370 대화에서 찾기: 맞는 말만
+      var q = SQ.toLowerCase(), hit = S.turns.filter(function (t) { return turnMatches(t, q); });
+      hit.forEach(function (t) { h += turnHtml(t, prev); prev = t.ts; });
+      el.log.innerHTML = h || '<div class="jv-day">찾는 말이 없어요</div>';
+      el.find.querySelector('small').textContent = hit.length + '개';
+      hydrate(el.log); return;
+    }
+    if (el.find && SQ === '') el.find.querySelector('small').textContent = '';
     h += introHtml();
     var endAt = EASY === 'on' && S.ended ? S.ended.after : null, shownEnd = false;
     S.turns.forEach(function (t) { h += turnHtml(t, prev); prev = t.ts; if (endAt && t.id === endAt) { h += endedHtml(); shownEnd = true; } });
     if (EASY === 'on' && S.ended && !shownEnd) h += endedHtml();
     el.log.innerHTML = h;
+    hydrate(el.log);
   }
   function endedHtml() {
     var n = (S.ended && S.ended.work && S.ended.work.name) || '붙인 파일';
@@ -595,9 +653,10 @@
   }
   function paintTurn(t, keep) {
     var a = el.log.querySelector('[data-t="' + t.id + '-a"]');
-    if (!a) { renderLog(); return; }
+    if (!a) { if (!SQ) renderLog(); return; }
     var stick = atBottom() && isOpen();
     a.innerHTML = answerHtml(t);
+    hydrate(a);
     if (stick && !keep) toBottom();
   }
 
@@ -908,6 +967,189 @@
   }
 
   /* =====================================================================
+   * 3-2. O-1370 채팅 기본 기능(스위치 JARVIS_BASICS)
+   * ===================================================================*/
+  function files0() { return BASICS === 'on' ? global.JarvisFiles : null; }
+  function fkey(t, s, i) { return t.id + '|' + s + '|' + i; }
+  function viewAttr(t, s, i) { return ' data-act="view" data-id="' + esc(t.id) + '" data-s="' + s + '" data-i="' + i + '"'; }
+  function moreBtn(t, s) { return BASICS === 'on' ? '<button type="button" class="jv-more" data-act="menu" data-id="' + esc(t.id) + '" data-s="' + s + '" aria-label="메시지 메뉴(답장·복사·삭제)">⋯</button>' : ''; }
+  function keepSent(t, files) {                                    // 서버 사본은 PC 가 받으면 지워진다 → 다시 열 사본을 이 기기에 보관
+    var F = files0(); if (!F) return;
+    files.forEach(function (f, i) {
+      var k = fkey(t, 'me', i);
+      if (global.MediaView.kindOf(f.name) === 'image' && f.blob) { try { URLS[k] = URL.createObjectURL(f.blob); } catch (e) {} }
+      F.put(k, f.blob, f.name);
+    });
+  }
+  /* 그림·영상·파일 한 개를 크게 보기 화면이 쓰는 꼴로. 폰에 보관해 둔 것이 먼저, 없으면 서버 주소 */
+  function mediaItem(t, s, i) {
+    var x = s === 'me' ? (t.files && t.files[i]) : (t.atts && t.atts[i]);
+    if (!x) return null;
+    var k = fkey(t, s, i), F = files0(), kind = global.MediaView.kindOf(x.name);
+    if (kind === 'file' && (x.kind === 'image' || x.kind === 'video')) kind = x.kind;
+    var url = s === 'me' ? '' : x.url;
+    return { kind: kind, name: x.name || '파일', size: x.size || 0, load: function () {
+      return F.get(k).then(function (rec) {
+        if (rec) return { blob: rec.blob };
+        if (!url) return null;
+        if (kind === 'video') { keepOut(k, x); return { url: url }; }                  // 영상은 주소로 바로 틀고 뒤에서 보관
+        return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP'); return r.blob(); })
+          .then(function (b) { F.put(k, b, x.name); return { blob: b }; }, function () { return { url: url }; });
+      });
+    } };
+  }
+  var KEEP_URL_MAX = 60 * 1048576;                                                    // 받은 결과를 저절로 보관하는 크기 상한
+  function keepOut(k, x) {
+    var F = files0();
+    if (!F || !x || !x.url || (x.size || 0) > KEEP_URL_MAX) return;
+    F.get(k).then(function (rec) {
+      if (rec) return;
+      return fetch(x.url).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) { if (b) return F.put(k, b, x.name); });
+    }).catch(function () {});
+  }
+  function keepOuts(t) { if (!t.remote) (t.atts || []).forEach(function (x, i) { keepOut(fkey(t, 'out', i), x); }); }
+  /* 그린 뒤: 보관해 둔 그림이 있으면 그것으로(서버에서 지워져도 보인다) */
+  function hydrate(scope) {
+    var F = files0(); if (!F || !scope || !scope.querySelectorAll) return;
+    Array.prototype.forEach.call(scope.querySelectorAll('[data-fk]'), function (n) {
+      var k = n.getAttribute && n.getAttribute('data-fk'); if (!k) return;
+      var put = function () { if (n.getAttribute('src') !== URLS[k]) n.setAttribute('src', URLS[k]); n.hidden = false; };
+      if (URLS[k]) { put(); return; }
+      F.get(k).then(function (rec) {
+        if (!rec) return;
+        if (!URLS[k]) URLS[k] = URL.createObjectURL(rec.blob);
+        var st = atBottom() && isOpen(); put(); if (st) setTimeout(toBottom, 60);
+      });
+    });
+  }
+  function viewOpts() { return { toast: toast, download: ctx.download, calm: calm }; }
+  function openMedia(t, s, i) {
+    var list = (s === 'me' ? t.files : t.atts) || []; if (!files0() || !list[i]) return;
+    if (global.SmartNativeInput && SmartNativeInput.close) { try { SmartNativeInput.close('jarvis'); } catch (e) {} }
+    global.MediaView.open(list.map(function (_, k) { return mediaItem(t, s, k); }), i, viewOpts());
+  }
+  function shareMedia(t, s, i) { var it = files0() && mediaItem(t, s, i); if (!it) return; global.MediaView.config(viewOpts()); global.MediaView.share(it); }
+  function snip(t, s) {
+    var x = String((s === 'q' ? t.q : t.a) || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+    if (!x) x = ((s === 'q' ? t.files : t.atts) || []).map(function (f) { return f.name; }).slice(0, 3).join(', ');
+    return x.length > 160 ? x.slice(0, 160) + '…' : x;
+  }
+  /* 문서를 이어 하는 중·파일을 붙인 때·그림 주문 때는 답장을 걸지 않는다(그 말은 문서 도구·주문서로 가서 인용이 쓰이지 않는다) */
+  function replyBlocked() { return ATT.length ? '파일을 붙인 동안에는 답장할 수 없어요.' : ((S.work && ATTACH === 'on') ? '문서를 이어 하는 중이에요. 답장 대신 그냥 말씀해 주세요.' : (S.mode === 'order' ? '그림 주문 중에는 답장할 수 없어요.' : '')); }
+  function setReply(t, s) {
+    var why = replyBlocked(); if (why) { toast(why, 3000); return; }
+    var x = snip(t, s); if (!x) { toast('답장할 글이 없어요.'); return; }
+    RQ = { id: t.id, s: s, t: x };
+    paintReply();
+    if (el.input.readOnly && global.SmartNativeInput) { try { SmartNativeInput.open('jarvis'); } catch (e) {} }
+    else { try { el.input.focus(); } catch (e) {} }
+  }
+  function paintReply() {
+    if (!el.reply) return;
+    el.reply.hidden = !RQ;
+    el.reply.innerHTML = RQ ? '<span>답장 · ' + esc(RQ.t) + '</span><button type="button" data-rq="x" aria-label="답장 취소">✕</button>' : '';
+    if (global.SmartNativeInput && SmartNativeInput.quoteSync) { try { SmartNativeInput.quoteSync(); } catch (e) {} }
+  }
+  function jumpTo(id, s) {
+    var n = el.log.querySelector('[data-t="' + id + '-' + (s === 'q' ? 'q' : 'a') + '"]'); if (!n || !n.scrollIntoView) return;
+    n.scrollIntoView({ block: 'center' }); n.classList.add('jv-flash'); setTimeout(function () { n.classList.remove('jv-flash'); }, 900);
+  }
+  function msgText(t, s) {
+    var out = [String((s === 'q' ? t.q : t.a) || '').replace(/\*\*(.+?)\*\*/g, '$1')];
+    ((s === 'q' ? t.files : t.atts) || []).forEach(function (f) { out.push(f.name); });
+    return out.filter(Boolean).join('\n');
+  }
+  function msgSheet(t, s) {
+    openSheet('<div class="jv-sh-t">이 메시지</div><div class="jv-sh-d">' + esc(snip(t, s).slice(0, 80)) + '<br>글 일부만 고르려면 말풍선을 길게 누르세요.</div><div class="jv-sh-a col">' +
+      (replyBlocked() || !snip(t, s) ? '' : '<button type="button" class="jv-act main" data-sh="m:reply:' + s + ':' + esc(t.id) + '">답장</button>') +
+      '<button type="button" class="jv-act" data-sh="m:copy:' + s + ':' + esc(t.id) + '">전체 복사</button>' +
+      '<button type="button" class="jv-act" data-sh="m:del:' + s + ':' + esc(t.id) + '">삭제</button>' +
+      '<button type="button" class="jv-act" data-sh="close">닫기</button></div>');
+  }
+  function msgAct(a) {
+    var p = a.split(':'), what = p[1], s = p[2], t = turnById(p[3]); if (!t) return;
+    if (what === 'reply') setReply(t, s);
+    else if (what === 'copy') copyText(msgText(t, s), function (ok) { toast(ok ? '복사했어요.' : '복사하지 못했어요. 글을 길게 눌러 고르세요.'); });
+    else if (what === 'del') openSheet('<div class="jv-sh-t">이 대화 한 쌍을 지울까요?</div><div class="jv-sh-d">내 말과 답, 함께 보관한 파일이 지워져요. 되돌릴 수 없어요.</div><div class="jv-sh-a"><button type="button" class="jv-act main" data-sh="m:delok:' + s + ':' + esc(t.id) + '">지우기</button><button type="button" class="jv-act" data-sh="close">그대로 두기</button></div>');
+    else if (what === 'delok') deleteTurn(t);
+  }
+  function deleteTurn(t) {
+    if (t.st === 'queue') dropQ(t);
+    else {
+      if ((t.st === 'send' || t.st === 'wait') && !t.remote) { toast('답이 끝난 뒤에 지울 수 있어요.'); return; }
+      var i = S.turns.indexOf(t); if (i < 0) return;
+      S.turns.splice(i, 1);
+      if (SY) SY.removed(t);
+      if ((t.seen || t.sentAt) && !t.remote) queueAck(t.id);
+    }
+    delete PEND[t.id];
+    if (files0()) files0().delTurns([t.id]);
+    if (S.cutId === t.id) S.cutId = null;
+    if (S.ended && S.ended.after === t.id) S.ended.after = S.turns.length ? S.turns[S.turns.length - 1].id : null;
+    if (RQ && RQ.id === t.id) { RQ = null; paintReply(); }
+    if (!queued().length) S.qhold = '';
+    save(true); renderLog(); paintAll(); toast('지웠어요.');
+  }
+  function turnMatches(t, q) {
+    var x = [t.q, t.a].concat((t.files || []).map(function (f) { return f.name; }), (t.atts || []).map(function (f) { return f.name; }));
+    return x.join('\n').toLowerCase().indexOf(q) >= 0;
+  }
+  function openSearch() {
+    if (!el.find) return;
+    SQ = ''; MARK = ''; el.find.hidden = false;
+    var inp = el.find.querySelector('input'); inp.value = ''; el.find.querySelector('small').textContent = '';
+    try { inp.focus(); } catch (e) {}
+  }
+  function closeSearch() {
+    if (SQ === null) return;
+    SQ = null; MARK = ''; if (el.find) el.find.hidden = true;
+    renderLog(); paintAll(); toBottom();
+  }
+  /* 말풍선을 왼쪽으로 밀어 답장(케이 방과 같은 손짓) */
+  function initSwipe() {
+    var row = null, x = 0, y = 0, dx = 0, on = false;
+    function reset() { if (row) row.style.transform = ''; row = null; on = false; dx = 0; }
+    el.log.addEventListener('touchstart', function (ev) {
+      reset();
+      if (ev.touches.length !== 1 || !ev.target.closest || ev.target.closest('button,a,img,video,input')) return;
+      row = ev.target.closest('.jv-row[data-t]'); x = ev.touches[0].clientX; y = ev.touches[0].clientY;
+    }, { passive: true });
+    el.log.addEventListener('touchmove', function (ev) {
+      if (!row) return;
+      var mx = ev.touches[0].clientX - x, my = ev.touches[0].clientY - y;
+      if (!on) { if (Math.abs(my) > 12 || mx > 12 || String(global.getSelection ? global.getSelection() : '')) { reset(); return; } if (mx > -14) return; on = true; }
+      dx = Math.max(-80, Math.min(0, mx));
+      if (!calm()) row.style.transform = 'translateX(' + dx + 'px)';
+    }, { passive: true });
+    el.log.addEventListener('touchend', function () {
+      var r = row, d = dx, was = on; reset();
+      if (!was || d > -56) return;
+      var m = /^(.*)-([qa])$/.exec(r.getAttribute('data-t') || ''), t = m && turnById(m[1]);
+      if (t) setReply(t, m[2]);
+    });
+    el.log.addEventListener('touchcancel', reset);
+  }
+  function initBasics() {
+    LINKS = true; root.classList.add('jv-basics');
+    var at = el.chips || root.querySelector('.jv-foot');
+    var rp = document.createElement('div'); rp.id = 'jvReply'; rp.className = 'jv-reply'; rp.hidden = true;
+    if (at && at.parentNode) at.parentNode.insertBefore(rp, at);
+    el.reply = rp;
+    rp.addEventListener('click', function (ev) {
+      if (ev.target.closest && ev.target.closest('[data-rq]')) { RQ = null; paintReply(); return; }
+      if (RQ) jumpTo(RQ.id, RQ.s);
+    });
+    var fd = document.createElement('div'); fd.id = 'jvFind'; fd.className = 'jv-find'; fd.hidden = true;
+    fd.innerHTML = '<input type="search" placeholder="이 대화에서 찾기" aria-label="이 대화에서 찾기" enterkeyhint="search"><small aria-live="polite"></small><button type="button" aria-label="찾기 닫기">✕</button>';
+    var top = root.querySelector('.jv-top');                            // 붙어 있는 머리줄 안에 둬야 스크롤해도 가려지지 않는다
+    if (top) top.appendChild(fd); else if (el.log.parentNode) el.log.parentNode.insertBefore(fd, el.log);
+    el.find = fd;
+    fd.querySelector('input').addEventListener('input', function (ev) { SQ = String(ev.target.value || '').trim(); MARK = SQ; renderLog(); });
+    fd.querySelector('button').addEventListener('click', closeSearch);
+    initSwipe();
+  }
+
+  /* =====================================================================
    * 4. 보내기·받기
    * ===================================================================*/
   function send(text, o) {
@@ -933,6 +1175,8 @@
     if (!side && !wantQ && GEN === 'on' && ST.link && ST.link.state === 'making') { toast('지금 만드는 중이라 끝나면 보낼 수 있어요.'); return false; }
     if (text.length > MAX_Q_CHARS) { toast('글이 너무 길어요. 나눠서 보내 주세요.'); return false; }
     if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass('연동 암호를 넣어 주십시오.'); } catch (e) {} return false; }
+    var rq = o.rq || ((o.useAtt && !files.length && S.mode !== 'order') ? RQ : null);      // O-1370 답장: 입력 줄에서 직접 보낸 한 건에만 싣는다
+    if (SQ !== null) closeSearch();
     if (wantQ) {
       if (S.mode === 'order') { toast('앞 일이 끝나면 만들 수 있어요.'); return false; }
       if (qn0 >= QUEUE_MAX) { toast('기다리는 말이 많아요. 앞 답이 끝나면 보낼 수 있어요.'); return false; }
@@ -941,6 +1185,7 @@
       if (o.heard != null) qt.heard = String(o.heard).slice(0, 2000);
       if (o.fixes && o.fixes.length) qt.fixes = o.fixes;
       if (o.filler) qt.filler = 1;
+      if (rq) { qt.rq = rq; RQ = null; paintReply(); }
       S.turns.push(qt); save(true);
       el.input.value = ''; grow();
       renderLog(); paintAll(); toBottom();
@@ -950,7 +1195,8 @@
     var t = { id: uuid(), tok: uuid(), q: text, a: '', ts: now(), model: o.speak ? '12b' : S.model, st: 'send', prog: '' };   // 말로 한 질문은 늘 빠름(깊게 토글은 그대로 둔다)
     if (o.speak) t.speak = 1;
     if (o.quick) t.quick = 1;
-    if (files.length) { t.files = files.map(function (f) { return { name: f.name, size: f.size }; }); PEND[t.id] = files; files.forEach(function (f) { dropThumb(f); f.thumb = ''; }); ATT = []; paintChips(); }
+    if (files.length) { t.files = files.map(function (f) { return { name: f.name, size: f.size }; }); PEND[t.id] = files; files.forEach(function (f) { dropThumb(f); f.thumb = ''; }); ATT = []; paintChips(); keepSent(t, files); }
+    if (rq) { t.rq = rq; RQ = null; paintReply(); }
     applyWork(t);
     if (o.heard != null) t.heard = String(o.heard).slice(0, 2000);          // O-1291: 말로 들은 그대로(폰 안에만 · 낱말표에 채울 틀린 말을 모으려고)
     if (o.fixes && o.fixes.length) t.fixes = o.fixes;
@@ -986,7 +1232,7 @@
   function applyWork(t) {
     if (ATTACH !== 'on' || t.kind || t.speak) return;
     if (t.files && t.files.length) { if (!t.files.every(function (f) { return isAudio(f.name); })) t.op = 'work'; return; }
-    if (S.work && S.work.ctx && now() - (S.work.ts || 0) < workTtl()) { t.op = 'work'; t.wctx = S.work.ctx; if (EASY === 'on') S.work.ts = now(); }
+    if (S.work && S.work.ctx && now() - (S.work.ts || 0) < workTtl()) { t.op = 'work'; t.wctx = S.work.ctx; delete t.rq; if (EASY === 'on') S.work.ts = now(); }
   }
   function opOf(t) { return t.kind === 'order' ? 'order' : (t.kind === 'gen' ? (t.resend ? 'gen_resend' : 'gen_go') : (t.kind === 'wres' ? 'work_resend' : (t.op === 'work' ? 'work' : 'chat'))); }
   function noteOf(t) {
@@ -999,7 +1245,7 @@
       return JSON.stringify(wn);
     }
     var h = buildHistory(S.turns.slice(0, Math.max(0, S.turns.indexOf(t))), S.cutId).msgs;
-    return JSON.stringify({ text: t.q, history: h });
+    return JSON.stringify({ text: askText(t), history: h });
   }
   function uploadFor(t) {                                                  // O-1322: 붙인 문서를 서버 보관함에 올린다(케이 채팅 사진과 같은 방식)
     var files = PEND[t.id] || [], out = [];
@@ -1080,7 +1326,7 @@
   }
   function succeedWork(t, r) {                                              // O-1322: 고친 파일 받기 칩 · 이어서 작업할 문서 틀
     var sj = r.sj || {}, a = (sj.attachments || []).filter(function (x) { return x && x.url; });
-    if (a.length) { t.atts = a.slice(0, 3).map(function (x) { return { name: x.name, url: x.url, size: x.size || 0 }; }); t.attsAt = now(); }
+    if (a.length) { t.atts = a.slice(0, 3).map(function (x) { return { name: x.name, url: x.url, size: x.size || 0 }; }); t.attsAt = now(); keepOuts(t); }
     var wc = workCtxFrom(sj.work);
     var nm = workName(t.files) || (S.work && S.work.name) || '';
     if (wc) S.work = { ctx: wc, ts: now(), name: nm };
@@ -1105,7 +1351,7 @@
   }
   function succeed(t, r) {
     if (t.op === 'work') succeedWork(t, r);
-    if (t.kind === 'wres') { var ra = ((r.sj || {}).attachments || []).filter(function (x) { return x && x.url; }); if (ra.length) { t.atts = ra.slice(0, 3).map(function (x) { return { name: x.name, url: x.url, size: x.size || 0 }; }); t.attsAt = now(); } }
+    if (t.kind === 'wres') { var ra = ((r.sj || {}).attachments || []).filter(function (x) { return x && x.url; }); if (ra.length) { t.atts = ra.slice(0, 3).map(function (x) { return { name: x.name, url: x.url, size: x.size || 0 }; }); t.attsAt = now(); keepOuts(t); } }
     t.st = 'done'; t.code = null; t.model = r.model || t.model; t.trunc = !!r.trunc; t.prog = '';
     t.a = r.text; if (t._shown == null) t._shown = (t.a || '').length;
     if (r.dropped > 0) {                       // 앞부분 몇 줄을 자비스가 기억하지 못했다 → 그 앞을 막대·「기억하지 못해요」 줄로
@@ -1126,7 +1372,7 @@
     var sj = r.sj || {}, a = (sj.attachments || []).filter(function (x) { return x && x.url; });
     if (!a.length) { fail(t, 'gen_upload_failed', { msg: '결과를 받지 못했어요. 「지난 결과」에서 다시 받아 보세요.' }); return; }
     t.st = 'done'; t.code = null; t.prog = ''; t.atts = a.map(function (x) { return { name: x.name, url: x.url, kind: x.kind || 'document', size: x.size || 0 }; });
-    t.genInfo = sj.gen || {}; t.saved = {};
+    t.genInfo = sj.gen || {}; t.saved = {}; keepOuts(t);
     var id = t.genInfo.id || t.oid;
     if (id && !S.genHist.some(function (h) { return h.id === id; })) { S.genHist.unshift({ id: id, ts: now(), kind: t.genInfo.kind || 'video', label: t.genInfo.recipe_label || '' }); S.genHist = S.genHist.slice(0, 30); }
     save(true); paintTurn(t); paintAll(); toBottom(); sendHeld(); pumpQueue();
@@ -1271,6 +1517,7 @@
   function resend(t, o) {
     o = o || {};
     if (t.quick) o.quick = true;
+    if (t.rq) o.rq = t.rq;
     var q = t.q;
     var old = t.id;
     var hadFiles = !!(t.files && t.files.length), pend = PEND[t.id];
@@ -1319,11 +1566,19 @@
   }
   function saveGen(t, i) {
     var x = t.atts && t.atts[i]; if (!x) return;
-    try { if (ctx.download) ctx.download(x.url, x.name); else global.open(x.url, '_blank'); } catch (e) { global.open(x.url, '_blank'); }
+    var byUrl = function () { try { if (ctx.download) ctx.download(x.url, x.name); else global.open(x.url, '_blank'); } catch (e) { global.open(x.url, '_blank'); } markSaved(t, i); };
+    if (!files0()) { byUrl(); return; }
+    files0().get(fkey(t, 'out', i)).then(function (rec) {              // O-1370: 보관본이 있으면 그것으로 저장(서버에서 지워진 뒤에도 된다)
+      if (!rec) { byUrl(); return; }
+      global.MediaView.config({ toast: toast, download: ctx.download, calm: calm });
+      global.MediaView.save({ name: x.name, blob: rec.blob }).then(function (ok) { if (ok) markSaved(t, i); });
+    });
+  }
+  function markSaved(t, i) {
     t.saved = t.saved || {}; t.saved[i] = true; save(true); paintTurn(t, true);
     if (t.atts.every(function (_, k) { return t.saved[k]; }) && !t.acked) { t.acked = true; queueAck(t.id); toast(SY && SY.state() === 'ok' ? '저장했어요. 다른 기기에서도 24시간 안에 받을 수 있어요.' : '저장했어요. 서버 사본은 지웠어요.', 3000); }
   }
-  function onAct(act, id, idx) {
+  function onAct(act, id, idx, side) {
     var t = turnById(id);
     if (act === 'seen') { S.introSeen = true; save(true); var n = $('jvNote'); if (n) n.parentNode.removeChild(n); return; }
     if (act === 'wagain') { if (S.ended) { S.work = S.ended.work; S.work.ts = now(); S.ended = null; save(true); renderLog(); paintWork(); paintAll(); } return; }
@@ -1331,12 +1586,16 @@
     if (act === 'qclear') { queued().forEach(dropQ); S.qhold = ''; save(true); renderLog(); paintAll(); return; }
     if (!t) return;
     if (act === 'say') { if (PCV) PCV.toggle(t.id, t.a); return; }
+    if (act === 'view') { openMedia(t, side === 'me' ? 'me' : 'out', Number(idx) || 0); return; }
+    if (act === 'share') { shareMedia(t, 'out', Number(idx) || 0); return; }
+    if (act === 'menu') { msgSheet(t, side); return; }
+    if (act === 'fold') { t._open = !t._open; paintTurn(t, true); return; }
     if (act === 'wres') { resendWork(t); return; }
     if (act === 'gagain') { var gi = t.genInfo || {}; resendGen({ id: gi.id, kind: gi.kind || 'video', label: gi.recipe_label || '' }); return; }
     if (act === 'qdel' || act === 'qedit') {
       if (t.st !== 'queue') return;
       dropQ(t); save(true);
-      if (act === 'qedit') { el.input.value = el.input.value ? t.q + '\n' + el.input.value : t.q; grow(); try { el.input.focus(); } catch (e) {} }
+      if (act === 'qedit') { if (t.rq) { RQ = t.rq; paintReply(); } el.input.value = el.input.value ? t.q + '\n' + el.input.value : t.q; grow(); try { el.input.focus(); } catch (e) {} }
       if (!queued().length) S.qhold = '';
       save(true); renderLog(); paintAll(); return;
     }
@@ -1355,7 +1614,7 @@
     if (act === 'edit') {
       var i = S.turns.indexOf(t); if (i >= 0) S.turns.splice(i, 1);
       if (SY) SY.removed(t);
-      save(true); renderLog(); paintAll(); el.input.value = t.q; grow(); try { el.input.focus(); } catch (e) {}
+      save(true); renderLog(); paintAll(); el.input.value = t.q; if (t.rq) { RQ = t.rq; paintReply(); } grow(); try { el.input.focus(); } catch (e) {}
       return;
     }
     if (act === 'pass') { try { ctx.askPass('연동 암호를 다시 넣어 주십시오.'); } catch (e) {} return; }
@@ -1376,7 +1635,8 @@
   }
   function hush() { if (PCV && PCV.stop) { try { PCV.stop(); } catch (e) {} } }   // 대화를 바꾸면 읽던 소리도 멈춘다
   function doClear() {
-    hush();
+    hush(); if (RQ) { RQ = null; paintReply(); } closeSearch();
+    if (!SY && files0()) files0().delTurns(S.turns.map(function (t) { return t.id; }));
     if (SY) { S.qhold = ''; ATT.forEach(dropThumb); ATT = []; PEND = {}; SY.newConv(); paintChips(); paintWork(); toBottom(); toast('새 대화를 시작했어요.'); return; }
     S.turns = []; S.cutId = null; S.qhold = ''; S.acks = S.acks.slice(0, 50); S.work = null; S.ended = null; ATT.forEach(dropThumb); ATT = []; PEND = {}; save(true);
     paintChips(); paintWork();
@@ -1398,6 +1658,8 @@
     var a = b.getAttribute('data-sh');
     if (a.indexOf('v:') === 0 && X && X.onSheet) { try { X.onSheet(a); } catch (e) {} return; }       // O-1282 목소리 고르는 창
     closeSheet();
+    if (a.indexOf('m:') === 0) { msgAct(a); return; }
+    if (a === 'find') { openSearch(); return; }
     if (a === 'llmoff') { llmOff(); return; }
     if (a === 'past') { pastSheet(); return; }
     if (a && a.indexOf('re:') === 0) { var hid = a.slice(3), it = null; S.genHist.forEach(function (x) { if (x.id === hid) it = x; }); if (it) resendGen(it); return; }
@@ -1409,7 +1671,11 @@
     else if (a === 'convs') convSheet();
     else if (a.indexOf('conv:') === 0) { if (activeTurn() || queued().length) toast('답이 끝나면 다른 대화를 열 수 있어요.'); else if (SY && SY.open(a.slice(5))) { hush(); toBottom(); } }
     else if (a.indexOf('cdel:') === 0) delSheet(a.slice(5));
-    else if (a.indexOf('cdelok:') === 0) { if (SY) SY.remove(a.slice(7)); convSheet(); }
+    else if (a.indexOf('cdelok:') === 0) {
+      var old = S.arch && S.arch[a.slice(7)];
+      if (old && files0()) files0().delTurns(old.turns.map(function (t) { return t.id; }));
+      if (SY) SY.remove(a.slice(7)); convSheet();
+    }
   }
   /* O-1353 지난 대화 */
   function convSheet() {
@@ -1435,7 +1701,7 @@
     openSheet(h + '<button type="button" class="jv-act" data-sh="close">닫기</button></div>');
   }
   function menuSheet() {
-    openSheet('<div class="jv-sh-t">자비스</div><div class="jv-sh-a col">' + (SY ? '<button type="button" class="jv-act" data-sh="convs">지난 대화</button>' : '') + (canOff() ? '<button type="button" class="jv-act" data-sh="llmoff">자비스 끄기 (컴퓨터 메모리 비우기)</button>' : '') + (GEN === 'on' ? '<button type="button" class="jv-act" data-sh="past">지난 결과 다시 받기</button>' : '') + '<button type="button" class="jv-act" data-sh="note">안내 다시 보기</button><button type="button" class="jv-act" data-sh="newchat">새 대화 시작…</button><button type="button" class="jv-act" data-sh="close">닫기</button></div>');
+    openSheet('<div class="jv-sh-t">자비스</div><div class="jv-sh-a col">' + (BASICS === 'on' ? '<button type="button" class="jv-act" data-sh="find">대화에서 찾기</button>' : '') + (SY ? '<button type="button" class="jv-act" data-sh="convs">지난 대화</button>' : '') + (canOff() ? '<button type="button" class="jv-act" data-sh="llmoff">자비스 끄기 (컴퓨터 메모리 비우기)</button>' : '') + (GEN === 'on' ? '<button type="button" class="jv-act" data-sh="past">지난 결과 다시 받기</button>' : '') + '<button type="button" class="jv-act" data-sh="note">안내 다시 보기</button><button type="button" class="jv-act" data-sh="newchat">새 대화 시작…</button><button type="button" class="jv-act" data-sh="close">닫기</button></div>');
   }
 
   /* =====================================================================
@@ -1596,6 +1862,8 @@
       }
     }
     if (EASY === 'on') initEasy();
+    BASICS = (c && c.basics === 'on' && global.MediaView && global.JarvisFiles) ? 'on' : 'off';
+    if (BASICS === 'on') initBasics();
     el.seg.addEventListener('click', function (ev) {
       var b = ev.target.closest('button'); if (!b || b.disabled) return;
       var m = b.getAttribute('data-m'); if (m === S.model) return;
@@ -1614,8 +1882,10 @@
     el.nameBtn.addEventListener('click', function () { if (ROOM_SWITCH === 'off') return; switchSheet(true); });
     el.menuBtn.addEventListener('click', menuSheet);
     function onLogClick(ev) {
+      var ln = BASICS === 'on' && ev.target.closest ? ev.target.closest('a[data-link]') : null;
+      if (ln) { ev.preventDefault(); var w = global.open(ln.getAttribute('data-link'), '_blank'); if (!w) toast('링크를 열지 못했어요.'); return; }
       var b = ev.target.closest ? ev.target.closest('[data-act]') : null; if (!b) return;
-      onAct(b.getAttribute('data-act'), b.getAttribute('data-id'), b.getAttribute('data-i'));
+      onAct(b.getAttribute('data-act'), b.getAttribute('data-id'), b.getAttribute('data-i'), b.getAttribute('data-s'));
     }
     el.log.addEventListener('click', onLogClick);
     el.q.addEventListener('click', onLogClick);
@@ -1709,7 +1979,8 @@
   global.JarvisChat = {
     canShare: function () { return inited && SHARE === 'on'; }, shareWhy: shareWhy, shareIn: shareIn,
     init: init, open: open, back: back, isOpen: isOpen,
-    sheetOpen: function () { return !!sheetEl; }, closeSheet: closeSheet,
+    sheetOpen: function () { return !!sheetEl || (SQ !== null && isOpen()); }, closeSheet: function () { if (sheetEl) closeSheet(); else closeSearch(); },
+    quote: function () { return RQ ? { label: '답장', text: RQ.t } : null; }, quoteClear: function () { RQ = null; paintReply(); }, quoteJump: function () { if (RQ) jumpTo(RQ.id, RQ.s); },
     nativeHint: function () { return UX === 'on' ? '자비스(' + (S.model === '35b' ? '깊게' : '빠름') + ')에게 말하기' : null; },
     _s: function () { return S; }, _st: function () { return ST; }, _send: send, _gen: function () { return GEN; }, _queue: function () { return QUEUE; }
   };

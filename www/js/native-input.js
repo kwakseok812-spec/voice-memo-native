@@ -122,6 +122,11 @@
     try { return (global.SmartReply && global.SmartReply.on && global.SmartReply.on()) ? global.SmartReply.get() : null; } catch (e) { return null; }
   }
 
+  function quoteFor(target) {
+    if (target === 'chat') return replyQuote();
+    try { return (target === 'jarvis' && global.JarvisChat && global.JarvisChat.quote) ? global.JarvisChat.quote() : null; } catch (e) { return null; }
+  }
+
   /* O-1330(v10.77): 자비스 방은 입력 바 안내 글에 지금 모델(빠름·깊게)을 적는다 — 입력 바가 위 모델 단추를 덮어도 어느 모델로 보내는지 보인다. 스위치가 꺼져 있으면 null → 기존 글 */
   function nativeHintFor(target, m) {
     try { if (target === 'jarvis' && global.JarvisChat && global.JarvisChat.nativeHint) { var h = global.JarvisChat.nativeHint(); if (h) return h; } } catch (e) {}
@@ -137,9 +142,9 @@
     current = target;
     hideWebBar(ta);   // 웹 하단 바 숨김 → 화면엔 네이티브 입력 바 하나만
     niNote(true);
-    var quote = (target === 'chat' && hasNativeQuote()) ? replyQuote() : null;   // (O-0545)
-    if (target === 'chat' && hasNativeQuote()) {
-      var rb = el('chatReplyBar');
+    var quote = hasNativeQuote() ? quoteFor(target) : null;   // (O-0545) · O-1370 자비스 방도
+    if (hasNativeQuote() && (target === 'chat' || (target === 'jarvis' && quote))) {
+      var rb = el(target === 'jarvis' ? 'jvReply' : 'chatReplyBar');
       if (rb && rb.style.display !== 'none') { rb.style.visibility = 'hidden'; hiddenReply = rb; }
     }
     try {
@@ -280,10 +285,10 @@
 
   // (O-0545) 네이티브 인용 줄의 ✕ → 답장 취소 · 인용 줄 누르기 → 원래 메시지로(입력 바는 열린 채)
   NI.addListener('quoteClear', function () {
-    try { if (global.SmartReply) global.SmartReply.clear(); } catch (e) {}
+    try { if (current === 'jarvis') global.JarvisChat.quoteClear(); else if (global.SmartReply) global.SmartReply.clear(); } catch (e) {}
   });
   NI.addListener('quoteTap', function () {
-    try { if (global.SmartReply) global.SmartReply.jump(); } catch (e) {}
+    try { if (current === 'jarvis') global.JarvisChat.quoteJump(); else if (global.SmartReply) global.SmartReply.jump(); } catch (e) {}
   });
   // (O-0545) app.js 가 쓰는 입구: ⋯ → 「↩ 답장」을 고르면 입력 바를 바로 연다 · 답장이 바뀌면(보냄·실패로 되돌림) 인용 줄을 맞춘다
   global.SmartNativeInput = {
@@ -295,8 +300,8 @@
       try { var pr = NI.close(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
     },
     quoteSync: function () {
-      if (current !== 'chat' || !hasNativeQuote()) return;
-      try { var pr = NI.setQuote({ quote: replyQuote() }); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+      if ((current !== 'chat' && current !== 'jarvis') || !hasNativeQuote()) return;
+      try { var pr = NI.setQuote({ quote: quoteFor(current) }); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
     }
   };
 
