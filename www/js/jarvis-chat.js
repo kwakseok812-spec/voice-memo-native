@@ -144,7 +144,7 @@
       case 'waiting_stt': return '회의 받아쓰기를 하는 중이라 잠시 쉬어요. 최대 20분까지 기다렸다 이어서 답할게요';
       case 'pc_busy': return '컴퓨터의 자비스 창이 답하는 중이라 잠시 기다려요';
       case 'ram_low': return '컴퓨터가 지금 바빠서 켜는 데 시간이 걸려요';
-      case 'writing': return '쓰는 중…';
+      case 'writing': return '답변을 작성하는 중이에요' + sec;
       case 'planning': return '문서 작업을 준비하는 중이에요…';
       case 'finding': return '문서를 찾는 중이에요…';
       case 'reading': return '문서를 읽는 중이에요…';
@@ -542,8 +542,10 @@
       h += '<button type="button" class="jv-act" data-act="share" data-id="' + esc(t.id) + '" data-i="' + k + '">' + no + '공유</button>';
     });
     a.forEach(function (x, k) { h += '<button type="button" class="jv-act' + (t.saved && t.saved[k] ? '' : ' main') + '" data-act="save" data-id="' + esc(t.id) + '" data-i="' + k + '">' + (t.saved && t.saved[k] ? '저장했어요' : (a.length > 1 ? (k + 1) + '번 저장' : '저장')) + '</button>'; });
-    if (RESEND === 'on' && g.id && now() - (t.attsAt || t.ts) > 23.5 * 3600000) h += '<button type="button" class="jv-act main" data-act="gagain" data-id="' + esc(t.id) + '">다시 받기 (24시간이 지났어요)</button>';
-    h += '</div><div class="jv-gen-note">' + esc(GEN_KEEP_LINE) + '<br>' + esc(GEN_DISCLAIMER) + ((t.gen && t.gen.note) ? '<br>' + esc(t.gen.note) : '') + '</div>';
+    var keep = Number(t.genKeepH); if (!isFinite(keep) || keep < 1 || keep > 168) keep = 24;
+    if (RESEND === 'on' && g.id && now() - (t.attsAt || t.ts) > (keep - 0.5) * 3600000) h += '<button type="button" class="jv-act main" data-act="gagain" data-id="' + esc(t.id) + '">다시 받기 (보관 기간이 지났어요)</button>';
+    var keepLine = keep === 24 ? GEN_KEEP_LINE : (keep % 24 === 0 ? (keep / 24) + '일' : keep + '시간') + ' 안에 받아 두세요. 그 뒤에는 서버에서 지워져요.';
+    h += '</div><div class="jv-gen-note">' + esc(keepLine) + '<br>' + esc(GEN_DISCLAIMER) + ((t.gen && t.gen.note) ? '<br>' + esc(t.gen.note) : '') + '</div>';
     return h + moreBtn(t, 'a');
   }
   function cardHtml(t) {
@@ -599,7 +601,10 @@
         h += '<div class="jv-prog">' + dots() + '<span>' + esc(progressText(t.prog || 'received', t.model, (now() - (t.sentAt || t.ts)) / 1000)) + '</span></div>';
         if (quickCancel) h += quickCancel;
         else if (UX === 'on' && !t.kind && slowFor(t)) h += '<div class="jv-slow"><span>' + esc(t.model === '35b' ? '깊게는 오래 걸릴 수 있어요.' : '평소보다 오래 걸려요.') + '</span><button type="button" class="jv-act" data-act="cancel" data-id="' + esc(t.id) + '">기다리기 그만두기</button></div>';
-      } else if (quickCancel) h += quickCancel;
+      } else {
+        h += '<div class="jv-prog"><span>' + esc(progressText('writing', t.model, (now() - (t.sentAt || t.ts)) / 1000)) + '</span></div>';
+        if (quickCancel) h += quickCancel;
+      }
     } else if (t.st === 'err') {
       var e = errInfo(t.code, { modelWanted: t.wanted, msg: t.msg, work: t.op === 'work' });
       h += '<div class="jv-errtx" role="alert">' + esc(e.text) + '</div>';
@@ -610,9 +615,9 @@
       }
     } else if (t.st === 'done' && GEN === 'on' && !t.kind && looksDraw(t.q) && ST.link && ST.link.gen && ST.link.gen.on) {
       h += '<div class="jv-acts"><button type="button" class="jv-act main" data-act="mk" data-id="' + esc(t.id) + '">🎨 만들기</button></div>';
-      if (t.trunc) h += '<div class="jv-errtx">답이 길어서 여기서 멈췄어요.</div><div class="jv-acts"><button type="button" class="jv-act" data-act="more" data-id="' + esc(t.id) + '">이어서</button></div>';
+      if (t.trunc) h += '<div class="jv-errtx">답이 완성되기 전에 멈췄어요.</div><div class="jv-acts"><button type="button" class="jv-act" data-act="more" data-id="' + esc(t.id) + '">이어서</button></div>';
     } else if (t.st === 'done' && t.trunc) {
-      h += '<div class="jv-errtx">답이 길어서 여기서 멈췄어요.</div><div class="jv-acts"><button type="button" class="jv-act" data-act="more" data-id="' + esc(t.id) + '">이어서</button></div>';
+      h += '<div class="jv-errtx">답이 완성되기 전에 멈췄어요.</div><div class="jv-acts"><button type="button" class="jv-act" data-act="more" data-id="' + esc(t.id) + '">이어서</button></div>';
     }
     if (UX === 'on' && t.st === 'done' && !t.kind && text && shown >= (t.a || '').length) h += '<div class="jv-tools">' + (PCV && PCV.canRead() ? '<button type="button" class="jv-tool jv-say" data-act="say" data-id="' + esc(t.id) + '" aria-pressed="' + (PCV.speaking(t.id) ? 'true' : 'false') + '">' + (PCV.speaking(t.id) ? '멈추기' : '듣기') + '</button>' : '') + '<button type="button" class="jv-tool" data-act="copy" data-id="' + esc(t.id) + '" aria-label="이 답 복사">복사</button></div>';
     if (t.st === 'done' && t.atts && t.atts.length && (!t.kind || t.kind === 'wres')) h += outsHtml(t);          // O-1322 고친 파일 받기
@@ -842,7 +847,7 @@
   }
   function liveProg(a) {                                                     // 1초마다 새로 그리지 않고 진행 글만 바꾼다(누르는 단추가 다시 그려져 눌림이 씹히는 것을 막는다)
     var node = el.log.querySelector('[data-t="' + a.id + '-a"] .jv-prog > span:not(.jv-dots)');
-    if (node && a.st === 'wait' && a.prog !== 'writing') node.textContent = progressText(a.prog || 'received', a.model, (now() - (a.sentAt || a.ts)) / 1000);
+    if (node && a.st === 'wait') node.textContent = progressText(a.prog || 'received', a.model, (now() - (a.sentAt || a.ts)) / 1000);
     if (!a._slow && slowFor(a)) { a._slow = 1; paintTurn(a); }       // 맨 아래를 보고 있었다면 늘어난 만큼 따라 내려간다
   }
   function copyText(s, done) {
@@ -1372,7 +1377,7 @@
     var sj = r.sj || {}, a = (sj.attachments || []).filter(function (x) { return x && x.url; });
     if (!a.length) { fail(t, 'gen_upload_failed', { msg: '결과를 받지 못했어요. 「지난 결과」에서 다시 받아 보세요.' }); return; }
     t.st = 'done'; t.code = null; t.prog = ''; t.atts = a.map(function (x) { return { name: x.name, url: x.url, kind: x.kind || 'document', size: x.size || 0 }; });
-    t.genInfo = sj.gen || {}; t.saved = {}; keepOuts(t);
+    t.genInfo = sj.gen || {}; t.genKeepH = Number(sj.keep_h) || 24; t.attsAt = now(); t.saved = {}; keepOuts(t);
     var id = t.genInfo.id || t.oid;
     if (id && !S.genHist.some(function (h) { return h.id === id; })) { S.genHist.unshift({ id: id, ts: now(), kind: t.genInfo.kind || 'video', label: t.genInfo.recipe_label || '' }); S.genHist = S.genHist.slice(0, 30); }
     save(true); paintTurn(t); paintAll(); toBottom(); sendHeld(); pumpQueue();
@@ -1576,7 +1581,7 @@
   }
   function markSaved(t, i) {
     t.saved = t.saved || {}; t.saved[i] = true; save(true); paintTurn(t, true);
-    if (t.atts.every(function (_, k) { return t.saved[k]; }) && !t.acked) { t.acked = true; queueAck(t.id); toast(SY && SY.state() === 'ok' ? '저장했어요. 다른 기기에서도 24시간 안에 받을 수 있어요.' : '저장했어요. 서버 사본은 지웠어요.', 3000); }
+    if (t.atts.every(function (_, k) { return t.saved[k]; }) && !t.acked) { t.acked = true; queueAck(t.id); toast(SY && SY.state() === 'ok' ? '저장했어요. 다른 기기에서도 보관 기간 안에 받을 수 있어요.' : '저장했어요. 서버 사본은 지웠어요.', 3000); }
   }
   function onAct(act, id, idx, side) {
     var t = turnById(id);
@@ -1618,7 +1623,12 @@
       return;
     }
     if (act === 'pass') { try { ctx.askPass('연동 암호를 다시 넣어 주십시오.'); } catch (e) {} return; }
-    if (act === 'more') { t.trunc = false; save(true); paintTurn(t, true); send('이어서 계속 써 주세요.'); return; }
+    if (act === 'more') {
+      if (S.turns.slice(S.turns.indexOf(t) + 1).some(function (x) { return x.st === 'done' && x.a; })) { toast('최근 답변을 이어 쓸 수 있어요. 이전 답은 내용을 함께 적어 다시 요청해 주세요.'); return; }
+      if (buildHistory(S.turns, S.cutId).ids.indexOf(t.id) < 0) { toast('이 답변을 이어 쓰기에는 대화가 너무 길어요. 필요한 부분을 함께 적어 다시 요청해 주세요.'); return; }
+      if (send('이어서 계속 써 주세요.')) { t.trunc = false; save(true); paintTurn(t, true); }
+      return;
+    }
   }
 
   function newChat() {

@@ -119,3 +119,35 @@ for (const how of ['cancel', 'fail']) {
     S.turns.length = 0;
   });
 }
+
+test('답을 이어 보내지 못하면 이어서 버튼을 유지한다', () => {
+  reset('off');
+  const t = { id: 'old', q: '질문', a: '잘린 답', st: 'done', trunc: true, ts: Date.now() };
+  S.turns.push(t); click('more', t.id);
+  assert.equal(t.trunc, true);
+  assert.equal(asks().length, 0);
+});
+
+test('이전 답변은 다른 최근 답변의 맥락으로 잘못 이어 보내지 않는다', () => {
+  reset('ready');
+  const t = { id: 'old', q: '첫 질문', a: '잘린 답', st: 'done', trunc: true, ts: Date.now() };
+  S.turns.push(t, { id: 'later', q: '다른 질문', a: '다른 답', st: 'done', ts: Date.now() });
+  click('more', t.id);
+  assert.equal(t.trunc, true);
+  assert.equal(asks().length, 0);
+  assert.ok(toasts.some((m) => m.includes('이전 답')));
+});
+
+test('최근 답변을 이어 보내면 버튼을 정리하고 요청한다', async () => {
+  reset('ready');
+  const t = { id: 'last', q: '질문', a: '잘린 답', st: 'done', trunc: true, ts: Date.now() };
+  S.turns.push(t); click('more', t.id);
+  await wait(10);
+  assert.equal(t.trunc, false);
+  assert.equal(asks().length, 1);
+  S.turns.length = 0;
+});
+
+test('작성 중 경과 시간이 표시된다', () => {
+  assert.match(globalThis.JarvisPure.progressText('writing', '35b', 168), /168초/);
+});
