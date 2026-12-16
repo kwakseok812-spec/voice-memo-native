@@ -317,9 +317,11 @@
     if (allImg) return files.length > 1 ? '사진 ' + files.length + '장' : '사진';
     return String(files[0].name) + (files.length > 1 ? ' 외 ' + (files.length - 1) + '개' : '');
   }
+  var LINK_SHORT = 'PC 연결 끊김 · 전원·인터넷 확인';
   function shortState(st) {
     var s = (st && st.state) || '';
     if (s === 'sleeping') return { dot: 'off', text: '쉬는 중 · 말하면 깨어나요' };
+    if (s === 'off') return { dot: 'off', text: '쉬는 중' };
     if (s === 'loading') return { dot: 'wait', text: '깨어나는 중' };
     if (s === 'writing') return { dot: 'wait', text: '쓰는 중' };
     if (s === 'pc_busy') return { dot: 'wait', text: '컴퓨터에서 쓰는 중' };
@@ -525,7 +527,7 @@
   function introHtml() {
     var h = '<div class="jv-row j"><span class="jv-av" aria-hidden="true"></span><div class="jv-b j">안녕하세요, 대표님. 무엇이든 말씀하세요.<br>요약·번역·초안·아이디어 정리를 잘해요.<br>' + esc(ATTACH === 'on' ? (UPFMT === 'on' ? INTRO_UPFMT_LINE : INTRO_ATTACH_LINE) : (INTRO_USE_WORK ? INTRO_WORK_LINE : INTRO_FILES_LINE)) + '</div></div>';
     if (!S.introSeen) {
-      h += '<div class="jv-note" id="jvNote"><b>알아 두세요</b>이 대화는 클로드를 거치지 않고 자비스가 직접 답해요. 글은 스마트비서 서버(우체통)를 잠깐 지나가고, 바로 지우도록 되어 있어요. 걸러 주지 않는 AI라서 답은 직접 확인해 주세요.<br>' + esc(X && X.noteLine ? X.noteLine() : '키보드의 마이크를 누르면 글을 말로 적을 수 있어요.') + (ATTACH === 'on' ? '<br>' + esc('올린 문서는 컴퓨터가 받으면 서버 사본을 바로 지워요.') : '') + (MEMORY_NOTE_ON ? '<br>' + esc(MEMORY_NOTE) : '') + '<button type="button" class="jv-act main" data-act="seen">알겠어요</button></div>';
+      h += '<div class="jv-note" id="jvNote"><b>알아 두세요</b>이 대화는 클로드를 거치지 않고 자비스가 직접 답해요. 글은 스마트비서 서버(우체통)를 잠깐 지나가고, 바로 지우도록 되어 있어요. 걸러 주지 않는 AI라서 답은 직접 확인해 주세요.<br>' + esc(X && X.noteLine ? X.noteLine() : '키보드의 마이크를 누르면 글을 말로 적을 수 있어요.') + (ATTACH === 'on' ? '<br>' + esc('올린 문서는 컴퓨터가 받으면 서버 사본을 바로 지워요. 올리다가 취소하면 서버에 남을 수 있어요.') : '') + (MEMORY_NOTE_ON ? '<br>' + esc(MEMORY_NOTE) : '') + '<button type="button" class="jv-act main" data-act="seen">알겠어요</button></div>';
     }
     return h;
   }
@@ -547,15 +549,18 @@
     var a = activeTurn();
     if (a && a.kind === 'gen' && a.st === 'wait') {
       var gg = a.gen || {};
+      if (a.link === 'down' && EASY === 'on') return { dot: 'warn', text: LINK_SHORT };
       if (a.link === 'down') return { dot: 'warn', text: UX === 'on' ? '1호관 컴퓨터와 연결이 끊겼어요 · 꺼져 있을 수 있어요' : '1호관 연결이 멈춰 있어요' };
       return { dot: 'wait', text: (gg.state === 'paused_stt' || a.prog === 'gen_paused_stt') ? '회의 녹음을 먼저 옮기는 중이에요' : progressText(a.prog || 'gen_starting', a.model, 0) };
     }
     if (a && a.st === 'wait') {
+      if (a.link === 'down' && EASY === 'on') return { dot: 'warn', text: LINK_SHORT };
       if (a.link === 'down') return { dot: 'warn', text: UX === 'on' ? '1호관 컴퓨터와 연결이 끊겼어요 · 꺼져 있을 수 있어요' : '1호관 연결이 멈춰 있어요' };
       var code = a.prog || 'received';
       return { dot: 'wait', text: progressText(code, a.model, (now() - (a.sentAt || a.ts)) / 1000) };
     }
     if (a) return { dot: 'wait', text: '보내는 중이에요' };
+    if (ST.err && EASY === 'on') return { dot: 'warn', text: LINK_SHORT };
     if (ST.err) return { dot: 'warn', text: UX === 'on' ? '1호관 컴퓨터와 연결이 끊겼어요 · 꺼져 있거나 인터넷이 불안정할 수 있어요. 잠시 뒤 다시 보내 보세요' : '1호관 연결이 멈춰 있어요. 잠시 뒤 다시 보내 보세요' };
     if (!ST.link) return { dot: 'off', text: '상태를 확인하는 중이에요' };
     return (EASY === 'on' && shortState(ST.link)) || stateInfo(ST.link, S.model);
@@ -790,12 +795,13 @@
   function addFiles(list) {
     var arr = Array.prototype.slice.call(list || []);
     if (!arr.length || ATTACH !== 'on') return;
-    var okLines = [], bad = [];
+    var okLines = [], bad = [], cutNames = [];
     var finish = function () {
       paintChips();
       var uniq = bad.filter(function (x, i) { return bad.indexOf(x) === i; });
       var msg = (okLines.length > 2 ? [okLines.length + '개를 붙였어요'] : okLines).concat(uniq).slice(0, 4).join(' / ');                              // 고른 즉시 유형·크기(못 붙인 것은 이유)
       if (msg && (EASY !== 'on' || bad.length)) toast((okLines.length && okLines.length <= 2 ? '붙였어요 · ' : '') + msg, bad.length ? 5000 : 3500);   // 12/16: 잘 붙었으면 칩이 보이므로 알림 창 없음
+      else if (EASY === 'on' && cutNames.length) toast('이름이 길어 줄였어요: ' + cutNames.join(' / '), 3500);
       if (okLines.length && isOpen()) setTimeout(toBottom, 60);
     };
     var one = function (f) {
@@ -810,6 +816,7 @@
       var fin = function (x) {
         if (ATT.length >= attachMax()) { bad.push('한 번에 ' + attachMax() + '개까지만 붙일 수 있어요.'); dropThumb(x); return; }
         ATT.push({ blob: x.blob, name: x.converted ? shortName(x.name) : nm, size: x.size, oname: f.name, osize: f.size, thumb: x.thumb || '', note: x.note || '' });
+        if (!x.converted && nm !== f.name) cutNames.push(nm);
         okLines.push((nm !== f.name ? '이름이 길어 줄였어요: ' : '') + (x.converted ? shortName(x.name) : nm) + ' · ' + attachLabel(f.name) + ' · ' + fmtSize(x.size) + (x.note ? ' (' + x.note + ')' : ''));
       };
       if (isImage(f.name)) { PROC++; return prepImage(f).then(function (x) { PROC--; fin(x); }, function () { PROC--; fin({ blob: f, name: f.name, size: f.size }); }); }
@@ -913,6 +920,9 @@
     t.st = 'send';
     var nf = !!(t.files && t.files.length), stage = 'upload';
     if (nf && !PEND[t.id]) { t.st = 'err'; t.code = 'upload_lost'; save(true); paintTurn(t); paintAll(); return; }     // 앱이 다시 켜져 파일이 폰 메모리에 없다
+    if (EASY === 'on' && nf && (S.work || S.ended)) {                      // 새 파일을 보내면 앞 파일 이어 하기는 여기서 끝(취소·실패해도 앞 파일로 가지 않게). 성공하면 succeedWork 가 새 것을 채운다
+      var hadEnd = !!S.ended; S.work = null; S.ended = null; save(true); paintWork(); if (hadEnd) renderLog();
+    }
     (nf ? uploadFor(t) : Promise.resolve([])).then(function (keys) {
       if (t.st !== 'send') return null;                            // 올리는 중에 [취소] 를 눌렀으면 보내지 않는다
       stage = 'send';
