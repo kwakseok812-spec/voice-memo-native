@@ -5,7 +5,7 @@
   'use strict';
 
   var CANCEL = { cancel: 1, gen_canceled: 1, canceled: 1 };
-  var STRIP = { hist: 1, tok: 1, heard: 1, fixes: 1, filler: 1, sy: 1, remote: 1, saved: 1, acked: 1, sentAt: 1, live: 1, link: 1, net: 1, miss: 1, seen: 1, prog: 1, gen: 1, rev: 1 };
+  var STRIP = { win: 1, hist: 1, tok: 1, heard: 1, fixes: 1, filler: 1, sy: 1, remote: 1, saved: 1, acked: 1, sentAt: 1, live: 1, link: 1, net: 1, miss: 1, seen: 1, prog: 1, gen: 1, rev: 1 };
   var TEXTS = { q: 1, a: 1 };
   var PERIOD_MS = 60000;          // 방을 열어 두었을 때 다시 확인하는 간격(화면으로 돌아오거나 창을 누르면 바로)
   var ARCH_MAX = 12, ARCH_CHARS = 400000;
@@ -70,6 +70,24 @@
 
   var A = null, S = null, on = false, running = false, again = false, timer = 0, lastAt = 0, retryAt = 0;
   var head = null;          // {sid, rev, cur} 마지막으로 본 컴퓨터 상태
+  /* 창 구분: 이 기기의 다른 창이 보내는 중인 말은 여기서 다시 보내지 않는다. 그 창이 닫히면(잠금이 풀리면) 이 창이 이어받는다. */
+  var WIN = 'w' + Math.random().toString(36).slice(2, 9);
+  var LOCK = 'jv-win-', locks = !!(global.navigator && global.navigator.locks && global.navigator.locks.query);
+  var live = null;          // 지금 열려 있는 창 번호들(null = 아직 확인 전)
+  function foreign(t) { return !!(on && locks && t && t.win && t.win !== WIN && (!live || live[t.win])); }
+  function refreshWins() {
+    if (!locks) return Promise.resolve();
+    return global.navigator.locks.query().then(function (q) {
+      var m = {}; (q.held || []).forEach(function (l) { if (String(l.name).indexOf(LOCK) === 0) m[String(l.name).slice(LOCK.length)] = 1; });
+      live = m; A.wins();
+    }).catch(function () {});
+  }
+  function holdWin() {
+    if (!locks) return;
+    global.navigator.locks.request(LOCK + WIN, function () { return new Promise(function () {}); });
+    refreshWins(); setInterval(refreshWins, 4000);
+    global.addEventListener('focus', refreshWins);
+  }
   var state = 'unknown';    // unknown | ok | away | unsupported
 
   function init(api) {
@@ -78,6 +96,8 @@
     if (!S.arch) S.arch = {};
     if (!S.gone) S.gone = [];
     if (!S.dels) S.dels = [];
+    if (!S.dropped) S.dropped = [];
+    if (!S.workSkip) S.workSkip = [];
     if (!S.sy) S.sy = { sid: '', rev: 0, convs: [] };
     if (!S.dev) S.dev = Math.random().toString(36).slice(2, 8);
     S.turns.forEach(function (t) { if (!t.conv) t.conv = S.conv; });
@@ -85,6 +105,7 @@
     global.addEventListener('focus', soon);
     global.addEventListener('online', function () { retryAt = 0; soon(); });
     timer = setInterval(function () { if (A.isOpen() && !document.hidden && Date.now() - lastAt >= PERIOD_MS) sync(); }, 5000);
+    setTimeout(holdWin, 0);
     return true;
   }
   function soon() { if (A && A.isOpen() && Date.now() - lastAt > 3000) sync(); }
@@ -114,7 +135,9 @@
     });
   }
 
-  function goneHas(id) { return S.gone.indexOf(id) >= 0; }
+  function goneHas(id) { return S.gone.indexOf(id) >= 0 || S.dropped.indexOf(id) >= 0; }
+  /* 이 기기에서 지운 말 — 다른 창의 사본에서 되살아나지 않게 번호를 남겨 둔다(컴퓨터에 알린 뒤에도 지우지 않음) */
+  function drop(id) { if (on && id && S.dropped.indexOf(id) < 0) { S.dropped.push(id); if (S.dropped.length > 300) S.dropped = S.dropped.slice(-300); } }
   function apply(turns) {
     var changed = false;
     (turns || []).forEach(function (x) {
@@ -147,8 +170,9 @@
         if (applyGone(j.gone)) changed = true;
         head = { sid: j.sid, rev: j.rev, cur: j.cur };
         if (!conv) { S.sy.sid = j.sid; S.sy.rev = j.more ? j.upto : j.rev; S.sy.convs = j.convs || []; }
+        var moved = j.upto > since;
         since = j.upto;
-        if (j.more && ++pages < 30) return one();
+        if (j.more && moved && ++pages < 30) return one();
         return changed;
       });
     }
@@ -260,6 +284,7 @@
   }
 
   function newConv() {
+    S.turns.forEach(function (t) { if (t.st === 'queue') drop(t.id); });
     stash();
     S.conv = newConvId(); S.convAt = Date.now(); S.turns = []; S.cutId = null; S.work = null; S.ended = null; S.pendCur = true;
     A.changed(true);
@@ -297,19 +322,36 @@
   /* 이 기기에서만 아는 일(취소·실패·거둔 말)이 생기면 곧 컴퓨터에도 알린다 */
   var dirtyT = 0;
   function dirty() { if (!on || dirtyT) return; dirtyT = setTimeout(function () { dirtyT = 0; retryAt = 0; sync(); }, 600); }
-  function removed(t) { if (on && t && (t.sy || t.sentAt || t.remote) && !goneHas(t.id)) { S.gone.push(t.id); dirty(); } }
+  function removed(t) {
+    if (!on || !t) return;
+    if ((t.sy || t.sentAt || t.remote) && S.gone.indexOf(t.id) < 0) { S.gone.push(t.id); dirty(); }
+    drop(t.id);
+  }
 
   /* 같은 기기의 다른 창(스마트비서 창·자비스 창)이 저장한 것을 덮어쓰지 않게 합친다 */
   function absorb(d) {
     if (!on || !d || !Array.isArray(d.turns)) return false;
     var changed = false, gone = Array.isArray(d.gone) ? d.gone : [];
-    gone.forEach(function (i) { if (!goneHas(i)) S.gone.push(i); });
-    if (applyGone(gone)) changed = true;
+    gone.forEach(function (i) { if (S.gone.indexOf(i) < 0) S.gone.push(i); });
+    (Array.isArray(d.dropped) ? d.dropped : []).forEach(drop);
+    if (applyGone(gone.concat(S.dropped))) changed = true;
+    (Array.isArray(d.workSkip) ? d.workSkip : []).forEach(function (i) { if (S.workSkip.indexOf(i) < 0) S.workSkip.push(i); });
+    if ((d.workEndAt || 0) > (S.workEndAt || 0)) {                  // 다른 창에서 문서 작업을 [그만] 했다
+      S.workEndAt = d.workEndAt;
+      if (S.work && (S.work.ts || 0) <= d.workEndAt && (d.conv || S.conv) === S.conv) { S.work = null; S.ended = d.ended || null; changed = true; }
+    }
     var theirs = d.conv || S.conv;
-    if (theirs !== S.conv && (d.convAt || 0) > (S.convAt || 0) && !A.busy()) { stash(); var c = S.arch[theirs]; S.conv = theirs; S.turns = c ? c.turns : []; delete S.arch[theirs]; S.cutId = d.cutId || null; S.convAt = d.convAt; changed = true; }
+    if (theirs !== S.conv && (d.convAt || 0) > (S.convAt || 0) && !A.busy()) { stash(); var c = S.arch[theirs]; S.conv = theirs; S.turns = c ? c.turns : []; delete S.arch[theirs]; S.cutId = d.cutId || null; S.work = d.work || null; S.ended = d.ended || null; S.convAt = d.convAt; changed = true; }
     function put(t, conv) {
       if (goneHas(t.id)) return;
-      if (conv === S.conv) { if (mergeTurn(S.turns, t, false)) changed = true; return; }
+      if (conv === S.conv) {
+        var l = null, i; for (i = 0; i < S.turns.length; i++) if (S.turns[i].id === t.id) { l = S.turns[i]; break; }
+        if (l && !l.remote && rank(l) === 0 && rank(t) === 0) {          // 둘 다 진행 중: 말을 맡은 창의 상태를 따른다
+          if (t.win && t.win !== WIN && (!live || live[t.win])) { for (var k in t) if (k.charAt(0) !== '_') l[k] = t[k]; changed = true; }
+          return;
+        }
+        if (mergeTurn(S.turns, t, false)) changed = true; return;
+      }
       var c = S.arch[conv] || (S.arch[conv] = { ts: 0, turns: [] });
       mergeTurn(c.turns, t, false); byTime(c.turns); c.ts = Math.max(c.ts || 0, t.ts || 0);
     }
@@ -322,6 +364,6 @@
 
   global.JarvisSync = {
     init: init, sync: sync, soon: soon, onHead: onHead, newConv: newConv, open: open, remove: remove, list: list,
-    removed: removed, dirty: dirty, absorb: absorb, state: function () { return state; }
+    removed: removed, drop: drop, dirty: dirty, absorb: absorb, state: function () { return state; }, win: WIN, foreign: foreign
   };
 })(typeof window !== 'undefined' ? window : this);

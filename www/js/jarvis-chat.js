@@ -345,6 +345,7 @@
    * ===================================================================*/
   var KEY = 'smart_jarvis_v1';
   var S = { v: 1, model: '12b', turns: [], cutId: null, introSeen: false, tipSeen: false, acks: [], genHist: [], held: null, mode: '', qhold: '', work: null, ended: null };
+  var FLY = {};                   // 지금 보내는 중인 턴 id(같은 말을 겹쳐 보내지 않게)
   var ATT = [], PEND = {};        // O-1322: 붙인 파일 원본은 메모리에만(폰 저장소에 안 남긴다). PEND = 보내는 중인 턴 id → 파일 목록
   function load() {
     try {
@@ -368,6 +369,9 @@
     if (isObj(d.arch)) S.arch = d.arch;
     if (Array.isArray(d.gone)) S.gone = d.gone.slice(-500);
     if (Array.isArray(d.dels)) S.dels = d.dels;
+    if (Array.isArray(d.dropped)) S.dropped = d.dropped.slice(-300);
+    if (Array.isArray(d.workSkip)) S.workSkip = d.workSkip.slice(-60);
+    S.workEndAt = Number(d.workEndAt) || 0;
     if (isObj(d.sy)) S.sy = d.sy;
   }
   function save(now) {
@@ -377,10 +381,11 @@
     var turns = S.turns.slice(-200), chars = 0, i;
     for (i = turns.length - 1; i >= 0; i--) { chars += (turns[i].q || '').length + (turns[i].a || '').length; if (chars > 400000) { turns = turns.slice(i + 1); break; } }
     S.turns = turns;
+    if (SY) S.turns.forEach(function (t) { if (!t.win && !t.remote && (t.st === 'queue' || t.st === 'send' || t.st === 'wait')) t.win = SY.win; });
     var w = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     var data = { v: 1, model: S.model, turns: turns.map(function (t) {
         var o = {}; for (var k in t) if (k.charAt(0) !== '_') o[k] = t[k]; return o; }), cutId: S.cutId, introSeen: S.introSeen, tipSeen: S.tipSeen, acks: S.acks, genHist: S.genHist, held: S.held, qhold: S.qhold, work: S.work, ended: S.ended,
-        w: w, conv: S.conv, convAt: S.convAt, pendCur: S.pendCur, dev: S.dev, arch: S.arch, gone: S.gone && S.gone.slice(-500), dels: S.dels, sy: S.sy };
+        w: w, conv: S.conv, convAt: S.convAt, pendCur: S.pendCur, dev: S.dev, arch: S.arch, gone: S.gone && S.gone.slice(-500), dels: S.dels, sy: S.sy, dropped: S.dropped && S.dropped.slice(-300), workSkip: S.workSkip && S.workSkip.slice(-60), workEndAt: S.workEndAt };
     try { localStorage.setItem(KEY, JSON.stringify(data)); lastW = w; }
     catch (e) { try { delete data.arch; localStorage.setItem(KEY, JSON.stringify(data)); lastW = w; } catch (e2) {} }      // 저장 칸이 모자라면 지난 대화 사본만 덜어 낸다(컴퓨터에 있다)
   }
@@ -398,8 +403,26 @@
   function bridge() { return global.OfficeBridge; }
   function toast(m, ms) { try { ctx && ctx.toast && ctx.toast(m, ms); } catch (e) {} }
   function calm() { try { return !!(ctx && ctx.calm && ctx.calm()); } catch (e) { return false; } }
-  function activeTurn() { for (var i = S.turns.length - 1; i >= 0; i--) { var t = S.turns[i]; if ((t.st === 'send' || t.st === 'wait') && !t.remote) return t; } return null; }     // remote = 다른 기기가 보낸 말(여기서는 기다리기만 보여 준다)
-  function queued() { return S.turns.filter(function (t) { return t.st === 'queue'; }); }
+  function foreign(t) { return !!(SY && SY.foreign(t)); }                 // 이 기기의 다른 창이 맡은 말
+  function activeTurn() { for (var i = S.turns.length - 1; i >= 0; i--) { var t = S.turns[i]; if ((t.st === 'send' || t.st === 'wait') && !t.remote && !foreign(t)) return t; } return null; }     // remote = 다른 기기가 보낸 말(여기서는 기다리기만 보여 준다)
+  function queued() { return S.turns.filter(function (t) { return t.st === 'queue' && !foreign(t); }); }
+  /* 다른 창이 닫혀 주인이 없어진 말을 이 창이 이어받는다 */
+  function claimTurns() {
+    var got = [];
+    S.turns.forEach(function (t) { if (t.win && t.win !== SY.win && !t.remote && !foreign(t) && (t.st === 'queue' || t.st === 'send' || t.st === 'wait')) { t.win = SY.win; got.push(t); } });
+    var sig = S.turns.map(function (t) { return foreign(t) ? 1 : 0; }).join('');
+    if (!got.length && sig === claimTurns.sig) return;
+    claimTurns.sig = sig;
+    if (got.length) {
+      got.forEach(function (t) {
+        if (t.st === 'send') { if (now() - t.ts < 300000) submit(t); else { t.st = 'err'; t.code = 'offline'; } }
+        else if (t.st === 'wait') { t.net = false; t.live = now(); t._shown = null; }
+      });
+      save(true);
+    }
+    if (el.log) { renderLog(); paintAll(); }
+    if (activeTurn()) schedulePoll(0); else pumpQueue();
+  }
   function turnById(id) { for (var i = 0; i < S.turns.length; i++) if (S.turns[i].id === id) return S.turns[i]; return null; }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function hhmm(ts) { var d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
@@ -485,7 +508,7 @@
     return h;
   }
   function answerHtml(t) {
-    if (t.remote && (t.st === 'wait' || t.st === 'send')) return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j"><div class="jv-prog">' + dots() + '<span>다른 기기에서 보낸 말이에요 · 답하는 중이에요</span></div></div>';
+    if ((t.remote || foreign(t)) && (t.st === 'wait' || t.st === 'send')) return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j"><div class="jv-prog">' + dots() + '<span>' + (t.remote ? '다른 기기' : '다른 창') + '에서 보낸 말이에요 · 답하는 중이에요</span></div></div>';
     if (t.st === 'queue') return '<div class="jv-qinfo"><span>순서 기다리는 중 · 앞 답이 끝나면 보내져요</span><button type="button" class="jv-qb" data-act="qedit" data-id="' + esc(t.id) + '">고치기</button><button type="button" class="jv-qb" data-act="qdel" data-id="' + esc(t.id) + '">지우기</button></div>';
     if (t.kind === 'order' && t.st === 'done' && t.card) return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j">' + (t.a ? '<div class="jv-tx">' + fmt(t.a) + '</div>' : '') + cardHtml(t) + '</div>';
     if (t.kind === 'gen' && t.st === 'wait') return '<span class="jv-av" aria-hidden="true"></span><div class="jv-b j">' + genProgHtml(t) + '</div>';
@@ -692,7 +715,7 @@
     if (EASY !== 'on' || !S.work || activeTurn() || queued().length) return false;
     if (now() - (S.work.ts || 0) < EASY_IDLE_MS) return false;
     var last = S.turns[S.turns.length - 1];
-    S.ended = { work: S.work, after: last ? last.id : null }; S.work = null; save(true);
+    S.ended = { work: S.work, after: last ? last.id : null }; S.work = null; skipWork(); save(true);
     paintWork(); if (el.log) renderLog();
     return true;
   }
@@ -925,6 +948,7 @@
   }
   function dropQ(t) {                                                      // 줄의 말 하나를 뺀다(서버에 간 적이 없어 ack 가 필요 없다)
     var i = S.turns.indexOf(t); if (i >= 0) S.turns.splice(i, 1);
+    if (SY) SY.drop(t.id);
     if (X && t.speak && X.onDrop) { try { X.onDrop(t); } catch (e) {} }
   }
   /* O-1322 문서 작업: 올린 파일이 있거나 문서 작업을 이어 가는 중이면 이 턴은 op='work'(대화 기억 없이 문서 도구로 처리) */
@@ -948,12 +972,15 @@
     }, Promise.resolve()).then(function () { return out; });
   }
   function submit(t) {
-    t.st = 'send';
+    t.st = 'send'; if (SY) t.win = SY.win;
+    if (FLY[t.id]) return;
     var nf = !!(t.files && t.files.length), stage = 'upload';
     if (nf && !PEND[t.id]) { t.st = 'err'; t.code = 'upload_lost'; save(true); paintTurn(t); paintAll(); return; }     // 앱이 다시 켜져 파일이 폰 메모리에 없다
     if (EASY === 'on' && nf && (S.work || S.ended)) {                      // 새 파일을 보내면 앞 파일 이어 하기는 여기서 끝(취소·실패해도 앞 파일로 가지 않게). 성공하면 succeedWork 가 새 것을 채운다
-      var hadEnd = !!S.ended; S.work = null; S.ended = null; save(true); paintWork(); if (hadEnd) renderLog();
+      var hadEnd = !!S.ended; skipWork(); S.work = null; S.ended = null; save(true); paintWork(); if (hadEnd) renderLog();
     }
+    FLY[t.id] = 1;
+    var land = function () { delete FLY[t.id]; };
     (nf ? uploadFor(t) : Promise.resolve([])).then(function (keys) {
       if (t.st !== 'send') return null;                            // 올리는 중에 [취소] 를 눌렀으면 보내지 않는다
       stage = 'send';
@@ -961,7 +988,7 @@
     }).then(function () {
       if (t.st !== 'send') { stopWork(t); if (stage === 'send') queueAck(t.id); return; }    // 보내는 사이에 취소: PC 를 멈추고 줄을 지운다
       t.st = 'wait'; t.sentAt = now(); t.live = now(); t.prog = ''; save(true); paintTurn(t); paintTop(); schedulePoll(300);
-    }).catch(function (e) {
+    }).then(land, function (e) { land(); throw e; }).catch(function (e) {
       if (t.st !== 'send') return;
       t.st = 'err'; t.code = (e && e.badpass) ? 'bad_sender' : ((e && e.notready) ? 'notready' : ((nf && stage === 'upload') ? 'upload_fail' : 'offline')); save(true); paintTurn(t); paintAll();
       if (QUEUE === 'on' && queued().length) { S.qhold = S.qhold || 'err'; save(true); paintQ(); paintTop(); }     // 줄에서 보내다 끊겨도 뒤에 선 말이 조용히 기다리지 않게 멈추고 물어본다
@@ -1006,10 +1033,17 @@
     delete PEND[t.id]; paintWork();
   }
   /* O-1353 다른 기기에서 하던 문서 작업을 여기서도 이어 말할 수 있게(작업 번호는 컴퓨터가 갖고 있다) */
+  /* [그만]·시간 지남·새 파일로 끝낸 문서 작업은 다른 기기 결과를 보고 되살리지 않는다 */
+  function skipWork() {
+    if (!SY) return;
+    var ids = S.workSkip || [];
+    S.turns.forEach(function (t) { if (t.op === 'work' && ids.indexOf(t.id) < 0) ids.push(t.id); });
+    S.workSkip = ids.slice(-60); S.workEndAt = now();
+  }
   function adoptWork() {
     if (ATTACH !== 'on') return;
     var t = S.turns[S.turns.length - 1];
-    if (!t || !t.remote || t.st !== 'done' || t.op !== 'work' || now() - (t.ts || 0) > workTtl() || (S.work && (S.work.ts || 0) >= t.ts)) return;
+    if (!t || !t.remote || (S.workSkip && S.workSkip.indexOf(t.id) >= 0) || t.st !== 'done' || t.op !== 'work' || now() - (t.ts || 0) > workTtl() || (S.work && (S.work.ts || 0) >= t.ts)) return;
     S.work = { ctx: workCtxFrom(t.work) || { candidates: [], last_file: null }, ts: t.ts, name: (t.atts && t.atts[0] && t.atts[0].name) || '' };
     S.ended = null; save(true); paintWork();
   }
@@ -1101,7 +1135,7 @@
   function pollTick() {
     pollT = 0;
     var t = null, i;
-    for (i = S.turns.length - 1; i >= 0; i--) if (S.turns[i].st === 'wait' && !S.turns[i].remote) { t = S.turns[i]; break; }
+    for (i = S.turns.length - 1; i >= 0; i--) if (S.turns[i].st === 'wait' && !S.turns[i].remote && !foreign(S.turns[i])) { t = S.turns[i]; break; }
     if (!t) return;
     var tid = t.id;
     bridge().poll(t.id, t.tok).then(function (res) { applyRes(t, res); }, function () {
@@ -1344,7 +1378,7 @@
   function resume() {
     var changed = false;
     S.turns.forEach(function (t) {
-      if (t.remote) return;
+      if (t.remote || foreign(t)) return;
       if (t.st === 'send') {                                   // 보내던 중에 앱이 닫혔다 — 서버가 받았는지 모른다
         if (now() - t.ts < 300000) { submit(t); }
         else { t.st = 'err'; t.code = 'offline'; changed = true; }
@@ -1454,7 +1488,7 @@
         }
         fi.addEventListener('change', function () { addFiles(fi.files); fi.value = ''; });
         cp.addEventListener('click', function (ev) { var b = ev.target.closest ? ev.target.closest('button[data-rm]') : null; if (!b) return; dropThumb(ATT.splice(Number(b.getAttribute('data-rm')), 1)[0]); paintChips(); });
-        wk.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('[data-wend]')) { S.work = null; S.ended = null; save(true); paintWork(); toast(EASY === 'on' ? '이어 하기를 끝냈어요.' : '문서 작업을 끝냈어요. 이제 그냥 대화해요.'); } });
+        wk.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('[data-wend]')) { skipWork(); S.work = null; S.ended = null; save(true); paintWork(); toast(EASY === 'on' ? '이어 하기를 끝냈어요.' : '문서 작업을 끝냈어요. 이제 그냥 대화해요.'); } });
         global.SmartAttach = global.SmartAttach || {};
         global.SmartAttach.jarvis = function (files) { addFiles(files); };         // 폰 네이티브 입력 바의 [＋](native-input.js)
         paintWork();
@@ -1529,7 +1563,7 @@
         SY.init({ S: S, isOpen: isOpen, bridge: bridge, uuid: uuid, parseRes: parseRes, toast: toast, ack: queueAck,
                   ready: function () { return !!(ctx && ctx.getPass && ctx.getPass() && bridge() && bridge().sendJarvis && bridge().poll); },
                   busy: function () { return !!activeTurn() || queued().length > 0; },
-                  changed: function (ch) { save(true); adoptWork(); if (ch) { var st = atBottom(); renderLog(); paintAll(); if (st && isOpen()) toBottom(); } else paintTop(); } });
+                  wins: claimTurns, changed: function (ch) { save(true); adoptWork(); if (ch) { var st = atBottom(); renderLog(); paintAll(); if (st && isOpen()) toBottom(); } else paintTop(); } });
         save(true);
         global.addEventListener('storage', function (ev) { if (ev.key !== KEY || !ev.newValue) return; try { var d = JSON.parse(ev.newValue); lastW = d.w || lastW; if (SY.absorb(d)) { renderLog(); paintAll(); } } catch (e) {} });
         if (global.matchMedia && global.matchMedia('(pointer: fine)').matches) {          // 컴퓨터 화면에만 늘 보이는 [끄기](폰은 메뉴 안)
