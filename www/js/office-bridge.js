@@ -863,6 +863,7 @@
     if (o.watch) meta.watch = true;
     if (o.targetId) meta.target_id = o.targetId;
     if (o.files && o.files.length) meta.files = o.files;          // O-1301: [{key,name}] — 먼저 uploadCredit 으로 올린 것
+    if (o.act) { meta.act = String(o.act).slice(0, 20); meta.aid = String(o.aid || '').slice(0, 64); }     // O-1351: 화면 단추(op='act')
     return _insertRow({ id: o.id, title: '크레딧', status: 'pending', kind: 'credit', note: o.note == null ? '' : o.note, client_token: o.token, meta: meta });
   }
 

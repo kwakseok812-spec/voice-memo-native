@@ -102,3 +102,22 @@ html[data-style="light"] #creditView .cr-retry{color:var(--cr-deep); border-colo
 html[data-fs] #creditView .cr-b{font-size:calc(16px * var(--fsx))}
 /* 홈 칸 */
 #btnCreditChat .ic.amber{background:linear-gradient(135deg,#F59E0B,#B45309); color:#fff}
+
+/* O-1351 「PC·홈페이지」 판과 홈페이지 확인 카드 */
+#creditView .cr-b.cr-pc{width:100%; max-width:100%; white-space:normal; overflow-wrap:anywhere}
+#creditView .cr-pc h3{font-size:14px; margin:10px 0 2px}
+#creditView .cr-pc ul{margin:4px 0; padding-left:18px}
+#creditView .cr-pc .sub{font-size:12.5px; color:var(--muted); margin:3px 0}
+#creditView .cr-pc .bad{font-weight:800; color:var(--cr-a); margin:4px 0}
+#creditView .cr-pc .big{font-size:18px; font-weight:900; color:var(--cr-a); margin:8px 0 4px}
+html[data-style="light"] #creditView .cr-pc .bad, html[data-style="light"] #creditView .cr-pc .big{color:var(--cr-deep)}
+#creditView .cr-pc .cr-hpc{border:1px solid var(--cr-a); border-radius:14px; padding:10px; margin-bottom:12px}
+#creditView .cr-pc .pair{display:flex; gap:7px; margin:4px 0 8px}
+#creditView .cr-pc figure{margin:0; flex:1 1 0; min-width:0; max-height:330px; overflow-y:auto; border:1px solid var(--cr-line); border-radius:9px}
+#creditView .cr-pc figcaption{font-size:12px; font-weight:700; color:var(--muted); padding:2px 6px}
+#creditView .cr-pc img{display:block; width:100%}
+#creditView .cr-pc .btns{display:flex; flex-wrap:wrap; gap:7px; margin-top:6px}
+#creditView .cr-pbtn{border:1px solid var(--cr-a); background:transparent; color:var(--text); border-radius:12px; padding:8px 14px; min-height:40px; font:inherit; font-size:14px; font-weight:800}
+#creditView .cr-pbtn.go{background:linear-gradient(135deg,var(--cr-me1),var(--cr-me2)); border-color:transparent; color:#fff; min-width:110px}
+#creditView .cr-pbtn:active:not(:disabled){transform:scale(.96)}
+#creditView .cr-pbtn:disabled{opacity:.55}

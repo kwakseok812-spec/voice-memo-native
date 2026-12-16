@@ -153,7 +153,7 @@
   function sigOf(t) { return (t.late ? 1 : 0) + '' + (t.stopping ? 1 : 0) + (t.prog ? 1 : 0); }
   function lastDone() { for (var i = S.turns.length - 1; i >= 0; i--) if (S.turns[i].st === 'done') return S.turns[i]; return null; }
   function docsOn() { return ST.room ? !!ST.room.docs : !!S.docs; }   // PC 상태를 아직 못 받았으면 지난번에 알던 값
-  function progText(p) { return ({ received: '받았어요 · 생각하는 중…', queued: '순서를 기다리는 중…', read: '파일 읽는 중…', find: '파일 찾는 중…', search: '웹에서 찾는 중…', write: '파일 만드는 중…', send: '앱으로 보내는 중…', retry: '잠시 뒤 다시 시도하는 중…', summarizing: '정리하는 중…', thinking: '생각하는 중…', gen: '그림 주문 넣는 중…', edit: '파일 고치는 중…', move: '파일 옮기는 중…', offer: '받을 파일 준비하는 중…', attach: '첨부 읽는 중…', late: '마무리하는 중…' })[p] || '생각하는 중…'; }
+  function progText(p) { return ({ hpfind: '홈페이지에서 찾는 중…', hpedit: '홈페이지 고치는 중… (아직 안 올림)', hpcard: '확인 카드 만드는 중… (1분쯤)', pc: '1랩·자비스 확인하는 중…', received: '받았어요 · 생각하는 중…', queued: '순서를 기다리는 중…', read: '파일 읽는 중…', find: '파일 찾는 중…', search: '웹에서 찾는 중…', write: '파일 만드는 중…', send: '앱으로 보내는 중…', retry: '잠시 뒤 다시 시도하는 중…', summarizing: '정리하는 중…', thinking: '생각하는 중…', gen: '그림 주문 넣는 중…', edit: '파일 고치는 중…', move: '파일 옮기는 중…', offer: '받을 파일 준비하는 중…', attach: '첨부 읽는 중…', late: '마무리하는 중…' })[p] || '생각하는 중…'; }
   function renderLog() {
     if (!S.turns.length) { el.log.innerHTML = '<div class="cr-empty"><span class="cr-orb" aria-hidden="true"></span><b>' + esc(NAME) + '</b><span>글·워드·발표·엑셀을 만들거나 파일을 읽어 드려요. 구독 사용량은 쓰지 않아요.</span></div>'; return; }
     el.log.innerHTML = S.turns.map(function (t) { return '<div class="cr-turn" data-t="' + esc(t.id) + '">' + bubble(t) + '</div>'; }).join('');
@@ -304,6 +304,7 @@
     t.outs = Array.isArray(sj.outs) ? sj.outs.slice(0, 5) : []; delete PEND[t.id];
     if (isObj(sj.usage)) { S.usage = sj.usage; if (ST.room) ST.room.usage = sj.usage; }
     save(); paintTurn(t); paintTop(); toBottom(); queueAck(t.id);
+    if (sj.panel && global.CreditPc) global.CreditPc.open();      // O-1351: 확인 카드·단추가 있는 답
   }
   function applyRes(t, res) {
     var r = parseRes(res);
@@ -375,7 +376,7 @@
     bridge().sendCredit({ id: uuid(), token: uuid(), op: 'cancel', targetId: t.id, note: '' }).catch(function () { t.stopping = false; paintTurn(t); say('멈추기 신호를 보내지 못했어요. 연결을 확인해 주세요.'); });
   }
   var RC = [];     // 「최근 파일」 목록(화면에만 잠깐, 저장하지 않음)
-  function rpc(op, tmo) {
+  function rpc(op, tmo, extra) {
     return new Promise(function (resolve) {
       var id = uuid(), tok = uuid(), t0 = now();
       function look() {
@@ -386,7 +387,9 @@
           setTimeout(look, 1200);
         }, function () { if (now() - t0 > tmo) return resolve(null); setTimeout(look, 2000); });
       }
-      bridge().sendCredit({ id: id, token: tok, op: op, watch: true, note: '' }).then(look).catch(function () { resolve(null); });
+      var o = { id: id, token: tok, op: op, watch: true, note: '' };
+      for (var k in (extra || {})) o[k] = extra[k];                     // O-1351: act·aid·conv
+      bridge().sendCredit(o).then(look).catch(function () { resolve(null); });
     });
   }
   function showRecent() {
@@ -432,6 +435,13 @@
     S.turns.forEach(function (t) { if (t.st === 'send' && now() - t.ts > 300000) { t.st = 'err'; t.code = 'offline'; } });
     inited = true;
     applyName();
+    var pcb = $('crPc');                                             // O-1351: 「PC·홈페이지」
+    if (global.CreditPc && pcb) {
+      global.CreditPc.init({ log: el.log, rpc: rpc, bottom: toBottom, conv: function () { return S.conv; },
+        ready: function () { if (ctx && ctx.getPass && ctx.getPass()) { if (!S.turns.length) el.log.innerHTML = ''; return true; } try { ctx.askPass && ctx.askPass(NAME + '를 쓰려면 연동 암호가 필요해요'); } catch (e) {} return false; },
+        keep: function (q, a) { S.turns.push({ id: uuid(), tok: uuid(), q: q, a: a, st: 'done', ts: now(), model: S.model }); save(); renderLog(); toBottom(); } });
+      pcb.addEventListener('click', function () { if (!active()) global.CreditPc.open(); });
+    } else if (pcb) pcb.style.display = 'none';
     if (c && c.fit === 'on' && global.RoomFit && global.RoomFit.isActive && global.RoomFit.isActive()) {          // O-1322(v10.76): 좁은 폰 화면 — 위에 붙어 다니는 크레딧 띠를 내려 읽을 땐 접는다
       el.band.classList.add('rf-top');
       global.RoomFit.attach({ root: root, top: el.band, onKb: function () { setTimeout(global.RoomFit.toBottom, 60); }, onNi: function (on) { if (on) { setTimeout(global.RoomFit.toBottom, 90); setTimeout(global.RoomFit.toBottom, 380); } } });
