@@ -864,6 +864,12 @@
     if (o.targetId) meta.target_id = o.targetId;
     if (o.files && o.files.length) meta.files = o.files;          // O-1301: [{key,name}] — 먼저 uploadCredit 으로 올린 것
     if (o.act) { meta.act = String(o.act).slice(0, 20); meta.aid = String(o.aid || '').slice(0, 64); }     // O-1351: 화면 단추(op='act')
+    // O-1358: 폰·PC 대화 함께 보기
+    if (o.after != null) meta.after = String(o.after).slice(0, 64);
+    if (o.dev) meta.dev = String(o.dev).slice(0, 8);
+    if (o.since != null) meta.since = o.since | 0;
+    if (o.sid) meta.sid = String(o.sid).slice(0, 40);
+    if (o.idx != null) meta.idx = o.idx | 0;
     return _insertRow({ id: o.id, title: '크레딧', status: 'pending', kind: 'credit', note: o.note == null ? '' : o.note, client_token: o.token, meta: meta });
   }
 

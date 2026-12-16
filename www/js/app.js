@@ -10968,9 +10968,13 @@
    *   스위치 CREDIT_ROOM: 'on' = 칸이 보이고 열린다 · 'off' = 칸이 보이지 않는다(v10.66 과 똑같다). 이번 판은 글 채팅만(파일·사진·잔액 표시는 다음 판).
    *   서버 줄 kind='credit'(연동 암호 확인 RPC) · PC 응답기 credit_responder.py 가 없거나 쉬면 방 안에 「PC 상태」로 보인다. 되돌리는 길: 'off' 로 새 번호 재배포. */
   var CREDIT_ROOM = 'on';
+  /* O-1358 스위치 CREDIT_SYNC: 'on' = 리저브 대화를 1호관 컴퓨터에 보관해 폰·컴퓨터가 같이 본다(js/credit-sync.js · [지난 대화]) · 'off' = 예전처럼 이 기기에만.
+     CREDIT_DEEPLINK: 주소에 ?open=reserve 가 붙어 있으면(1호관 바탕화면 「리저브」 아이콘) 바로 리저브 방을 연다. */
+  var CREDIT_SYNC = 'on';
+  var CREDIT_DEEPLINK = 'on';
   if (CREDIT_ROOM !== 'off' && window.CreditChat && $('creditView') && $('chatModeSeg')) {
     try {
-      CreditChat.init({ toast: toast, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); }, openScreen: function () { openScreen($('creditView')); }, download: function (u, n, o) { downloadAttachment(u, n, o); }, fit: ROOM_FIT });   // O-1325 v10.77: 세 번째 값 = 문서는 앱 뷰어로(채팅 [⬇ 다운로드]와 같은 길) · 뒤로 = 리저브 방
+      CreditChat.init({ sync: CREDIT_SYNC, toast: toast, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); }, openScreen: function () { openScreen($('creditView')); }, download: function (u, n, o) { downloadAttachment(u, n, o); }, fit: ROOM_FIT });   // O-1325 v10.77: 세 번째 값 = 문서는 앱 뷰어로(채팅 [⬇ 다운로드]와 같은 길) · 뒤로 = 리저브 방
       // O-1321 v10.71: 홈 칸 대신 케이 채팅·크레딧 방 머리의 [케이 | 크레딧] 스위치(같은 화면 자리에서 바뀐다 — 뒤로 = 홈)
       $('chatModeSeg').style.display = '';
       $('chatModeSeg').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-mode="credit"]'); if (b) CreditChat.open(); });
@@ -10987,6 +10991,9 @@
   }
   if (JARVIS_DEEPLINK !== 'off' && JARVIS_CHAT !== 'off' && window.JarvisChat && /[?&]open=jarvis(&|$)/.test(location.search)) {
     setTimeout(function () { try { document.title = '자비스'; JarvisChat.open(); if (!getSyncPass()) showSyncGate(true, '연동 암호를 한 번 넣어 주십시오.'); } catch (e) {} }, 300);
+  }
+  if (CREDIT_DEEPLINK !== 'off' && CREDIT_ROOM !== 'off' && window.CreditChat && $('creditView') && /[?&]open=reserve(&|$)/.test(location.search)) {
+    setTimeout(function () { try { document.title = '리저브'; CreditChat.open(); if (!getSyncPass()) showSyncGate(true, '연동 암호를 한 번 넣어 주십시오.'); } catch (e) {} }, 300);
   }
 
   /* ---- 업무 앱·규정 도우미(v9.76): 화면 열기/연결(로직은 hub-apps.js) ----

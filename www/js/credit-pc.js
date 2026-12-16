@@ -104,7 +104,7 @@
       if (!r) return back('PC 응답을 못 받았어요. 처리됐는지 「새로 보기」로 확인해 주세요.');
       var msg = r.text || (r.sj && r.sj.human) || r.msg || '처리하지 못했어요.';
       if (r.code) return back(msg);
-      if (act === 'hp_deploy' || act === 'hp_undo') { env.keep(act === 'hp_deploy' ? '(올려 단추)' : '(되돌리기 단추)', msg); box = null; return; }
+      if (act === 'hp_deploy' || act === 'hp_undo') { env.keep(act === 'hp_deploy' ? '(올려 단추)' : '(되돌리기 단추)', msg, r.rid); box = null; return; }
       say(msg, false);
       if ((act === 'hp_preview' || act === 'jarvis_on' || act === 'jarvis_off')) setTimeout(open, 1200);
     });

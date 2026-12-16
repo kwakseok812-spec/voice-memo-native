@@ -121,3 +121,27 @@ html[data-style="light"] #creditView .cr-pc .bad, html[data-style="light"] #cred
 #creditView .cr-pbtn.go{background:linear-gradient(135deg,var(--cr-me1),var(--cr-me2)); border-color:transparent; color:#fff; min-width:110px}
 #creditView .cr-pbtn:active:not(:disabled){transform:scale(.96)}
 #creditView .cr-pbtn:disabled{opacity:.55}
+
+/* ---- O-1358 폰·PC 대화 함께 보기 ---- */
+#creditView .cr-dev{align-self:flex-end; margin:0 6px 3px 0; font-size:11px; font-weight:700; color:var(--muted); flex:none}
+#creditView .cr-band.sy{flex-wrap:wrap; justify-content:flex-end; row-gap:0; padding-bottom:5px}
+#creditView .cr-band.sy .cr-bandmain{flex:1 0 100%}
+@media (min-width:640px){ #creditView .cr-band.sy{flex-wrap:nowrap; padding-bottom:2px} #creditView .cr-band.sy .cr-bandmain{flex:1 1 0} }
+.cr-sheet{position:fixed; inset:0; z-index:9000; display:flex; align-items:flex-end; justify-content:center}
+.cr-sheet .cr-sh-bg{position:absolute; inset:0; background:rgba(16,10,2,.6)}
+.cr-sheet .cr-sh-box{position:relative; width:100%; max-width:520px; max-height:80vh; display:flex; flex-direction:column; padding:18px 18px calc(18px + env(safe-area-inset-bottom)); border-radius:22px 22px 0 0;
+  background:#2A1B07; color:#FFF4DF; border:1px solid rgba(251,191,36,.3); box-shadow:0 -10px 30px rgba(0,0,0,.4); animation:crIn .2s ease-out}
+html[data-style="light"] .cr-sheet .cr-sh-box{background:#FFFFFF; color:#3B2606; border-color:rgba(180,83,9,.25)}
+.cr-sheet .cr-sh-t{font-size:18px; font-weight:800; margin-bottom:8px}
+.cr-sheet .cr-sh-d{font-size:14.5px; line-height:1.5; opacity:.85; margin-bottom:12px}
+.cr-sheet .cr-sh-list{overflow-y:auto; min-height:0}
+.cr-sheet .cr-sh-row{display:flex; gap:6px; margin-bottom:8px}
+.cr-sheet .cr-sh-conv{flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:2px; text-align:left; padding:11px 14px; border-radius:14px; border:1.5px solid rgba(245,158,11,.4); background:rgba(245,158,11,.1); color:inherit; font:inherit}
+.cr-sheet .cr-sh-conv b{font-size:15.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.cr-sheet .cr-sh-conv span{font-size:12.5px; opacity:.8}
+.cr-sheet .cr-sh-x{flex:none; width:44px; border:0; border-radius:14px; background:transparent; color:inherit; font-size:22px; opacity:.7}
+.cr-sheet .cr-sh-a{display:flex; gap:8px; flex-wrap:wrap; margin-top:6px}
+.cr-sheet .cr-sh-btn{border:1px solid rgba(245,158,11,.45); background:rgba(245,158,11,.1); color:inherit; font:inherit; font-weight:700; font-size:15px; min-height:46px; padding:0 16px; border-radius:13px}
+.cr-sheet .cr-sh-btn.main{background:linear-gradient(135deg,#D97706,#B45309); color:#fff; border-color:transparent}
+.cr-sheet .cr-sh-conv:active, .cr-sheet .cr-sh-btn:active{transform:scale(.98)}
+@media (prefers-reduced-motion: reduce){ .cr-sheet, .cr-sheet *{animation:none !important; transition:none !important} }
