@@ -801,6 +801,11 @@
     if (o.vid != null && isFinite(Number(o.vid))) meta.vid = Number(o.vid);   // O-1282 자비스 목소리 고르기(번호만 — 글자 없음)
     if (o.watch) meta.watch = true;
     if (o.targetId) meta.target_id = o.targetId;
+    if (o.conv) meta.conv = o.conv;                                // O-1353 대화 번호(글 아님)
+    if (o.dev) meta.dev = o.dev;
+    if (o.act) meta.act = o.act;                                   // O-1353 op='history'
+    if (o.since) meta.since = o.since;
+    if (o.sid) meta.sid = o.sid;
     if (o.files && o.files.length) meta.files = o.files;           // O-1322 문서 올리기: [{key,ext,name,size,mime}] — 먼저 uploadJarvis 로 올린 것(op='work')
     return _insertRow({ id: o.id, title: '자비스', status: 'pending', kind: 'jarvis', note: o.note == null ? '' : o.note, client_token: o.token, meta: meta });
   }

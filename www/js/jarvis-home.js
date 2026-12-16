@@ -13,7 +13,7 @@
   function load() { try { var d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && Array.isArray(d.ids)) return d.ids; } catch (e) {} return null; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify({ ids: seen.slice(-300) })); } catch (e) {} }
   function turns() { try { var s = w.JarvisChat && JarvisChat._s && JarvisChat._s(); return (s && s.turns) || []; } catch (e) { return []; } }
-  function done() { return turns().filter(function (t) { return t && t.id && t.st === 'done'; }); }
+  function done() { return turns().filter(function (t) { return t && t.id && t.st === 'done' && !(t.remote && Date.now() - (t.ts || 0) > 1800000); }); }     // O-1353: 다른 기기에서 옮겨 온 지난 답은 「안 읽은 답」으로 세지 않는다
   function isOpen() { try { return !!(w.JarvisChat && JarvisChat.isOpen && JarvisChat.isOpen()); } catch (e) { return false; } }
   function calm() { try { return !!(w.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return true; } }
 

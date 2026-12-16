@@ -94,3 +94,14 @@ html[data-fs] #jarvisView .jv-ended{font-size:calc(13px * var(--fsx))}
 html.ni-open #jarvisView .jv-tasks{display:none}
 @media (prefers-reduced-motion: reduce){ #jarvisView .jv-tasks button{animation:none; transition:none} #jarvisView .jv-tasks button:active{transform:none} }
 #jarvisView[data-calm="1"] .jv-tasks button{animation:none}
+
+/* O-1353 대화 함께 보기 — [끄기](컴퓨터 화면) · 지난 대화 목록 */
+#jarvisView .jv-off{flex:none; margin-left:8px}
+html #jarvisView.jv-ux .jv-mrow .jv-new.jv-off{margin-left:0}
+#jarvisView .jv-off[hidden]{display:none}
+.jv-sheet .jv-convs{max-height:60vh; overflow-y:auto}
+.jv-sheet .jv-conv{display:flex; gap:8px; align-items:stretch; flex:none}
+.jv-sheet .jv-conv > button:first-child{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:3px; padding-top:8px; padding-bottom:8px}
+.jv-sheet .jv-conv b{display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:15px}
+.jv-sheet .jv-conv span{font-size:12.5px; font-weight:600; opacity:.75}
+.jv-sheet .jv-conv .del{flex:none; font-size:13px; padding:0 12px; text-align:center}
