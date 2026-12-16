@@ -121,6 +121,9 @@
   html:not([data-pc="off"]):not([data-pcwide="off"]) #payView #payBody{max-width:1200px;margin:0 auto}
   html:not([data-pc="off"]):not([data-pcwide="off"]) #payView .pychart{max-width:900px;margin-left:auto;margin-right:auto}
   html:not([data-pc="off"]):not([data-pcwide="off"]) #rcbWrap .rcb-body{max-width:1200px}
+  /* 9. 긴 본문 팝업(폰에서 보낸 기록의 회의록 본문: #mDocBtns 가 있는 창만)과 회의록 상세의 「맞춤 정리본」 칸. 작은 확인창·선택창은 그대로 */
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #modal .modal-box:has(#mDocBtns){max-width:900px}
+  html:not([data-pc="off"]):not([data-pcwide="off"]) #meetingsDetail .mo{max-width:none}
 }
 
 /* 창이 충분히 넓을 때만 2단 (문서 · 케이 꾸미기 · 건강 입력 · PC 상태) */
