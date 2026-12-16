@@ -287,6 +287,12 @@
   // (O-0545) app.js 가 쓰는 입구: ⋯ → 「↩ 답장」을 고르면 입력 바를 바로 연다 · 답장이 바뀌면(보냄·실패로 되돌림) 인용 줄을 맞춘다
   global.SmartNativeInput = {
     open: function (target) { openFor(target || 'chat'); return true; },
+    // O-1360: 자비스 방에서 파일을 붙여 보낼 때 입력 바를 먼저 닫는다. 웹 줄을 바로 되살려, 보낸 말이 처음부터 마지막 자리에 놓이게 한다(닫힘 알림이 늦게 와도 튀지 않게).
+    close: function (target) {
+      if (current !== target) return;
+      restoreWebBar();
+      try { var pr = NI.close(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+    },
     quoteSync: function () {
       if (current !== 'chat' || !hasNativeQuote()) return;
       try { var pr = NI.setQuote({ quote: replyQuote() }); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}

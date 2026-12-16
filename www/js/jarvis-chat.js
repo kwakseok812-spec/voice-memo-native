@@ -937,6 +937,7 @@
     var h = buildHistory(S.turns, S.cutId); t.hist = h.ids;
     S.turns.push(t); save(true);
     el.input.value = ''; grow();
+    if (files.length && global.SmartNativeInput && SmartNativeInput.close) { try { SmartNativeInput.close('jarvis'); } catch (e) {} }   // O-1360: 파일을 보내면 입력 바·키보드를 내린다(화면이 두 번 바뀌며 말풍선이 튀던 것)
     renderLog(); paintAll(); toBottom();
     submit(t);
     return true;

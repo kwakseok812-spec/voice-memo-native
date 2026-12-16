@@ -17,6 +17,9 @@ html.room-fit:not(.ni-open) #jarvisView, html.room-fit:not(.ni-open) #creditView
  *    입력 바·키보드가 대화 맨 아래를 덮으므로 위쪽 띠는 숨기고, 아래에 여백을 줘서 가장 최근 대화가 덮이지 않게 한다 */
 html.room-fit.ni-open #jarvisView .jv-top{display:none}
 html.room-fit.ni-open #jarvisView{padding-bottom:var(--ni-pad, 300px)}
+/* O-1360 자비스 방: 숨긴 웹 입력 줄(visibility:hidden)은 자리를 차지하지 않게 뺀다. 여백(--ni-pad)이 이미 입력 바+키보드 몫인데 그 위에 웹 줄 높이가 더해져
+ * 보낸 말이 화면 위쪽에 떴다가, 입력 바가 닫히는 순간 중간으로 튀었다. display:none 이 아니라 absolute 인 것은 입력칸 높이 계산(grow)이 0 이 되지 않게. */
+html.room-fit.ni-open #jarvisView .chatbar{position:absolute; left:0; right:0; bottom:0}
 html.room-fit.ni-open #creditView{padding-bottom:var(--ni-pad, 300px)}   /* 크레딧 방도 네이티브 입력 바를 쓰므로(main 10.74) 같은 여백 */
 
 html.room-fit #jarvisView{--jv-top-bg:#051E24}
