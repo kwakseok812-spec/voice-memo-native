@@ -811,10 +811,10 @@
   }
   // O-1322 자비스 문서 올리기: voice-audio 버킷 `{줄 id}/f{i}.{ext}` (케이 채팅 사진 `{id}/img_{i}.{ext}` 와 같은 저장 방식).
   //   PC 응답기가 받아 검사한 뒤 서버 원본을 바로 지운다. 표시 이름은 meta.files[].name 에만(저장 키는 영문·숫자).
-  function uploadJarvis(rid, i, blob, name) {
+  function uploadJarvis(rid, i, blob, name, part) {
     var m = /\.([A-Za-z0-9]{1,8})$/.exec(String(name || ''));
     var ext = m ? m[1].toLowerCase() : 'bin';
-    var key = rid + '/f' + i + '.' + ext;
+    var key = rid + '/f' + i + (part == null ? '' : '_p' + part) + '.' + ext;     // O-1367: 긴 녹음은 조각 번호를 붙인다
     var size = (blob && blob.size) || 0;
     return _withRetry(function () { return _storagePost(key, blob, 'application/octet-stream', { name: name, size: size, timeoutMs: _uploadTimeoutMs(size) }); }, _retriableUpload)
       .then(function () { return { key: key, ext: ext, name: String(name || ('file' + i + '.' + ext)), size: size, mime: (blob && blob.type) || '' }; });

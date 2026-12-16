@@ -96,7 +96,7 @@
     var P = global.JarvisPure, ext = P.extOf(f.name);
     if (SECRET[ext]) return f.name + ': 인증서·키 파일은 올리지 않아요.';
     if (att.some(function (a) { return a.oname === f.name && a.osize === f.size; })) return f.name + ': 이미 붙였어요.';
-    var why = P.attachProblem(f, [], MAX_MB);
+    var why = P.attachProblem(f, [], MAX_MB, true);
     if (why) return why;
     if (att.length + preparing >= P.attachMax()) return '한 번에 ' + P.attachMax() + '개까지만 붙일 수 있어요.';
     if (att.reduce(function (s, a) { return s + a.size; }, 0) + f.size > TOTAL_MB * 1048576) return f.name + ': 한 번에 올리는 크기가 ' + TOTAL_MB + 'MB 를 넘어요.';
