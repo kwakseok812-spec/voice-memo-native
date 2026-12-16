@@ -72,13 +72,23 @@
     S.turns.forEach(function (t) { take(t, S.conv); });
     return out;
   }
-  /* 화면에 보이는 마지막 답의 번호(알림 말 빼고) — 「응」이 최신 화면에서 온 것인지 PC 가 가른다 */
+  /* 화면에 보이는 마지막 끝난 말의 번호(알림 말 빼고) — 「응」이 최신 화면에서 온 것인지 PC 가 가른다.
+     실패로 끝난 말은 컴퓨터 기록에 있는 것만 센다(이 기기에서만 실패한 말은 컴퓨터가 모른다). */
   function lastDoneId(turns, except) {
-    for (var i = turns.length - 1; i >= 0; i--) { var t = turns[i]; if (t.st === 'done' && !t.kind && t.id !== except) return t.id; }
+    for (var i = turns.length - 1; i >= 0; i--) { var t = turns[i]; if ((t.st === 'done' || (t.st === 'err' && (t.sy || t.remote))) && !t.kind && t.id !== except) return t.id; }
     return '';
   }
 
-  var Pure = { mergeTurn: mergeTurn, mergeOuts: mergeOuts, applyPage: applyPage, unsynced: unsynced, lastDoneId: lastDoneId, wire: wire, byTime: byTime, newConvId: newConvId };
+  function onPc(t) { return !!(t.remote || t.sy || t.st === 'err'); }
+  /* 저장 공간이 모자랄 때 한 단계씩 덜어 낸다. 아직 컴퓨터에 안 올린 말은 건드리지 않는다. 더 덜 것이 없으면 false */
+  function shed(S) {
+    var keys = Object.keys(S.arch || {}).filter(function (k) { return S.arch[k].turns.every(onPc); });
+    if (keys.length) { keys.sort(function (a, b) { return (S.arch[a].ts || 0) - (S.arch[b].ts || 0); }); delete S.arch[keys[0]]; return true; }
+    for (var i = 0; i < S.turns.length - 10; i++) if (onPc(S.turns[i])) { S.turns.splice(i, 1); return true; }
+    return false;
+  }
+
+  var Pure = { shed: shed, mergeTurn: mergeTurn, mergeOuts: mergeOuts, applyPage: applyPage, unsynced: unsynced, lastDoneId: lastDoneId, wire: wire, byTime: byTime, newConvId: newConvId };
   global.CreditSyncPure = Pure;
   if (typeof module !== 'undefined' && module.exports) module.exports = Pure;
   if (!global.document) return;

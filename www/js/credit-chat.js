@@ -32,7 +32,13 @@
 
   /* ---- 저장 ---- */
   function load() { try { var d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (isObj(d) && Array.isArray(d.turns)) { S = d; S.acks = S.acks || []; S.model = S.model || 'sonnet'; } } catch (e) {} if (!S.conv) S.conv = uuid().replace(/-/g, '').slice(0, 16); }
-  function save() { try { S.turns = S.turns.slice(-MAXT); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { try { delete S.arch; S.arch = {}; localStorage.setItem(KEY, JSON.stringify(S)); } catch (e2) {} } }
+  function save() {
+    S.turns = S.turns.slice(-MAXT);
+    for (var n = 0; n < 200; n++) {
+      try { localStorage.setItem(KEY, JSON.stringify(S)); return; }
+      catch (e) { if (!(global.CreditSyncPure && global.CreditSyncPure.shed(S))) return; }   // O-1358: 컴퓨터에 있는 것만 덜고, 안 올린 말은 버리지 않는다
+    }
+  }
   /* ---- O-1358 폰·PC 대화 함께 보기 ---- */
   var SY = null;                                   // global.CreditSync(스위치 CREDIT_SYNC 가 켜져 있을 때)
   function syOn() { return !!(SY && SY.state() !== 'unsupported'); }
@@ -250,7 +256,8 @@
     uploadAll(t).then(function (keys) {
       stage = 'send';
       var o = { id: t.id, token: t.tok, op: 'ask', model: t.model, deep: !!t.deep, conv: t.conv || S.conv, note: t.q, files: keys, dev: myDev() };
-      if (SY) o.after = global.CreditSyncPure.lastDoneId(S.turns, t.id);     // O-1358: 옛 화면의 「응」이 승인이 되지 않게 PC 가 가른다
+      if (SY) o.after = t.after || global.CreditSyncPure.lastDoneId(S.turns, t.id);     // O-1358: 옛 화면의 「응」이 승인이 되지 않게 PC 가 가른다
+      delete t.after;
       return bridge().sendCredit(o);
     }).then(function () {
       t.st = 'wait'; t.sentAt = now(); t.live = true; t.prog = ''; save(); paintTurn(t); paintTop(); schedulePoll(400);
@@ -518,7 +525,11 @@
       var cb = e.target.closest && e.target.closest('[data-cont]'); if (cb) { if (!active()) ask('이어서 해 주세요', true); return; }
       var b = e.target.closest && e.target.closest('[data-retry]'); if (!b) return;
       var t = turnById(b.getAttribute('data-retry'));
-      if (t && !active()) { var old = t.id; if (SY && (t.sentAt || t.remote)) SY.removed(old); t.id = uuid(); if (PEND[old]) { PEND[t.id] = PEND[old]; delete PEND[old]; } t.tok = uuid(); t.ts = now(); t.a = ''; t.code = null; t.remote = 0; t.sy = 0; t.outs = []; t.dev = myDev(); t.conv = S.conv; if (SY) t.win = SY.win; submit(t); }
+      if (t && !active()) {
+        var seen = SY ? global.CreditSyncPure.lastDoneId(S.turns) : '';
+        // 컴퓨터가 아직 처리 중일 수 있는 말(응답 없음·시간 넘김)은 그대로 두고 새 말로 다시 보낸다 — 늦게 온 답이 그 자리에 남는다
+        if (SY && t.sentAt && (t.code === 'nopc' || t.code === 'timeout')) { var keepOld = t; t = JSON.parse(JSON.stringify(keepOld)); delete t.sentAt; S.turns.push(t); var wasKept = true; }
+        var old = t.id; if (SY && !wasKept && (t.sentAt || t.remote)) SY.removed(old); t.id = uuid(); if (SY && seen) t.after = seen; if (PEND[old]) { PEND[t.id] = PEND[old]; delete PEND[old]; } t.tok = uuid(); t.ts = now(); t.a = ''; t.code = null; t.remote = 0; t.sy = 0; t.outs = []; t.dev = myDev(); t.conv = S.conv; if (SY) t.win = SY.win; submit(t); }
     });
     document.addEventListener('visibilitychange', function () { if (!document.hidden && isOpen()) { statusTick(); if (active()) schedulePoll(0); flushAcks(); } });
     return true;
