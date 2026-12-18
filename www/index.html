@@ -743,11 +743,17 @@
          구독 사용량이 가득 차도 쓰는 방. PC 가 월 API 크레딧으로 답한다. 이번 판은 글 채팅만. 대화 사본은 이 폰 안에만 둔다. -->
     <section id="creditView" style="display:none;">
       <div class="subbar"><button class="back" data-back><svg><use href="#i-chev-l"/></svg>뒤로</button><span class="modeseg" id="crModeSeg" role="group" aria-label="답하는 방식"><button type="button" aria-pressed="false" data-mode="k">케이</button><button type="button" aria-pressed="true" data-mode="credit">리저브</button></span><span class="spacer end"></span></div>
+      <div class="cr-offbar" id="crOff" style="display:none;" role="status"><span>꺼져 있음 — 대표님이 끄셨어요. 켜면 바로 답해요.</span><button type="button" id="crOn">켜기</button></div>
+      <div id="crLog" class="cr-log" aria-live="polite"></div>
+      <div class="chatbar cr-bar">
+        <div class="cr-chips" id="crChips" style="display:none;"></div>
+        <div class="cr-tools"><div class="cr-seg" id="crSeg" role="group" aria-label="모델 고르기"><button type="button" data-m="haiku" aria-pressed="false"><b>Haiku</b><small>빠름</small></button><button type="button" data-m="sonnet" aria-pressed="true"><b>Sonnet</b><small>기본</small></button><button type="button" data-m="opus" aria-pressed="false"><b>Opus</b><small>꼼꼼</small></button></div><button type="button" class="cr-deep" id="crDeep" aria-pressed="false" style="display:none" title="이번 질문만 더 오래 생각해요(값이 더 들어요)"><b>깊게</b><small></small></button><button type="button" class="cr-recent" id="crRecent" title="최근 만든 파일">최근 파일</button></div>
       <div class="cr-band" id="crBand">
         <button type="button" class="cr-bandmain" id="crBandBtn" aria-expanded="false" title="누르면 자세히"><i class="cr-dot unk" id="crDot"></i><span id="crB1">PC에서 확인하는 중</span></button>
         <button type="button" class="cr-new" id="crPc">PC·홈페이지</button>
         <button type="button" class="cr-new" id="crPast" style="display:none;">지난 대화</button>
         <button type="button" class="cr-new" id="crNew">＋ 새 대화</button>
+        <button type="button" class="cr-new cr-pwr" id="crPwr" title="리저브 방 끄기">끄기</button>
       </div>
       <div class="cr-more" id="crMore" style="display:none;">
         <div class="cr-st" aria-live="polite"><span id="crStatusTx">PC 상태를 확인하는 중이에요</span></div>
@@ -756,10 +762,6 @@
         <div id="crMoreTx"></div>
         <div class="cr-note">구독 사용량은 쓰지 않아요 · 키·암호·인증서·계약서·급여명세서는 올리지 마세요</div>
       </div>
-      <div id="crLog" class="cr-log" aria-live="polite"></div>
-      <div class="chatbar cr-bar">
-        <div class="cr-chips" id="crChips" style="display:none;"></div>
-        <div class="cr-tools"><div class="cr-seg" id="crSeg" role="group" aria-label="모델 고르기"><button type="button" data-m="haiku" aria-pressed="false"><b>Haiku</b><small>빠름</small></button><button type="button" data-m="sonnet" aria-pressed="true"><b>Sonnet</b><small>기본</small></button><button type="button" data-m="opus" aria-pressed="false"><b>Opus</b><small>꼼꼼</small></button></div><button type="button" class="cr-deep" id="crDeep" aria-pressed="false" style="display:none" title="이번 질문만 더 오래 생각해요(값이 더 들어요)"><b>깊게</b><small></small></button><button type="button" class="cr-recent" id="crRecent" title="최근 만든 파일">최근 파일</button></div>
         <button type="button" id="crAdd" class="iconbtn chatattach" aria-label="파일·사진 붙이기" title="파일·사진 붙이기"><svg><use href="#i-plus"/></svg></button>
         <input type="file" id="crFile" multiple accept="*/*" style="display:none">
         <div class="input chatinput"><textarea id="crInput" rows="1" placeholder="리저브에게 물어보기"></textarea></div>

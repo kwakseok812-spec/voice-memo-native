@@ -800,6 +800,7 @@
     if (o.speak) meta.speak = 1;                                   // O-1282 말로 한 질문(PC 가 문장마다 목소리 조각을 만든다)
     if (o.vid != null && isFinite(Number(o.vid))) meta.vid = Number(o.vid);   // O-1282 자비스 목소리 고르기(번호만 — 글자 없음)
     if (o.watch) meta.watch = true;
+    if (typeof o.on === 'boolean') meta.on = o.on;                 // O-1396: 방 스위치(op='power')
     if (o.targetId) meta.target_id = o.targetId;
     if (o.conv) meta.conv = o.conv;                                // O-1353 대화 번호(글 아님)
     if (o.dev) meta.dev = o.dev;

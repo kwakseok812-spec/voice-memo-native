@@ -145,3 +145,15 @@ html[data-style="light"] .cr-sheet .cr-sh-box{background:#FFFFFF; color:#3B2606;
 .cr-sheet .cr-sh-btn.main{background:linear-gradient(135deg,#D97706,#B45309); color:#fff; border-color:transparent}
 .cr-sheet .cr-sh-conv:active, .cr-sheet .cr-sh-btn:active{transform:scale(.98)}
 @media (prefers-reduced-motion: reduce){ .cr-sheet, .cr-sheet *{animation:none !important; transition:none !important} }
+
+/* O-1396 v11.05: 남은 잔액·새 대화 칸을 모델 고르기 줄 아래(입력창 바로 위)로 옮김 + 방 켜기·끄기 스위치 */
+#creditView .cr-bar .cr-band{position:static; top:auto; flex:1 0 100%; width:100%; margin:0; padding:2px 6px 2px 10px; box-sizing:border-box; flex-wrap:wrap}
+#creditView .cr-bar .cr-band .cr-bandmain{flex:1 1 100%}
+#creditView .cr-bar .cr-band.sy{flex-wrap:wrap}
+#creditView .cr-bar .cr-more{flex:1 0 100%; width:100%; box-sizing:border-box}
+#creditView .cr-pwr{opacity:.75; font-size:12px}
+#creditView .cr-offbar{position:sticky; top:calc(var(--sat) + var(--rec-h, 0px) + 62px); z-index:19; display:flex; align-items:center; gap:10px; margin:0 -12px 6px; padding:10px 12px; background:#fff3d6; color:#8a4b00; border:1px solid #f0c060; border-radius:14px; font-size:14px; font-weight:800; line-height:1.35}
+#creditView .cr-offbar span{flex:1 1 0; min-width:0}
+#creditView .cr-offbar button{flex:none; min-height:44px; padding:0 22px; border-radius:12px; border:0; background:#8a4b00; color:#fff; font:inherit; font-weight:800}
+#creditView .cr-offbar button:disabled{opacity:.55}
+@media (prefers-color-scheme:dark){#creditView .cr-offbar{background:#4a3410; color:#ffd88a; border-color:#7a5a20} #creditView .cr-offbar button{background:#ffd88a; color:#3a2600}}

@@ -60,7 +60,7 @@
   }
   function errMap() { return {
     busy: '앞 질문에 답하는 중이에요. 잠시 뒤에 다시 보내 주세요.',
-    off: NAME + '가 쉬는 중이에요.', room_off: NAME + '가 지금 꺼져 있어요.',
+    off: NAME + '가 꺼져 있어요. 위의 「켜기」를 눌러 주세요.', room_off: NAME + '가 지금 꺼져 있어요.',
     timeout: '오래 기다려서 취소했어요. 다시 보내 보세요.', restarted: '연결이 잠깐 끊겼어요. 다시 보내 보세요.',
     bad_sender: '연동 암호가 맞지 않아요. 설정에서 다시 넣어 주세요.', offline: '인터넷이 끊겨서 보내지 못했어요. 연결을 확인하고 다시 보내 주세요.',
     notready: '연동 암호를 먼저 넣어 주세요.', nopc: 'PC가 응답하지 않아요. PC가 켜져 있는지 확인해 주세요.', internal: '처리 중 문제가 생겼어요. 다시 보내 보세요.',
@@ -73,7 +73,7 @@
     var st = String(room.state || '');
     if (st === 'ready') return { cls: 'ok', tx: NAME + '가 답할 준비가 됐어요' };
     if (st === 'busy') return { cls: 'busy', tx: '앞 질문에 답하는 중이에요' };
-    if (st === 'off') return { cls: 'off', tx: NAME + '가 쉬는 중이에요' };
+    if (st === 'off') return { cls: 'off', tx: NAME + '가 꺼져 있어요' };
     return { cls: 'off', tx: room.human || NAME + '가 꺼져 있어요' };
   }
   function fsize(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
@@ -235,6 +235,8 @@
     more.push('남은 금액은 어림이에요. 정확한 값은 Console(platform.claude.com)에서 확인하세요.');
     el.moreTx.innerHTML = more.map(esc).join('<br>');
     paintChipsModel();
+    var en = !(ST.room && ST.room.enabled === false);           // O-1396: 대표님 스위치. 못 받았거나 옛 PC 프로그램이면 켜진 것으로 본다
+    el.off.style.display = en ? 'none' : ''; el.pwr.style.display = en ? '' : 'none';
     var busy = !!active();
     el.send.setAttribute('aria-disabled', busy ? 'true' : 'false');
     el.recent.disabled = !!busy;
@@ -467,7 +469,7 @@
     if (inited) return true;
     ctx = c || {}; root = $('creditView'); if (!root) return false;
     el = { log: $('crLog'), input: $('crInput'), send: $('crSend'), dot: $('crDot'), stx: $('crStatusTx'), seg: $('crSeg'), hint: $('crHint'), newBtn: $('crNew'),
-      band: $('crBand'), bandBtn: $('crBandBtn'), b1: $('crB1'), b2: $('crB2'), more: $('crMore'), moreTx: $('crMoreTx'), add: $('crAdd'), file: $('crFile'), chips: $('crChips'), recent: $('crRecent'), deep: $('crDeep') };
+      band: $('crBand'), bandBtn: $('crBandBtn'), b1: $('crB1'), b2: $('crB2'), more: $('crMore'), moreTx: $('crMoreTx'), add: $('crAdd'), file: $('crFile'), chips: $('crChips'), recent: $('crRecent'), deep: $('crDeep'), off: $('crOff'), on: $('crOn'), pwr: $('crPwr') };
     for (var k in el) if (!el[k]) return false;
     load();
     S.turns.forEach(function (t) { if (t.st === 'send' && now() - t.ts > 300000) { t.st = 'err'; t.code = 'offline'; } });
@@ -499,9 +501,22 @@
       pcb.addEventListener('click', function () { if (!active()) global.CreditPc.open(); });
     } else if (pcb) pcb.style.display = 'none';
     if (c && c.fit === 'on' && global.RoomFit && global.RoomFit.isActive && global.RoomFit.isActive()) {          // O-1322(v10.76): 좁은 폰 화면 — 위에 붙어 다니는 크레딧 띠를 내려 읽을 땐 접는다
-      el.band.classList.add('rf-top');
-      global.RoomFit.attach({ root: root, top: el.band, onKb: function () { setTimeout(global.RoomFit.toBottom, 60); }, onNi: function (on) { if (on) { setTimeout(global.RoomFit.toBottom, 90); setTimeout(global.RoomFit.toBottom, 380); } } });
+      global.RoomFit.attach({ root: root, onKb: function () { setTimeout(global.RoomFit.toBottom, 60); }, onNi: function (on) { if (on) { setTimeout(global.RoomFit.toBottom, 90); setTimeout(global.RoomFit.toBottom, 380); } } });
     }
+    function power(on, b) {                                           // O-1396: PC 의 방 스위치(켜기·끄기). 연동 암호 확인된 줄만 PC 가 받는다
+      if (!(ctx && ctx.getPass && ctx.getPass())) { try { ctx.askPass && ctx.askPass(NAME + ' 스위치를 쓰려면 연동 암호가 필요해요'); } catch (e) {} return; }
+      if (b.disabled) return;
+      if (!on && !global.confirm(NAME + ' 방을 끌까요? 끄면 답하지 않고, 위쪽 「켜기」로 다시 켤 수 있어요.')) return;
+      b.disabled = true;
+      rpc('power', 60000, { on: on }).then(function (r) {
+        b.disabled = false;
+        if (!r || r.code) { say((r && r.text) || 'PC 응답을 못 받았어요. 스위치가 바뀌지 않았어요. 연결을 확인해 주세요.'); return; }
+        if (ST.room) ST.room.enabled = !!(r.sj && r.sj.enabled !== undefined ? r.sj.enabled : on);
+        paintTop(); arm(500);
+      });
+    }
+    el.on.addEventListener('click', function () { power(true, el.on); });
+    el.pwr.addEventListener('click', function () { power(false, el.pwr); });
     el.send.addEventListener('click', function () { ask(el.input.value); });
     el.input.addEventListener('input', grow);
     // O-1321 v10.74: 폰 네이티브 입력 바(native-input.js)의 ＋ 는 웹 파일칸을 대신 누를 수 없어 이 입구로 파일을 넘긴다(케이 채팅 SmartAttach.chat 과 같은 방식)
