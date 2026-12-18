@@ -152,8 +152,8 @@ html[data-style="light"] .cr-sheet .cr-sh-box{background:#FFFFFF; color:#3B2606;
 #creditView .cr-bar .cr-band.sy{flex-wrap:wrap}
 #creditView .cr-bar .cr-more{flex:1 0 100%; width:100%; box-sizing:border-box}
 #creditView .cr-pwr{opacity:.75; font-size:12px}
-#creditView .cr-offbar{position:sticky; top:calc(var(--sat) + var(--rec-h, 0px) + 62px); z-index:19; display:flex; align-items:center; gap:10px; margin:0 -12px 6px; padding:10px 12px; background:#fff3d6; color:#8a4b00; border:1px solid #f0c060; border-radius:14px; font-size:14px; font-weight:800; line-height:1.35}
+#creditView .cr-offbar{position:sticky; top:calc(var(--sat) + var(--rec-h, 0px) + 62px); z-index:19; display:flex; align-items:center; gap:10px; margin:0 -12px 6px; padding:10px 12px; background:#4a3410; color:#ffd88a; border:1px solid #7a5a20; border-radius:14px; font-size:14px; font-weight:800; line-height:1.35}
 #creditView .cr-offbar span{flex:1 1 0; min-width:0}
-#creditView .cr-offbar button{flex:none; min-height:44px; padding:0 22px; border-radius:12px; border:0; background:#8a4b00; color:#fff; font:inherit; font-weight:800}
+#creditView .cr-offbar button{flex:none; min-height:44px; padding:0 22px; border-radius:12px; border:0; background:#ffd88a; color:#3a2600; font:inherit; font-weight:800}
 #creditView .cr-offbar button:disabled{opacity:.55}
-@media (prefers-color-scheme:dark){#creditView .cr-offbar{background:#4a3410; color:#ffd88a; border-color:#7a5a20} #creditView .cr-offbar button{background:#ffd88a; color:#3a2600}}
+html[data-style="light"] #creditView .cr-offbar{background:#fff3d6; color:#8a4b00; border-color:#f0c060} html[data-style="light"] #creditView .cr-offbar button{background:#8a4b00; color:#fff}
