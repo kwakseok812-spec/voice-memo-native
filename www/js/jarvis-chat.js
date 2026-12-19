@@ -691,6 +691,16 @@
     if (!ST.link) return { dot: 'off', text: '상태를 확인하는 중이에요' };
     return (EASY === 'on' && shortState(ST.link)) || stateInfo(ST.link, S.model);
   }
+  /* O-1422 자비스 캐릭터: 지금 상태를 한 묶음으로 넘길 뿐, 자세는 jarvis-mascot.js 가 정한다 */
+  function mascotSync(act) {
+    var M = global.JarvisMascot; if (!M) return;
+    try {
+      var last = S.turns[S.turns.length - 1];
+      M.state({ jv: root.getAttribute('data-jv'), prog: act ? (act.prog || '') : null, kind: act ? (act.kind || '') : '', busy: !!act, turns: S.turns.length,
+        fname: (act && act.atts && act.atts[0] && act.atts[0].name) || (S.work && S.work.name) || '',
+        last: last ? { id: last.id, st: last.st, code: last.code, kind: last.kind, atts: (last.atts && last.atts.length) || 0, remote: !!(last.remote || foreign(last)) } : null });
+    } catch (e) {}
+  }
   function paintTop() {
     if (!root) return;
     var busy = !!activeTurn();
@@ -702,6 +712,7 @@
     if (act && act.prog === 'writing') root.setAttribute('data-jv', 'writing');
     else if (act && (act.prog === 'loading' || act.prog === 'switching')) root.setAttribute('data-jv', 'loading');
     root.setAttribute('data-calm', calm() ? '1' : '');
+    mascotSync(act);                                                       // O-1422: 캐릭터 자세(스위치 JARVIS_MASCOT 이 꺼지면 아무 일도 안 한다)
     var f = el.seg.querySelectorAll('button');
     f[0].setAttribute('aria-pressed', S.model === '12b' ? 'true' : 'false'); f[1].setAttribute('aria-pressed', S.model === '35b' ? 'true' : 'false');
     var qn = queued().length, qon = QUEUE === 'on';
@@ -1676,7 +1687,8 @@
     if (a === 'jarvis') { if (!isOpen()) open(); }
     else if (a === 'k') { if (isOpen()) ctx.openChat(); }
     else if (a === 'clear') doClear();
-    else if (a === 'note') { S.introSeen = false; save(true); renderLog(); toBottom(); }
+    else if (a === 'note') { S.introSeen = false; save(true); renderLog(); toBottom(); try { if (global.JarvisMascot) global.JarvisMascot.shot('note'); } catch (e) {} }
+    else if (a === 'mascot') { var Mc = global.JarvisMascot; if (Mc) { var lb = Mc.cycle(); toast('자비스 캐릭터: ' + lb, 2200); paintTop(); } }
     else if (a === 'newchat') newChat();
     else if (a === 'convs') convSheet();
     else if (a.indexOf('conv:') === 0) { if (activeTurn() || queued().length) toast('답이 끝나면 다른 대화를 열 수 있어요.'); else if (SY && SY.open(a.slice(5))) { hush(); toBottom(); } }
@@ -1711,7 +1723,7 @@
     openSheet(h + '<button type="button" class="jv-act" data-sh="close">닫기</button></div>');
   }
   function menuSheet() {
-    openSheet('<div class="jv-sh-t">자비스</div><div class="jv-sh-a col">' + (BASICS === 'on' ? '<button type="button" class="jv-act" data-sh="find">대화에서 찾기</button>' : '') + (SY ? '<button type="button" class="jv-act" data-sh="convs">지난 대화</button>' : '') + (canOff() ? '<button type="button" class="jv-act" data-sh="llmoff">자비스 끄기 (컴퓨터 메모리 비우기)</button>' : '') + (GEN === 'on' ? '<button type="button" class="jv-act" data-sh="past">지난 결과 다시 받기</button>' : '') + '<button type="button" class="jv-act" data-sh="note">안내 다시 보기</button><button type="button" class="jv-act" data-sh="newchat">새 대화 시작…</button><button type="button" class="jv-act" data-sh="close">닫기</button></div>');
+    openSheet('<div class="jv-sh-t">자비스</div><div class="jv-sh-a col">' + (BASICS === 'on' ? '<button type="button" class="jv-act" data-sh="find">대화에서 찾기</button>' : '') + (SY ? '<button type="button" class="jv-act" data-sh="convs">지난 대화</button>' : '') + (canOff() ? '<button type="button" class="jv-act" data-sh="llmoff">자비스 끄기 (컴퓨터 메모리 비우기)</button>' : '') + (GEN === 'on' ? '<button type="button" class="jv-act" data-sh="past">지난 결과 다시 받기</button>' : '') + '<button type="button" class="jv-act" data-sh="note">안내 다시 보기</button>' + (global.JarvisMascot && global.JarvisMascot.available() ? '<button type="button" class="jv-act" data-sh="mascot">' + esc(global.JarvisMascot.label()) + ' (누르면 바뀜)</button>' : '') + '<button type="button" class="jv-act" data-sh="newchat">새 대화 시작…</button><button type="button" class="jv-act" data-sh="close">닫기</button></div>');
   }
 
   /* =====================================================================
@@ -1723,6 +1735,7 @@
     ctx.openScreen();
     if (FIT === 'on') { try { global.RoomFit.reveal(root); } catch (e) {} }
     renderLog(); paintAll();
+    try { if (global.JarvisMascot) global.JarvisMascot.onOpen(S.turns.length); } catch (e) {}       // O-1422
     setTimeout(toBottom, 30);
     wakeStatus(true);
     resume();
@@ -1796,6 +1809,7 @@
       setTimeout(function () { if (el.input && !el.input.value) { el.input.value = back0; grow(); } }, 0);
     }
     inited = true;
+    try { if (global.JarvisMascot) global.JarvisMascot.init({ on: (c && c.mascot === 'on') ? 'on' : 'off' }); } catch (e) {}       // O-1422 v11.06 스위치 JARVIS_MASCOT
     if (ROOM_SWITCH === 'off') root.setAttribute('data-noswitch', '1');
     var qEl = document.createElement('div'); qEl.id = 'jvQ'; qEl.className = 'jv-qstrip'; qEl.hidden = true; qEl.setAttribute('role', 'status');
     if (el.log && el.log.parentNode) el.log.parentNode.insertBefore(qEl, el.log.nextSibling);

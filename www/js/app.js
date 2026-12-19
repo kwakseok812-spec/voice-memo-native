@@ -4271,6 +4271,7 @@
   APP_VERSION = 'v11.01';       // v11.01(O-1368): Codex 방 올리기·받기 파일당·합계 2GB — 큰 파일은 30MB 조각, 폰 입력 바도 조각 읽기.
   APP_VERSION = 'v11.03';       // v11.03: Codex 방 답·파일 도착 알림을 누르면 Codex 방이 열림 · versionCode 247
   APP_VERSION = 'v11.04';       // v11.04: 홈의 Codex 안 읽은 수 배지·미리보기(케이 방식), 방을 열면 읽음 · versionCode 248
+  APP_VERSION = 'v11.06';       // v11.06(O-1422): 자비스 캐릭터 — 자비스 방 뒤 배경에 3D 캐릭터가 서서 상태(쉬는 중·생각·쓰는 중·만드는 중·듣기·말하기·오류 등)에 따라 자세가 바뀌고, 말풍선 아바타와 홈 입구가 얼굴 그림으로 · 자비스 방 ⋯ 메뉴 「자비스 캐릭터」(자동·고정·끔) · 스위치 JARVIS_MASCOT · 이미지는 앱 안(서버·권한·PC 변경 0) · versionCode 250
   // (v10.77 이전 설명, O-1325)  v10.77(O-1325 3단계): 「크레딧 채팅」 → 「리저브」(스위치 [케이 | 리저브]·머리·빈 화면·입력 안내, 이름은 credit-chat.js 상수 한 곳) · 모델 선택을 Haiku / Sonnet / Opus 칩(빠름·기본·꼼꼼)으로 바꿔 입력창 바로 위로(PC 화면과 같은 이름) · 위쪽 띠를 한 줄로(남은 약 $ · 오늘 $, 누르면 자세히) · 문서 결과 파일 카드(워드·발표·엑셀·PDF — 한 번 눌러 받으면 저장 확인 뒤 앱 문서 뷰어로 열고 뒤로 = 리저브 방) · 진행 숫자·경과 시간(「파일 만드는 중… · 4단계 · 0:42」) · 멈추기 · 이어서 · 최근 파일(op=cancel·recent, PC 응답기 새 판 필요 — 옛 응답기면 멈추기·최근 파일만 안 되고 나머지는 그대로) · 문서 만들기 기다림 20분 · versionCode 221
   // (v10.76 이전 설명)        v10.76(O-1322 후속): ① 자비스 방에 문서 올리기 — 입력 줄 [＋]로 워드·엑셀·PPT·한글·PDF 를 3개(각 40MB)까지 붙이면 고르는 즉시 이름·종류·크기를 보여 주고, 보내면 컴퓨터의 자비스가 읽거나 사본으로 고쳐 답 아래 [받기]로 돌려준다(이어서 말하면 같은 문서로 계속, [끝내기]) · 스위치 JARVIS_ATTACH(컴퓨터 쪽 문서 작업이 켜진 뒤에만 쓸 수 있다) ② 좁은 폰 화면 — 자비스 방 위쪽(모델 고르기·상태·안내)을 한 줄로 줄이고(눌러서 펼침) 대화를 내려 읽으면 접는다, 글을 쓰려고 입력 바가 열리면 위쪽 띠를 숨기고 가장 최근 대화가 덮이지 않게 맨 아래로, 키보드가 화면 위에 겹치는 기기에서 입력 줄을 키보드 위로 · 크레딧 방의 위 띠도 내려 읽을 땐 접음 · 스위치 ROOM_FIT · 새 권한·서버 변경 0 · versionCode 220
   // (v10.75 이전 설명)        v10.75: 크레딧 채팅 사진 첨부 때 뜨던 확인창 삭제(교수님 지시) · versionCode 219
@@ -11003,6 +11004,9 @@
   var JARVIS_RESEND = 'on', JARVIS_SHARE = 'on', JARVIS_PREWAKE = 'on', JARVIS_PCVOICE = 'on';
   /* O-1370 v10.99 자비스 방 채팅 기본 기능: 그림·영상·파일 크게 보기와 저장·공유(media-view.js) · 보낸 파일 보관(jarvis-files.js) · ⋯ 메뉴(답장·복사·삭제)·밀어서 답장·링크·긴 답 접기·대화에서 찾기. 'off' 면 v10.97 과 같다 */
   var JARVIS_BASICS = 'on';
+  /* O-1422 v11.06 스위치 JARVIS_MASCOT: 'on' = 자비스 방 뒤 배경에 캐릭터(상태에 따라 자세가 바뀜)·말풍선 아바타·홈 입구 얼굴 아이콘(이미지는 앱 안 img/jarvis · 서버 0 · 권한 0) · 'off' = v11.05 와 똑같다(청록 동그라미).
+   *   기기별로 자비스 방 ⋯ 메뉴 「자비스 캐릭터」에서 자동·고정·끔을 고른다. 되돌리는 길: 이 값을 'off' 로 새 번호 재배포(꺼진 채로 내지 않는다). */
+  var JARVIS_MASCOT = 'on';
   if (JARVIS_CHAT !== 'off' && window.JarvisChat) {
     try {
       JarvisChat.init({ toast: toast, getPass: getSyncPass, askPass: function (m) { showSyncGate(true, m); },
@@ -11019,7 +11023,7 @@
         gen: JARVIS_GEN, sync: JARVIS_SYNC, download: function (u, n, o) { downloadAttachment(u, n, o); }, easy: JARVIS_EASY,
         queue: JARVIS_QUEUE, fix: JARVIS_FIX, roomSwitch: JARVIS_ROOM_SWITCH,       // O-1291
         attach: JARVIS_ATTACH, upfmt: JARVIS_UPFMT, fit: ROOM_FIT, ux: JARVIS_UX,
-        resend: JARVIS_RESEND, share: JARVIS_SHARE, prewake: JARVIS_PREWAKE, pcvoice: JARVIS_PCVOICE, basics: JARVIS_BASICS });                                      // O-1322
+        resend: JARVIS_RESEND, share: JARVIS_SHARE, prewake: JARVIS_PREWAKE, pcvoice: JARVIS_PCVOICE, basics: JARVIS_BASICS, mascot: JARVIS_MASCOT });                                      // O-1322
     } catch (e) {}
   }
 

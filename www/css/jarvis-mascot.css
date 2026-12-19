@@ -1,0 +1,59 @@
+/* ============================================================================
+ * jarvis-mascot.css — 자비스 캐릭터 (O-1422, v11.06)
+ * html.jv-mas(캐릭터 켜짐) 아래에서만 걸린다. 스위치 JARVIS_MASCOT 이 꺼지거나 설정이 「끔」이면 이 파일의 규칙은 아무것도 하지 않는다.
+ * ==========================================================================*/
+
+/* ---- 방 뒤 배경 층: 캐릭터가 화면 뒤에 서 있는 모습(칸·테두리 없음) ---- */
+#jarvisView .jvm{position:fixed; z-index:-1; pointer-events:none; width:300px; height:300px; bottom:calc(48px + env(safe-area-inset-bottom, 0px)); left:50%; margin-left:-150px;
+  opacity:.8; transition:opacity .35s ease;
+  -webkit-mask-image:linear-gradient(#000 70%, transparent 96%); mask-image:linear-gradient(#000 70%, transparent 96%)}
+#jarvisView .jvm[hidden]{display:none}
+#jarvisView .jvm.tight{opacity:0 !important}
+#jarvisView .jvm-glow{position:absolute; inset:8% 0 0 0; background:radial-gradient(closest-side, color-mix(in srgb, var(--jv-a) 40%, transparent), transparent); opacity:.55}
+#jarvisView .jvm img{position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; transition:opacity .22s ease; -webkit-user-drag:none; user-select:none}
+#jarvisView .jvm img.show{opacity:1}
+html[data-style="light"] #jarvisView .jvm img{filter:drop-shadow(0 0 3px rgba(18,168,160,.55))}
+/* 대화가 쌓이면 오른쪽 아래로 작게·옅게(글 읽기가 우선) */
+#jarvisView .jvm.talk{width:215px; height:215px; margin-left:0; left:auto; right:-8px; opacity:.6}
+/* 둥실(쉬는·기다리는 자세만, 아주 느리게) · 1회성은 pop */
+#jarvisView .jvm.float{animation:jvmFloat 6s ease-in-out infinite}
+@keyframes jvmFloat{50%{transform:translateY(-4px)}}
+#jarvisView .jvm.pop img.show{animation:jvmPop .26s ease-out}
+@keyframes jvmPop{from{transform:scale(.92)}to{transform:scale(1)}}
+
+/* 말풍선 뒤로 캐릭터 윤곽이 비치지 않게: 캐릭터가 켜져 있을 때 자비스 말풍선 바탕을 거의 불투명으로 */
+html.jv-mas #jarvisView .jv-b.j{background:rgba(13,56,62,.97)}
+html[data-style="light"].jv-mas #jarvisView .jv-b.j{background:#FFFFFF}
+
+/* ---- 말풍선 옆 아바타: 동그라미 → 얼굴 컷(원형 테두리·배경 없음) ---- */
+html.jv-mas #jarvisView .jv-av{width:36px; height:36px; border-radius:0; box-shadow:none; margin-bottom:0;
+  background:url(../img/jarvis/face01.webp) center/contain no-repeat}
+html.jv-mas #jarvisView .jv-row:has(.jv-b.err) .jv-av{background-image:url(../img/jarvis/face12.webp)}
+
+/* ---- 홈 「자비스」 입구 아이콘 ---- */
+html.jv-mas #btnJarvisChat .khbar-ic.jvm-face{background:none; box-shadow:none; overflow:visible}
+html.jv-mas #btnJarvisChat .khbar-ic.jvm-face svg{display:none}
+html.jv-mas #btnJarvisChat .khbar-ic.jvm-face img{width:100%; height:100%; object-fit:contain; display:block; filter:drop-shadow(0 2px 5px rgba(0,0,0,.25))}
+
+/* ---- 케이 채팅·자비스 방의 「누구와 이야기할까요」 자비스 줄 ---- */
+html.jv-mas .jv-sheet .jv-who.jv{padding-left:62px; background-image:url(../img/jarvis/face01.webp); background-repeat:no-repeat; background-position:10px center; background-size:42px 42px; background-color:rgba(45,212,191,.12)}
+
+/* ---- 폭에 따른 크기(시안에서 고르신 중간 크기 · 접은 폰 390 / 펼친 750 / PC) ---- */
+@media (min-width:600px){
+  #jarvisView .jvm{width:400px; height:400px; margin-left:-200px}
+  #jarvisView .jvm.talk{width:290px; height:290px; margin-left:0}
+}
+@media (min-width:1000px){
+  #jarvisView .jvm{width:420px; height:420px; margin-left:-210px}
+  #jarvisView .jvm.talk{width:min(330px, 40vh); height:min(330px, 40vh); right:max(60px, calc((100vw - 760px) / 2 - 340px))}
+}
+@media (max-height:560px){
+  #jarvisView .jvm{width:200px; height:200px; margin-left:-100px}
+  #jarvisView .jvm.talk{width:150px; height:150px; margin-left:0}
+}
+
+/* ---- 움직임 줄이기: 둥실·pop·크로스페이드 없음(자세는 즉시 바뀜) ---- */
+@media (prefers-reduced-motion: reduce){
+  #jarvisView .jvm, #jarvisView .jvm img{transition:none !important; animation:none !important}
+}
+#jarvisView[data-calm="1"] .jvm, #jarvisView[data-calm="1"] .jvm img{transition:none !important; animation:none !important}
