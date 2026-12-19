@@ -3,4 +3,6 @@
 #btnVoiceChat .khbar-ic > .kface{display:none}
 html.k-av:not([data-homebar="off"]) #btnVoiceChat .khbar-ic{background:none;box-shadow:none;border-radius:50%;overflow:visible}
 html.k-av:not([data-homebar="off"]) #btnVoiceChat .khbar-ic > svg{display:none}
-html.k-av:not([data-homebar="off"]) #btnVoiceChat .khbar-ic > .kface{display:block;width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 2px var(--glass-b2,rgba(255,255,255,.35)),0 2px 8px rgba(0,0,0,.22)}
+html.k-av:not([data-homebar="off"]) #btnVoiceChat .khbar-ic > .kface{display:block;width:100%;height:100%;border-radius:0;background:none;overflow:visible;box-shadow:none;
+  /* 동그란 틀·테두리 없이: 얼굴 컷의 가장자리를 부드럽게 흐려 칸 바탕에 녹인다(자비스 얼굴처럼 떠 있게) */
+  -webkit-mask-image:radial-gradient(ellipse 47% 49% at 50% 50%,#000 52%,transparent 98%);mask-image:radial-gradient(ellipse 47% 49% at 50% 50%,#000 52%,transparent 98%)}
