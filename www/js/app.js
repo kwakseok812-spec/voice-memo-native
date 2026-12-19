@@ -4272,6 +4272,7 @@
   APP_VERSION = 'v11.03';       // v11.03: Codex 방 답·파일 도착 알림을 누르면 Codex 방이 열림 · versionCode 247
   APP_VERSION = 'v11.04';       // v11.04: 홈의 Codex 안 읽은 수 배지·미리보기(케이 방식), 방을 열면 읽음 · versionCode 248
   APP_VERSION = 'v11.06';       // v11.06(O-1422): 자비스 캐릭터 — 자비스 방 뒤 배경에 3D 캐릭터가 서서 상태(쉬는 중·생각·쓰는 중·만드는 중·듣기·말하기·오류 등)에 따라 자세가 바뀌고, 말풍선 아바타와 홈 입구가 얼굴 그림으로 · 자비스 방 ⋯ 메뉴 「자비스 캐릭터」(자동·고정·끔) · 스위치 JARVIS_MASCOT · 이미지는 앱 안(서버·권한·PC 변경 0) · versionCode 250
+  APP_VERSION = 'v11.07';       // v11.07(O-1423): 홈 「K」 칸 아이콘을 지금 입은 옷의 얼굴 컷(동그라미)으로 — 스위치 K_AVATAR_TILE(꺼짐 = v11.06 과 같다). 그 밖은 v11.06 과 같다 · versionCode 251
   // (v10.77 이전 설명, O-1325)  v10.77(O-1325 3단계): 「크레딧 채팅」 → 「리저브」(스위치 [케이 | 리저브]·머리·빈 화면·입력 안내, 이름은 credit-chat.js 상수 한 곳) · 모델 선택을 Haiku / Sonnet / Opus 칩(빠름·기본·꼼꼼)으로 바꿔 입력창 바로 위로(PC 화면과 같은 이름) · 위쪽 띠를 한 줄로(남은 약 $ · 오늘 $, 누르면 자세히) · 문서 결과 파일 카드(워드·발표·엑셀·PDF — 한 번 눌러 받으면 저장 확인 뒤 앱 문서 뷰어로 열고 뒤로 = 리저브 방) · 진행 숫자·경과 시간(「파일 만드는 중… · 4단계 · 0:42」) · 멈추기 · 이어서 · 최근 파일(op=cancel·recent, PC 응답기 새 판 필요 — 옛 응답기면 멈추기·최근 파일만 안 되고 나머지는 그대로) · 문서 만들기 기다림 20분 · versionCode 221
   // (v10.76 이전 설명)        v10.76(O-1322 후속): ① 자비스 방에 문서 올리기 — 입력 줄 [＋]로 워드·엑셀·PPT·한글·PDF 를 3개(각 40MB)까지 붙이면 고르는 즉시 이름·종류·크기를 보여 주고, 보내면 컴퓨터의 자비스가 읽거나 사본으로 고쳐 답 아래 [받기]로 돌려준다(이어서 말하면 같은 문서로 계속, [끝내기]) · 스위치 JARVIS_ATTACH(컴퓨터 쪽 문서 작업이 켜진 뒤에만 쓸 수 있다) ② 좁은 폰 화면 — 자비스 방 위쪽(모델 고르기·상태·안내)을 한 줄로 줄이고(눌러서 펼침) 대화를 내려 읽으면 접는다, 글을 쓰려고 입력 바가 열리면 위쪽 띠를 숨기고 가장 최근 대화가 덮이지 않게 맨 아래로, 키보드가 화면 위에 겹치는 기기에서 입력 줄을 키보드 위로 · 크레딧 방의 위 띠도 내려 읽을 땐 접음 · 스위치 ROOM_FIT · 새 권한·서버 변경 0 · versionCode 220
   // (v10.75 이전 설명)        v10.75: 크레딧 채팅 사진 첨부 때 뜨던 확인창 삭제(교수님 지시) · versionCode 219
@@ -11055,6 +11056,29 @@
       $('btnJarvisChat').addEventListener('click', function () { JarvisChat.open(); });
       var jvNm = $('jvNameBtn'); if (jvNm) { jvNm.disabled = true; jvNm.setAttribute('aria-label', '자비스'); jvNm.tabIndex = -1; }   // 방 안 이름은 제목일 뿐(상대 바꾸기 없음)
       if (window.JarvisHome && JarvisHome.start) JarvisHome.start();
+    } catch (e) {}
+  }
+  /* O-1423(v11.07) 홈 「K」 칸 얼굴: 말풍선 아이콘 자리에 지금 입은 옷의 얼굴 컷(케이 방 머리글 얼굴과 같은 부품 .kface)을 동그랗게.
+   *   스위치 K_AVATAR_TILE: 'on' = 얼굴이 실제로 읽힌 뒤에만 <html class="k-av"> 를 달아 아이콘을 얼굴로 바꾼다(못 읽으면 말풍선 아이콘 그대로) · 'off' = v11.06 과 똑같다(얼굴 칸도 만들지 않는다).
+   *   새 답의 표정으로는 바뀌지 않고(늘 기본 표정) 옷이 바뀔 때만 바뀐다. 서버·권한·새 그림 0. 되돌리는 길: 'off' 로 새 번호 재배포. */
+  var K_AVATAR_TILE = 'on';
+  if (K_AVATAR_TILE !== 'off' && HOME_BAR_ON && window.KChar && KChar.mount && KChar.ready && $('btnVoiceChat')) {
+    try {
+      var katIc = $('btnVoiceChat').querySelector('.khbar-ic');
+      if (katIc && !katIc.querySelector('.kface')) {
+        var katF = document.createElement('span');
+        katF.className = 'kface sm'; katF.setAttribute('data-kface', 'tile'); katF.setAttribute('data-kstill', ''); katF.setAttribute('aria-hidden', 'true');
+        katIc.appendChild(katF);
+        var katOk = function () { document.documentElement.classList.add('k-av'); };
+        var katNo = function () { document.documentElement.classList.remove('k-av'); };
+        KChar.ready.then(function () {
+          KChar.mount();
+          var im = katF.querySelector('.kf-img'); if (!im) return;
+          im.addEventListener('load', function () { if (im.naturalWidth > 0) katOk(); else katNo(); });
+          im.addEventListener('error', katNo);
+          if (im.complete && im.naturalWidth > 0) katOk();
+        });
+      }
     } catch (e) {}
   }
   /* O-1368(v10.93) 「코덱스」 방 — 홈 맨 위 2×2 의 네 번째 칸. 스위치 CODEX_ENTRY: 'on' = 칸이 보인다 · 'off' = 칸이 없고 홈은 v10.90 의 세 칸 그대로.

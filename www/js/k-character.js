@@ -1234,6 +1234,8 @@
     paint(el);                                   // (O-0226) 영상을 못 쓰게 됐으니 밑 사진도 다시 고른다(정지 사진 자리 = 미소)
   }
   // (O-0124) 넓은 사진 자리: 프로필·꾸미기·음성 대화 무대(convo). class="kface wide" 도 넓은 자리로 본다.
+  // (O-1423) 홈 「K」 칸 작은 얼굴(data-kface="tile"): 새 답의 표정으로 바뀌지 않고 늘 기본 표정(미소). 옷이 바뀔 때만 바뀐다.
+  function tileFace(el) { return el.getAttribute('data-kface') === 'tile'; }
   function wideFace(el) { var k = el.getAttribute('data-kface'); return k === 'profile' || k === 'wardrobe' || k === 'convo' || el.classList.contains('wide'); }
   /* (O-0226) 이 자리에서 지금 영상을 틀 수 있는가(화면에 보이는지는 따지지 않는다 — 그건 syncVideo 가 본다).
    *   영상 종류·파일을 고르는 규칙은 예전 syncVideo 안에 있던 것을 그대로 옮긴 것이다(동작 같음). */
@@ -1254,6 +1256,7 @@
   function paintStill(el) {
     var e = flashing || lastExpr;
     if (wideFace(el)) e = flashing || DEFAULT_EXPR;
+    if (tileFace(el)) e = DEFAULT_EXPR;
     // 곧 영상이 덮을 자리 = 영상 첫 장면과 같은 평소 사진(raw). 정지 사진이 그대로 보이는 자리 = 미소가 기본.
     var raw = videoPlan(el).can && !el._kBlocked;
     // v9.4: 그 자리에만 잠깐 보이는 표정(faceFlash — 홈 카드의 아침 인사). 새 답의 표정(flashing)이 뜨는 동안은 그쪽이 먼저.
@@ -1267,6 +1270,7 @@
     build(el);
     var o = outfit(), e = flashing || lastExpr;
     if (wideFace(el)) e = flashing || DEFAULT_EXPR;
+    if (tileFace(el)) e = DEFAULT_EXPR;
     var vid = el.querySelector('.kf-vid');
     el.classList.toggle('kf-crop', !wideFace(el) && !hasCrop(o, e));   // 잘린 얼굴사진이 없으면 전체사진을 CSS로 확대
     // 옷마다 원형 구도가 다를 수 있다(예: 오프숄더는 아래로 넓게) → 영상 확대 비율·중심도 그 옷 값으로

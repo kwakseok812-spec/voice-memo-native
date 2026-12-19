@@ -1,0 +1,6 @@
+/* O-1423 v11.07 홈 「K」 칸 얼굴. 스위치 K_AVATAR_TILE(app.js) 가 켜져 있고 얼굴 그림이 실제로 읽혔을 때만 <html class="k-av"> 가 붙어 아래가 걸린다.
+   크기는 칸 아이콘(.khbar-ic) 그대로라 자비스 칸 얼굴과 같다(46px · 360px 이하 40px). */
+#btnVoiceChat .khbar-ic > .kface{display:none}
+html.k-av:not([data-homebar="off"]) #btnVoiceChat .khbar-ic{background:none;box-shadow:none;border-radius:50%;overflow:visible}
+html.k-av:not([data-homebar="off"]) #btnVoiceChat .khbar-ic > svg{display:none}
+html.k-av:not([data-homebar="off"]) #btnVoiceChat .khbar-ic > .kface{display:block;width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 2px var(--glass-b2,rgba(255,255,255,.35)),0 2px 8px rgba(0,0,0,.22)}
