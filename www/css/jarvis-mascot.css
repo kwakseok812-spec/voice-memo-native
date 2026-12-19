@@ -30,6 +30,13 @@ html.jv-mas #jarvisView .jv-av{width:36px; height:36px; border-radius:0; box-sha
   background:url(../img/jarvis/face01.webp) center/contain no-repeat}
 html.jv-mas #jarvisView .jv-row:has(.jv-b.err) .jv-av{background-image:url(../img/jarvis/face12.webp)}
 
+/* ---- 위쪽 「자비스」 머리 알약의 동그라미 → 얼굴 컷(상태별 흐림·맥박은 그대로, 네모 그림자만 막음) ---- */
+html.jv-mas #jarvisView .jv-orb{border-radius:0; box-shadow:none !important; background:url(../img/jarvis/face01.webp) center/contain no-repeat; filter:drop-shadow(0 1px 3px rgba(0,0,0,.28))}
+html.jv-mas #jarvisView[data-jv="sleeping"] .jv-orb, html.jv-mas #jarvisView[data-jv="off"] .jv-orb{filter:saturate(.3) brightness(.75)}
+html.jv-mas #jarvisView[data-jv="broken"] .jv-orb{filter:grayscale(1) brightness(.7)}
+/* 밝은 화면 말풍선 아바타: 윤곽이 옅은 곳을 1px 은은한 테두리로 */
+html[data-style="light"].jv-mas #jarvisView .jv-av{filter:drop-shadow(0 0 1px rgba(14,90,110,.55))}
+
 /* ---- 홈 「자비스」 입구 아이콘 ---- */
 html.jv-mas #btnJarvisChat .khbar-ic.jvm-face{background:none; box-shadow:none; overflow:visible}
 html.jv-mas #btnJarvisChat .khbar-ic.jvm-face svg{display:none}
