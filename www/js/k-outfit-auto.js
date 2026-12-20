@@ -22,6 +22,10 @@
 
   // O-1425(v11.09) 스위치 K_AUTO72: 'on' = 후보를 39벌 → 71벌(72벌 중 크리스마스 하루 전용 산타걸 제외)로 넓힌다 · 'off' = v11.08 과 똑같은 39벌. PC 규칙 파일(k_rules_sync.py)도 이 파일을 읽으므로 같은 스위치를 따른다.
   //   AUTO72_COSTUME: 'on' = 코스튬 10벌(산타걸 제외)이 쉬는 날 후보에 든다 · 'off' = 코스튬은 후보가 아니다(12/25 산타걸만).
+  // O-1425(방침 변경 12/20): 스위치 K_AUTO_RANDOM — 'on' = 날씨·일정·요일을 보지 않고 72벌(산타걸 제외·12/25 고정) 전체에서 날마다 랜덤(날짜만으로 정해 모든 기기·PC가 같은 옷, 어제 옷 안 나옴, 최근 10일 안 겹침) · 'off' = 아래 규칙 방식(K_AUTO72 이하)으로 되돌린다.
+  //   K_XMAS_FIXED: 'on' = 12/25 는 산타걸 고정(랜덤 후보에서는 뺀다) · 'off' = 산타걸도 랜덤 후보.
+  var K_AUTO_RANDOM = 'on';
+  var K_XMAS_FIXED = 'on';
   var K_AUTO72 = 'on';
   var AUTO72_COSTUME = 'on';
   var LIST_VER = K_AUTO72 === 'off' ? 2 : 3;                 // 옷 목록이 늘거나 빠질 때 올린다(그날부터 새 바퀴 순서). v2(O-0986): 일반 옷 19벌 추가 = 39벌 한 바퀴. 옷 목록(서버 묶음)과 같은 순서로 적는다.
@@ -58,7 +62,7 @@
     ['flight_attendant', 'costume', ''], ['police_costume', 'costume', ''], ['nurse_costume', 'costume', ''], ['maid_costume', 'costume', ''], ['cheerleader', 'costume', ''],
     ['racing_model', 'costume', ''], ['bunny_girl', 'costume', ''], ['catsuit_cat_ears', 'costume', ''], ['devil_costume', 'costume', ''], ['angel_costume', 'costume', '']
   ];
-  var LIST = K_AUTO72 === 'off' ? LIST39 : LIST39.concat(NEW_AUTO, AUTO72_COSTUME === 'on' ? NEW_COSTUME : []);
+  var LIST = K_AUTO72 === 'off' ? LIST39 : LIST39.concat(NEW_AUTO, AUTO72_COSTUME === 'on' ? NEW_COSTUME : [], [['santa_girl', 'xmas', '']]);   // 산타걸(xmas)은 규칙 방식의 어느 후보 묶음에도 들지 않는다(12/25 전용)
   var IDS = LIST.map(function (x) { return x[0]; });
   // 코스튬 9벌은 자동 바꾸기에 넣지 않는다(회의·학교에서 화면이 보일 때 저절로 뜨지 않게 — 대표님 답 대기). 넣기로 정해지면 아래 목록을 위 IDS 끝에 이어 붙이고 LIST_VER 를 올린다.
   var COSTUME_IDS = ['bunny_girl', 'santa_girl', 'maid_costume', 'flight_attendant', 'catsuit_cat_ears', 'cheerleader', 'racing_model', 'police_costume', 'devil_costume', 'angel_costume'].concat(K_AUTO72 === 'off' ? [] : ['nurse_costume']);
@@ -134,12 +138,35 @@
     return h >>> 0;
   }
   function hasWord(titles, words) { return (titles || []).some(function (t) { return words.some(function (w) { return String(t).indexOf(w) >= 0; }); }); }
+  // ---- 랜덤 방식(O-1425 방침 변경): 날짜 번호만으로 정한다 — 후보를 한 바퀴(바퀴마다 새로 섞음) 돌고, 바퀴가 바뀔 때 앞 바퀴 마지막 10일의 옷이 새 바퀴 첫 10일에 오지 않게 자리를 바꾼다.
+  var RND_SALT = 777, RND_GAP = 10;
+  function rndPool() { return IDS.filter(function (id) { return !(K_XMAS_FIXED !== 'off' && id === XMAS); }); }
+  var rndMemo = [];
+  function rndPerm(c) {
+    var P = rndPool();
+    if (rndMemo.length && rndMemo[0].n !== P.length) rndMemo = [];
+    while (rndMemo.length <= c) {
+      var k = rndMemo.length, p = P.slice(), r = rng(hash(k * 1000 + RND_SALT)), i, j, t;
+      for (i = p.length - 1; i > 0; i--) { j = Math.floor(r() * (i + 1)); t = p[i]; p[i] = p[j]; p[j] = t; }
+      if (k > 0) {
+        var prev = rndMemo[k - 1].p, tail = prev.slice(prev.length - RND_GAP);
+        for (i = 0; i < RND_GAP; i++) {
+          if (tail.indexOf(p[i]) < 0) continue;
+          for (j = RND_GAP; j < p.length; j++) if (tail.indexOf(p[j]) < 0) { t = p[i]; p[i] = p[j]; p[j] = t; break; }
+        }
+      }
+      var o = { n: P.length, p: p }; rndMemo.push(o);
+    }
+    return rndMemo[c].p;
+  }
+  function randomFor(d) { var n = rndPool().length, c = Math.floor(d / n); return rndPerm(c)[d - c * n]; }
   // 하루의 옷 하나. ctx = { titles:[일정 제목], late:18시 이후 일정 있음, count:일정 수, feelsMin, tmax, prob, snow, range:'A'|'B'|'C', history:[어제, 그제, …] }
   // 반환 { outfit, why(이유 코드), relax(실제로 뺀 최근 일수 — 7/3/1/0) }. 우선순위: 기념일 > 일정 > 날씨 > 요일. 날씨는 범위 안에서 고르는 옷만 좁힌다.
   function decide(d, ctx) {
     ctx = ctx || {};
     var range = ctx.range || WEEKDAY_RANGE, hist = ctx.history || [], ds = dateStr(d), off = isRest(d);
-    if (ds.slice(5) === '12-25') return { outfit: XMAS, why: 'xmas', relax: 0 };
+    if (ds.slice(5) === '12-25' && (K_XMAS_FIXED !== 'off' || K_AUTO_RANDOM === 'off')) return { outfit: XMAS, why: 'xmas', relax: 0 };
+    if (K_AUTO_RANDOM !== 'off') return { outfit: randomFor(d), why: 'base', relax: 0 };   // O-1425: 날씨·일정·요일을 보지 않는다(이유 코드 base 는 서버 줄 형식을 그대로 쓰려고)
     var rng, why = off ? 'wkend' : 'base';
     if (off) rng = ofCats(restCats());
     else if (range === 'A') rng = ofCats(['suit']).concat(ofCats(['dress'], 'calm'));
@@ -213,7 +240,7 @@
   }
   function reasonText(code) { return WHY[code] || ''; }
   function rulesExport() {                              // PC 쪽 규칙 파일(k_rules_sync.py)이 읽는다 — 목록·키워드·공휴일을 두 곳에 적지 않으려고
-    return { list_ver: LIST_VER, list: LIST, costume_ids: COSTUME_IDS, xmas: XMAS, meet_words: MEET_WORDS, party_words: PARTY_WORDS, why: WHY, holidays: KR_HOLIDAYS, weekday_range: WEEKDAY_RANGE, auto72: K_AUTO72 !== 'off', rest_cats: restCats(), cold_coat: K_AUTO72 === 'off', rest_party_cats: K_AUTO72 === 'off' ? null : ['dress', 'mini', 'evening'], rest_meet_suit: K_AUTO72 !== 'off' };
+    return { list_ver: LIST_VER, list: LIST, costume_ids: COSTUME_IDS, xmas: XMAS, meet_words: MEET_WORDS, party_words: PARTY_WORDS, why: WHY, holidays: KR_HOLIDAYS, weekday_range: WEEKDAY_RANGE, auto72: K_AUTO72 !== 'off', rest_cats: restCats(), cold_coat: K_AUTO72 === 'off', rest_party_cats: K_AUTO72 === 'off' ? null : ['dress', 'mini', 'evening'], rest_meet_suit: K_AUTO72 !== 'off', random_on: K_AUTO_RANDOM !== 'off', xmas_fixed: K_XMAS_FIXED !== 'off', rnd_salt: RND_SALT, rnd_gap: RND_GAP };
   }
 
   // ---- ② 시작 전 준비 ----
