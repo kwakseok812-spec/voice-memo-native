@@ -42,12 +42,12 @@
     ['crop_tee_denim', 'casual', ''], ['crop_top_leggings', 'casual', ''], ['grey_offshoulder_knit', 'mini', 'cold'], ['black_turtleneck_knit', 'mini', 'cold'], ['black_leather_jacket', 'casual', '']
   ];
   // O-1425(v11.09) 새로 넣는 32벌 — 분류표는 _jobs_output\20261220_k_avatar\phase2\CLASSIFY_72.md. 묶음 costume = 쉬는 날에만(AUTO72_COSTUME 이 켜졌을 때), casual = 쉬는 날에만(K_AUTO72 가 켜졌을 때).
-  //   평일 낮·회의 후보(suit·dress·mini)에는 단정한 옷만 넣고, 많이 드러나는 옷은 evening(쉬는 날·저녁 기념일)으로 보냈다.
+  //   평일 낮·회의 후보(suit·dress·mini)에는 단정한 옷만 넣고, 많이 드러나는 옷은 evening(쉬는 날·저녁 기념일)으로 보냈다(제이 검토 뒤 케이가 25·10·13·24·42·45번을 evening 으로 옮김).
   var NEW_AUTO = [
-    ['navy_pantsuit', 'suit', 'neat'], ['white_shirt_black_pencil_skirt', 'mini', ''],
-    ['sleeveless_deepv_blazer_mini', 'mini', ''], ['red_wrap_dress', 'mini', ''],
-    ['floral_sundress_straw_hat', 'dress', 'heat'], ['ivory_knit_pleated_skirt', 'dress', 'calm cold'], ['black_turtleneck_check_skirt', 'dress', 'calm cold neat'],
-    ['offshoulder_knit_mini_kneeboots', 'mini', 'cold'], ['wine_deepv_knit_wrap_mini', 'mini', 'cold'],
+    ['navy_pantsuit', 'suit', 'neat'], ['white_shirt_black_pencil_skirt', 'evening', ''],
+    ['sleeveless_deepv_blazer_mini', 'evening', ''], ['red_wrap_dress', 'evening', ''],
+    ['floral_sundress_straw_hat', 'evening', ''], ['ivory_knit_pleated_skirt', 'dress', 'calm cold'], ['black_turtleneck_check_skirt', 'dress', 'calm cold neat'],
+    ['offshoulder_knit_mini_kneeboots', 'evening', 'cold'], ['wine_deepv_knit_wrap_mini', 'evening', 'cold'],
     ['sheer_black_blouse_slit_pencil', 'evening', ''], ['red_satin_shirt_leather_pencil', 'evening', ''], ['offshoulder_corset_slacks', 'evening', ''],
     ['crop_blazer_lace_bralette_mini', 'evening', ''], ['black_halter_deepv_jumpsuit', 'evening', ''], ['emerald_satin_slit_gown', 'evening', ''],
     ['white_shirtdress_corset_stockings', 'evening', ''], ['lace_blouse_leather_corset_skirt', 'evening', ''],
@@ -61,7 +61,7 @@
   var LIST = K_AUTO72 === 'off' ? LIST39 : LIST39.concat(NEW_AUTO, AUTO72_COSTUME === 'on' ? NEW_COSTUME : []);
   var IDS = LIST.map(function (x) { return x[0]; });
   // 코스튬 9벌은 자동 바꾸기에 넣지 않는다(회의·학교에서 화면이 보일 때 저절로 뜨지 않게 — 대표님 답 대기). 넣기로 정해지면 아래 목록을 위 IDS 끝에 이어 붙이고 LIST_VER 를 올린다.
-  var COSTUME_IDS = ['bunny_girl', 'santa_girl', 'maid_costume', 'flight_attendant', 'catsuit_cat_ears', 'cheerleader', 'racing_model', 'police_costume', 'devil_costume', 'angel_costume', 'nurse_costume'];
+  var COSTUME_IDS = ['bunny_girl', 'santa_girl', 'maid_costume', 'flight_attendant', 'catsuit_cat_ears', 'cheerleader', 'racing_model', 'police_costume', 'devil_costume', 'angel_costume'].concat(K_AUTO72 === 'off' ? [] : ['nurse_costume']);
   var DAY = 86400000;
   var SHIFT = 5 * 3600000;          // 한국시간(+9시간)에서 새벽 4시를 하루의 시작으로(−4시간) = 세계시 기준 +5시간. 기기 시차 설정과 무관
   var AUTO_EARLY = true;
@@ -152,8 +152,9 @@
       else if (off && K_AUTO72 !== 'off') rng = ofCats(['dress', 'mini', 'evening']);                 // 쉬는 날 낮 기념일에는 캐주얼·코스튬이 후보가 아니다(O-1425)
       else if (!off) { var neat = ofTag('calm').concat(ofTag('neat')); rng = rng.filter(function (o) { return neat.indexOf(o) >= 0; }); }   // 평일 낮 기념일은 정장·차분한 원피스 안에서 단정하게
     } else if (!off && (hasWord(titles, MEET_WORDS) || count >= 3)) { why = 'mtg'; rng = ofCats(['suit']); }
+    else if (off && K_AUTO72 !== 'off' && (hasWord(titles, MEET_WORDS) || count >= 3)) { why = 'mtg'; rng = ofCats(['suit']); }   // 쉬는 날이라도 회의·발표 일정이 있으면 정장·오피스만(O-1425)
     else if (!off && late) { why = 'eve'; rng = ofTag('calm'); }
-    if (off && why === 'wkend' && K_AUTO72 !== 'off' && (late || count >= 3 || hasWord(titles, MEET_WORDS))) rng = ofCats(['dress', 'mini', 'evening']);   // 쉬는 날이라도 일정(저녁 약속·회의·발표 등)이 있으면 캐주얼·코스튬은 후보가 아니다(O-1425)
+    if (off && why === 'wkend' && K_AUTO72 !== 'off' && (late)) rng = ofCats(['dress', 'mini', 'evening']);   // 쉬는 날 저녁 일정이 있으면 캐주얼·코스튬은 후보가 아니다(O-1425)
     var tag = null, wy = '';
     if ((ctx.prob || 0) >= 60 || ctx.snow) { tag = 'rain'; wy = 'rain'; }
     else if (typeof ctx.feelsMin === 'number' && ctx.feelsMin <= 0) { tag = 'cold'; wy = 'cold'; }
@@ -212,7 +213,7 @@
   }
   function reasonText(code) { return WHY[code] || ''; }
   function rulesExport() {                              // PC 쪽 규칙 파일(k_rules_sync.py)이 읽는다 — 목록·키워드·공휴일을 두 곳에 적지 않으려고
-    return { list_ver: LIST_VER, list: LIST, costume_ids: COSTUME_IDS, xmas: XMAS, meet_words: MEET_WORDS, party_words: PARTY_WORDS, why: WHY, holidays: KR_HOLIDAYS, weekday_range: WEEKDAY_RANGE, auto72: K_AUTO72 !== 'off', rest_cats: restCats(), cold_coat: K_AUTO72 === 'off', rest_party_cats: K_AUTO72 === 'off' ? null : ['dress', 'mini', 'evening'] };
+    return { list_ver: LIST_VER, list: LIST, costume_ids: COSTUME_IDS, xmas: XMAS, meet_words: MEET_WORDS, party_words: PARTY_WORDS, why: WHY, holidays: KR_HOLIDAYS, weekday_range: WEEKDAY_RANGE, auto72: K_AUTO72 !== 'off', rest_cats: restCats(), cold_coat: K_AUTO72 === 'off', rest_party_cats: K_AUTO72 === 'off' ? null : ['dress', 'mini', 'evening'], rest_meet_suit: K_AUTO72 !== 'off' };
   }
 
   // ---- ② 시작 전 준비 ----
