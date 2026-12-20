@@ -11071,7 +11071,11 @@
     try {
       document.documentElement.setAttribute('data-kbig', 'on');
       var kbJ = document.querySelector('#btnJarvisChat .khbar-ic.jvm-face img');   // 자비스 얼굴이 이미 붙었다면 큰 그림으로 바꿈(아직이면 jarvis-mascot.js 가 처음부터 큰 그림을 쓴다)
-      if (kbJ && /face01\.webp/.test(kbJ.getAttribute('src') || '')) kbJ.src = kbJ.src.replace('face01.webp', 'face01_big.webp');
+      if (kbJ && /face01\.webp/.test(kbJ.getAttribute('src') || '')) {
+        var kbJold = kbJ.src;
+        kbJ.addEventListener('error', function kbJerr() { kbJ.removeEventListener('error', kbJerr); kbJ.src = kbJold; });   // 큰 그림을 못 읽으면 원래 96px 그림으로 복귀
+        kbJ.src = kbJold.replace('face01.webp', 'face01_big.webp');
+      }
     } catch (e) {}
   }
   if (K_AVATAR_TILE !== 'off' && HOME_BAR_ON && window.KChar && KChar.ready && $('btnVoiceChat')) {

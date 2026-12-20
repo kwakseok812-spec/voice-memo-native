@@ -14,3 +14,5 @@ html[data-kbig="on"].k-av:not([data-homebar="off"]):not([data-homerow="off"]) #b
 html[data-kbig="on"].jv-mas:not([data-homebar="off"]):not([data-homerow="off"]) #btnJarvisChat:has(.jvm-face) .jh-tx{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 html[data-kbig="on"].k-av:not([data-homebar="off"]):not([data-homerow="off"]) #btnVoiceChat .khbar-ic,
 html[data-kbig="on"].jv-mas:not([data-homebar="off"]):not([data-homerow="off"]) #btnJarvisChat .khbar-ic.jvm-face{width:var(--kbig);height:var(--kbig);flex:none}
+/* 자비스 그림에만 있던 아래쪽 그림자(drop-shadow 0 2px 5px)가 그림을 K보다 약 2px 아래로 보이게 했다 — K 그림과 같게 그림자를 뺀다 */
+html[data-kbig="on"].jv-mas:not([data-homebar="off"]):not([data-homerow="off"]) #btnJarvisChat .khbar-ic.jvm-face img{filter:none}
