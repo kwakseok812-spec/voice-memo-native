@@ -199,7 +199,8 @@
     var b = global.document.getElementById('btnJarvisChat'); if (!b) return;
     var ic = b.querySelector('.khbar-ic'); if (!ic || ic.querySelector('img')) return;
     ic.classList.add('jvm-face');
-    var im = global.document.createElement('img'); im.src = BASE + 'face01.webp'; im.alt = ''; im.setAttribute('aria-hidden', 'true'); im.draggable = false;
+    var im = global.document.createElement('img'); im.src = BASE + (global.document.documentElement.getAttribute('data-kbig') === 'on' ? 'face01_big.webp' : 'face01.webp'); im.alt = ''; im.setAttribute('aria-hidden', 'true'); im.draggable = false;
+    im.onerror = function () { im.onerror = null; if (/face01_big/.test(im.src)) im.src = BASE + 'face01.webp'; };   // 큰 그림이 없으면 예전 96px 그림으로
     ic.appendChild(im);
   }
   function init(c) {

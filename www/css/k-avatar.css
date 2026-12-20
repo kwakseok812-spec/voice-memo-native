@@ -4,3 +4,13 @@
 html.k-av:not([data-homebar="off"]) #btnVoiceChat .khbar-ic{background:none;box-shadow:none;overflow:visible}
 html.k-av:not([data-homebar="off"]) #btnVoiceChat .khbar-ic > svg{display:none}
 html.k-av:not([data-homebar="off"]) #btnVoiceChat .khbar-ic > .kcut{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
+
+/* O-1427 v11.11 홈 「K」·「자비스」 칸: 글자를 없애고 그림만 크게(스위치 K_AVATAR_BIG, app.js 가 <html data-kbig="on"> 를 단다).
+   그림이 실제로 읽힌 때(html.k-av · .jvm-face)만 글자가 숨는다 — 그림이 없으면 예전 아이콘+글자 그대로. 칸의 읽어 주는 이름은 단추의 aria-label 이 그대로 맡는다.
+   크기: 예전 46px 의 1.5배 = 69px(360px 이하 폭은 40px 의 1.5배 = 60px). 두 칸이 같은 값을 쓴다. */
+html[data-kbig="on"]{--kbig:69px}
+@media (max-width:360px){ html[data-kbig="on"]{--kbig:60px} }
+html[data-kbig="on"].k-av:not([data-homebar="off"]):not([data-homerow="off"]) #btnVoiceChat .khbar-tx,
+html[data-kbig="on"].jv-mas:not([data-homebar="off"]):not([data-homerow="off"]) #btnJarvisChat:has(.jvm-face) .jh-tx{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+html[data-kbig="on"].k-av:not([data-homebar="off"]):not([data-homerow="off"]) #btnVoiceChat .khbar-ic,
+html[data-kbig="on"].jv-mas:not([data-homebar="off"]):not([data-homerow="off"]) #btnJarvisChat .khbar-ic.jvm-face{width:var(--kbig);height:var(--kbig);flex:none}
