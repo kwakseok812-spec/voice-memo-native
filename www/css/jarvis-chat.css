@@ -245,3 +245,7 @@ html[data-fs] #jarvisView .jv-workbar{font-size:calc(13.5px * var(--fsx))}
 #jarvisView.jv-dropping::after{content:"여기에 놓으면 붙어요"; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); padding:14px 22px; border-radius:16px; font-size:16px; font-weight:700; background:rgba(0,0,0,.72); color:#fff; pointer-events:none; z-index:50}
 @media (prefers-reduced-motion: no-preference){ #jarvisView .jv-thumb{animation:jvThumbIn .18s ease-out} }
 @keyframes jvThumbIn{from{transform:scale(.85); opacity:0} to{transform:scale(1); opacity:1}}
+/* O-1429 빠름/깊게 고르는 단추 숨김(자비스가 알아서 고른다) — js/jarvis-chat.js 의 MODEL_PICK='on' 이면 이 클래스가 안 붙는다 */
+#jarvisView.jv-nopick .jv-seg{display:none !important}
+#jarvisView.jv-nopick .jv-mrow .jv-mnote:empty{display:none}
+#jarvisView.jv-nopick .jv-mrow #jvNew{margin-left:auto}

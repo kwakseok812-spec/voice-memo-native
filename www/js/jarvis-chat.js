@@ -37,6 +37,7 @@
   var MEMORY_NOTE_ON = true;                                                           // 기억 장치를 켜면 false (「기억해 두는 기능은 준비 중이에요」 줄이 빠진다)
   var MEMORY_NOTE = '기억해 두는 기능은 준비 중이에요.';
 
+  var MODEL_PICK = 'off';         // O-1429: 빠름/깊게 고르는 단추. 'off' = 숨김(자비스가 작업에 맞춰 알아서 고른다 · 항상 빠름으로 보낸다) · 'on' = v11.11 처럼 단추를 보여 준다. 이 한 줄만 바꾸면 복원
   var QUEUE = 'off';              // O-1291: 이어 보내기(줄 서기). app.js 의 JARVIS_QUEUE 가 init 때 넘겨 준다('off' 면 v10.65 처럼 답하는 중엔 못 보낸다)
   var FIX = 'off';                // O-1291: 말 보정(jarvis-fix.js). app.js 의 JARVIS_FIX
   var ROOM_SWITCH = 'on';         // O-1291: 방 안 상대 바꾸기(▾·안내 줄). app.js 의 JARVIS_ROOM_SWITCH — 'off' 면 걷고 뒤로 = 홈
@@ -195,7 +196,7 @@
       case 'upload_fail': return { text: '파일을 올리지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.', acts: A(['resend']) };
       case 'upload_lost': return { text: '올린 파일이 이 폰에 남아 있지 않아요(앱이 다시 켜졌어요). 파일을 다시 골라 주세요.', acts: A(['edit']) };
       case 'ram_low':
-        return o.modelWanted === '35b'
+        return (o.modelWanted === '35b' && MODEL_PICK === 'on')
           ? { text: '컴퓨터가 지금 바빠서 깊게는 못 켜요. 빠름으로 답할까요?', acts: A(['fast', 'resend']) }
           : { text: '컴퓨터가 지금 바빠서 켜지 못했어요. 잠시 뒤 다시 보내 보세요.', acts: A(['resend']) };
       case 'pc_busy': return { text: '컴퓨터에서 쓰는 중이에요. 잠시 뒤 다시 보내 보세요.', acts: A(['resend']) };
@@ -386,7 +387,7 @@
     try {
       var d = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (isObj(d) && Array.isArray(d.turns)) {
-        S.model = d.model === '35b' ? '35b' : '12b';
+        S.model = (MODEL_PICK === 'on' && d.model === '35b') ? '35b' : '12b';      // O-1429: 고르는 단추가 숨겨져 있으면 옛날에 눌러 둔 깊게는 쓰지 않는다
         S.turns = d.turns.filter(function (t) { return isObj(t) && t.id; });
         S.cutId = d.cutId || null; S.introSeen = !!d.introSeen; S.tipSeen = !!d.tipSeen; S.acks = Array.isArray(d.acks) ? d.acks.slice(0, 50) : [];
         S.genHist = Array.isArray(d.genHist) ? d.genHist.slice(0, 30) : []; S.held = typeof d.held === 'string' ? d.held : null;
@@ -714,16 +715,18 @@
     root.setAttribute('data-calm', calm() ? '1' : '');
     mascotSync(act);                                                       // O-1422: 캐릭터 자세(스위치 JARVIS_MASCOT 이 꺼지면 아무 일도 안 한다)
     var f = el.seg.querySelectorAll('button');
+    if (MODEL_PICK !== 'on') S.model = '12b';
     f[0].setAttribute('aria-pressed', S.model === '12b' ? 'true' : 'false'); f[1].setAttribute('aria-pressed', S.model === '35b' ? 'true' : 'false');
     var qn = queued().length, qon = QUEUE === 'on';
     f[0].disabled = f[1].disabled = busy || qn > 0;
     var hint = '';
     if (S.model === '35b') hint = '조금 더 꼼꼼해요. 켜는 데 1~2분 걸려요.';
     else hint = '빠르게 답해요.';
+    if (MODEL_PICK !== 'on') hint = '';                                    // O-1429: 모델을 고르지 않으니 모델 안내 글도 없다
     var run = ST.link && ST.link.model;
-    if (!busy && run && ST.link.state !== 'sleeping' && ST.link.state !== 'off' && run !== S.model)
+    if (MODEL_PICK === 'on' && !busy && run && ST.link.state !== 'sleeping' && ST.link.state !== 'off' && run !== S.model)
       hint = '지금은 ‘' + (run === '35b' ? '깊게’가' : '빠름’이') + ' 켜져 있어요. 바꾸는 데 ' + (S.model === '35b' ? '30~40초' : '15초') + ' 걸려요.';   // 조사: ‘빠름’이 / ‘깊게’가
-    if (ST.link && ST.link.window && run && run !== S.model && !busy)
+    if (MODEL_PICK === 'on' && ST.link && ST.link.window && run && run !== S.model && !busy)
       hint += ' 컴퓨터의 자비스 창이 열려 있어요. 모델을 바꾸면 그 창은 다음 글에서 잠깐 다시 불러와요.';
     if (UX === 'on') {                                                     // O-1330: 모델 설명은 고르는 단추 바로 옆(입력 줄 위)에, 위 띠에는 따로 알릴 것만
       var nt = '';
@@ -736,9 +739,10 @@
         if (busy || qn > 0 || nt === '빠르게 답해요' || nt === '꼼꼼하게 답해요') nt = '';
         else if (nt === '꼼꼼하게 답해요 · 켜는 데 1~2분') nt = '켜는 데 1~2분';
       }
-      if (EASY !== 'on' && info.dot === 'ok' && (nt === '빠르게 답해요' || nt === '꼼꼼하게 답해요')) nt = '준비됐어요 · ' + nt;        // 준비된 평소 상태는 위 띠를 접고 여기에 한 줄로(위 띠는 할 말이 있을 때만 보인다)
+      if (MODEL_PICK !== 'on') nt = (EASY !== 'on' && info.dot === 'ok') ? '준비됐어요' : '';      // O-1429: 모델 안내 대신 준비 상태만
+      else if (EASY !== 'on' && info.dot === 'ok' && (nt === '빠르게 답해요' || nt === '꼼꼼하게 답해요')) nt = '준비됐어요 · ' + nt;        // 준비된 평소 상태는 위 띠를 접고 여기에 한 줄로(위 띠는 할 말이 있을 때만 보인다)
       if (el.mnote) el.mnote.textContent = nt;
-      hint = (ST.link && ST.link.window && run && run !== S.model && !busy) ? '컴퓨터의 자비스 창이 열려 있어요. 모델을 바꾸면 그 창은 다음 글에서 잠깐 다시 불러와요.' : '';
+      hint = (MODEL_PICK === 'on' && ST.link && ST.link.window && run && run !== S.model && !busy) ? '컴퓨터의 자비스 창이 열려 있어요. 모델을 바꾸면 그 창은 다음 글에서 잠깐 다시 불러와요.' : '';
       if (el.seg) el.seg.setAttribute('title', nt);
       root.classList.toggle('jv-hint-on', !!hint);                             // 좁은 화면에서 접어 두던 안내 칸을 이 경우엔 펼쳐 둔다
       var inBubble = EASY === 'on' && !!act && !ST.err && act.link !== 'down';   // 진행 글이 말풍선에 이미 있으면 위 띠에 또 쓰지 않는다
@@ -1308,6 +1312,9 @@
   }
   function fail(t, code, extra) {
     if (t.st === 'err' || t.st === 'done') return;
+    if (MODEL_PICK !== 'on' && code === 'ram_low' && extra && extra.wanted === '35b' && !t.kind && !(t.files && t.files.length) && !t.autoFast) {   // O-1429: 깊게가 안 켜지면 묻지 않고 조용히 빠름으로 다시 보낸다
+      t.autoFast = 1; resend(t, { model: '12b' }); return;
+    }
     if (code === 'making' && t.fromHeld != null && GEN === 'on') {          // 보류했던 글이 아직 「만드는 중」에 걸림 → 글을 되살려 잠시 뒤 다시
       var i0 = S.turns.indexOf(t); if (i0 >= 0) S.turns.splice(i0, 1); if (SY) SY.removed(t);
       queueAck(t.id); S.held = t.q; save(true); renderLog(); paintAll();
@@ -1796,6 +1803,7 @@
     el = { log: $('jvLog'), input: $('jvInput'), send: $('jvSend'), dot: $('jvDot'), stx: $('jvStatusTx'), seg: $('jvSeg'), hint: $('jvHint'),
            bar: $('jvBar'), longmsg: $('jvLong'), newBtn: $('jvNew'), nameBtn: $('jvNameBtn'), menuBtn: $('jvMenuBtn') };
     for (var k in el) if (!el[k]) return false;
+    if (MODEL_PICK !== 'on') { root.classList.add('jv-nopick'); el.seg.hidden = true; }      // O-1429: 빠름/깊게 단추 숨김(자리도 없앤다)
     GEN = (c && c.gen === 'on') ? 'on' : 'off';
     QUEUE = (c && c.queue === 'on') ? 'on' : 'off';
     FIX = (c && c.fix === 'on') ? 'on' : 'off';
@@ -1888,7 +1896,7 @@
     if (EASY === 'on') initEasy();
     BASICS = (c && c.basics === 'on' && global.MediaView && global.JarvisFiles) ? 'on' : 'off';
     if (BASICS === 'on') initBasics();
-    el.seg.addEventListener('click', function (ev) {
+    if (MODEL_PICK === 'on') el.seg.addEventListener('click', function (ev) {
       var b = ev.target.closest('button'); if (!b || b.disabled) return;
       var m = b.getAttribute('data-m'); if (m === S.model) return;
       S.model = m; save(true); paintTop();
