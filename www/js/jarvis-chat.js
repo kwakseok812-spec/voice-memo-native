@@ -1205,6 +1205,7 @@
       if (o.heard != null) qt.heard = String(o.heard).slice(0, 2000);
       if (o.fixes && o.fixes.length) qt.fixes = o.fixes;
       if (o.filler) qt.filler = 1;
+      if (o.autoFast) qt.autoFast = 1;
       if (rq) { qt.rq = rq; RQ = null; paintReply(); }
       S.turns.push(qt); save(true);
       el.input.value = ''; grow();
@@ -1221,6 +1222,7 @@
     if (o.heard != null) t.heard = String(o.heard).slice(0, 2000);          // O-1291: 말로 들은 그대로(폰 안에만 · 낱말표에 채울 틀린 말을 모으려고)
     if (o.fixes && o.fixes.length) t.fixes = o.fixes;
     if (o.filler) t.filler = 1;
+    if (o.autoFast) t.autoFast = 1;
     if (GEN === 'on' && S.mode === 'order') { t.kind = 'order'; S.mode = ''; paintFoot(); }
     if (o.fromHeld != null) t.fromHeld = o.fromHeld;
     if (side) t.side = 1;
@@ -1313,7 +1315,7 @@
   function fail(t, code, extra) {
     if (t.st === 'err' || t.st === 'done') return;
     if (MODEL_PICK !== 'on' && code === 'ram_low' && extra && extra.wanted === '35b' && !t.kind && !(t.files && t.files.length) && !t.autoFast) {   // O-1429: 깊게가 안 켜지면 묻지 않고 조용히 빠름으로 다시 보낸다
-      t.autoFast = 1; resend(t, { model: '12b' }); return;
+      resend(t, { model: '12b', autoFast: 1 }); return;      // 새 턴에 표시를 넘겨 같은 질문은 한 번만 자동 재전송
     }
     if (code === 'making' && t.fromHeld != null && GEN === 'on') {          // 보류했던 글이 아직 「만드는 중」에 걸림 → 글을 되살려 잠시 뒤 다시
       var i0 = S.turns.indexOf(t); if (i0 >= 0) S.turns.splice(i0, 1); if (SY) SY.removed(t);
@@ -2013,7 +2015,7 @@
     init: init, open: open, back: back, isOpen: isOpen,
     sheetOpen: function () { return !!sheetEl || (SQ !== null && isOpen()); }, closeSheet: function () { if (sheetEl) closeSheet(); else closeSearch(); },
     quote: function () { return RQ ? { label: '답장', text: RQ.t } : null; }, quoteClear: function () { RQ = null; paintReply(); }, quoteJump: function () { if (RQ) jumpTo(RQ.id, RQ.s); },
-    nativeHint: function () { return UX === 'on' ? '자비스(' + (S.model === '35b' ? '깊게' : '빠름') + ')에게 말하기' : null; },
+    nativeHint: function () { return UX === 'on' ? (MODEL_PICK === 'on' ? '자비스(' + (S.model === '35b' ? '깊게' : '빠름') + ')에게 말하기' : '자비스에게 말하기') : null; },
     _s: function () { return S; }, _st: function () { return ST; }, _send: send, _gen: function () { return GEN; }, _queue: function () { return QUEUE; }
   };
 })(window);
