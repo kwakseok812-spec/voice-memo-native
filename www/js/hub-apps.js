@@ -42,6 +42,10 @@
     return s;
   }
 
+  /* v11.13(O-1502): 방학 동안 감추는 수업 실습앱 카드(주소로 판정 — 서버 목록·원본 파일은 그대로). 수업 통합앱을 넣을 때까지. 스위치 HUB_LABS(app.js) */
+  var LAB_URL = /^https:\/\/dmu-bio\.github\.io\/(gene-analysis-lab|pbl)(?=[\/?#]|$)/i;
+  var hideLabs = false;
+
   /* 서버가 준 목록 → 화면용 {enabled, cats:[{id,title,emoji,apps:[...]}] (카드가 있는 분류만), reg, count}. 쓸 수 없는 모양이면 null.
    *   · 카드가 하나도 없고 규정 칸도 없으면 null(빈 목록으로 저장해 둔 목록을 덮지 않게 — 「못 불러옴」으로 본다) */
   function normalize(m) {
@@ -58,6 +62,7 @@
       if (!isObj(a)) return;
       var url = safeUrl(a.url), name = str(a.name, 60), c = byId[a.cat];
       if (!url || !name || !c) return;
+      if (hideLabs && LAB_URL.test(url)) return;
       var id = str(a.id, 40) || ('app' + count); if (seen[id]) id = id + '-' + count; seen[id] = 1;
       c.apps.push({ id: id, name: name, icon: str(a.icon, 8), desc: str(a.desc, 80), url: url }); count++;
     });
@@ -82,7 +87,9 @@
     return '목록을 가져오는 중입니다';
   }
 
-  var HubPure = { safeUrl: safeUrl, normalize: normalize, fmtDay: fmtDay, sayFor: sayFor, esc: esc, KEY: KEY, DEFAULT_WAIT: DEFAULT_WAIT, DEFAULT_COST: DEFAULT_COST };
+  function setHideLabs(v) { hideLabs = !!v; }
+
+  var HubPure = { setHideLabs: setHideLabs, safeUrl: safeUrl, normalize: normalize, fmtDay: fmtDay, sayFor: sayFor, esc: esc, KEY: KEY, DEFAULT_WAIT: DEFAULT_WAIT, DEFAULT_COST: DEFAULT_COST };
   if (typeof module !== 'undefined' && module.exports) { module.exports = { HubPure: HubPure }; }
   if (typeof document === 'undefined') return;   // node 시험: 화면 부분은 건너뜀
 
@@ -270,7 +277,7 @@
   function back() { return false; }   // 목록 화면은 열린 창이 없다 — 홈으로 가는 것은 app.js
 
   function init(c) {
-    ctx = c; loadSaved(); build();
+    ctx = c; setHideLabs(c && c.hideLabs); loadSaved(); build();
     if (!S.m) S.status = 'idle';
     return true;
   }

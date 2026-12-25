@@ -4276,6 +4276,7 @@
   APP_VERSION = 'v11.09';       // v11.09(O-1425): ① 홈 「K」 칸 얼굴(배경 뺀 그림)이 옷 72벌 전부에서 나온다(www/assets/k-cut 72장) ② 「오늘의 옷」 자동 후보를 39벌 → 71벌(+12/25 산타걸)로 넓힘 — 스위치 K_AUTO72·AUTO72_COSTUME(k-outfit-auto.js, 꺼짐 = v11.08 의 39벌과 똑같다) · 서버·권한 변경 0 · versionCode 253
   APP_VERSION = 'v11.10';       // v11.10(O-1425 방침 변경): 오늘의 옷을 날씨·일정·요일 없이 72벌에서 날마다 랜덤(날짜만으로 정해 폰·PC가 같은 옷, 전날·최근 10일 안 겹침, 12/25 산타걸 고정) — 스위치 K_AUTO_RANDOM·K_XMAS_FIXED(k-outfit-auto.js, 꺼짐 = v11.09 의 규칙 방식) · 얼굴 누끼 72벌은 그대로 · 서버·권한 변경 0 · versionCode 254
   APP_VERSION = 'v11.12';       // v11.12(O-1429): 자비스 방 빠름/깊게 고르는 단추 숨김(스위치 MODEL_PICK, jarvis-chat.js). v11.11(O-1427): 홈 「K」·「자비스」 칸 글자를 없애고 그림을 1.5배(69px)로 키워 같은 크기로 — K 누끼 72장 240px 로 다시 뽑음 · 스위치 K_AVATAR_BIG(꺼짐 = v11.10 모양) · versionCode 255
+  APP_VERSION = 'v11.13';       // v11.13(O-1502): 「업무 앱」에서 「유전자분석 실습」·「PBL」 카드를 뺌(스위치 HUB_LABS, hub-apps.js). 실습앱·서버·목록 원본은 그대로
   // (v10.77 이전 설명, O-1325)  v10.77(O-1325 3단계): 「크레딧 채팅」 → 「리저브」(스위치 [케이 | 리저브]·머리·빈 화면·입력 안내, 이름은 credit-chat.js 상수 한 곳) · 모델 선택을 Haiku / Sonnet / Opus 칩(빠름·기본·꼼꼼)으로 바꿔 입력창 바로 위로(PC 화면과 같은 이름) · 위쪽 띠를 한 줄로(남은 약 $ · 오늘 $, 누르면 자세히) · 문서 결과 파일 카드(워드·발표·엑셀·PDF — 한 번 눌러 받으면 저장 확인 뒤 앱 문서 뷰어로 열고 뒤로 = 리저브 방) · 진행 숫자·경과 시간(「파일 만드는 중… · 4단계 · 0:42」) · 멈추기 · 이어서 · 최근 파일(op=cancel·recent, PC 응답기 새 판 필요 — 옛 응답기면 멈추기·최근 파일만 안 되고 나머지는 그대로) · 문서 만들기 기다림 20분 · versionCode 221
   // (v10.76 이전 설명)        v10.76(O-1322 후속): ① 자비스 방에 문서 올리기 — 입력 줄 [＋]로 워드·엑셀·PPT·한글·PDF 를 3개(각 40MB)까지 붙이면 고르는 즉시 이름·종류·크기를 보여 주고, 보내면 컴퓨터의 자비스가 읽거나 사본으로 고쳐 답 아래 [받기]로 돌려준다(이어서 말하면 같은 문서로 계속, [끝내기]) · 스위치 JARVIS_ATTACH(컴퓨터 쪽 문서 작업이 켜진 뒤에만 쓸 수 있다) ② 좁은 폰 화면 — 자비스 방 위쪽(모델 고르기·상태·안내)을 한 줄로 줄이고(눌러서 펼침) 대화를 내려 읽으면 접는다, 글을 쓰려고 입력 바가 열리면 위쪽 띠를 숨기고 가장 최근 대화가 덮이지 않게 맨 아래로, 키보드가 화면 위에 겹치는 기기에서 입력 줄을 키보드 위로 · 크레딧 방의 위 띠도 내려 읽을 땐 접음 · 스위치 ROOM_FIT · 새 권한·서버 변경 0 · versionCode 220
   // (v10.75 이전 설명)        v10.75: 크레딧 채팅 사진 첨부 때 뜨던 확인창 삭제(교수님 지시) · versionCode 219
@@ -11135,11 +11136,13 @@
   var REG_IN = REG_IN_HUB !== 'off' && HUB_APPS !== 'off' && HUB_REG !== 'off';
   /* v9.80(O-0781) 스위치 POINT_APPS: 'on' = 「업무 앱」 화면 맨 위에 「포인트 앱 바로 열기」 7장(폰 앱 열기) · 'off' = 이 묶음만 사라진다(나머지 업무 앱 화면은 v9.79 와 같음). 목록은 phone-apps.js 의 고정 배열. */
   var POINT_APPS = 'on';
+  /* v11.13(O-1502) 스위치 HUB_LABS: 'off' = 「업무 앱」에서 「유전자분석 실습」·「PBL」 카드를 감춘다(방학 · 수업 통합앱 전까지) · 'on' = 예전처럼 보인다. */
+  var HUB_LABS = 'off';
   var hubView = $('hubView');
   function openHub() { if (window.HubApps && HubApps.open) { try { HubApps.open(); } catch (e) { openScreen(hubView); } } else openScreen(hubView); }
   if ((HUB_APPS !== 'off' || HUB_REG !== 'off') && window.HubApps) {
     try {
-      HubApps.init({ toast: toast, getPass: getSyncPass, openScreen: function () { openScreen(hubView); }, showGate: function (f) { showSyncGate(!!f); }, mode: HUB_OPEN, points: POINT_APPS !== 'off', regIn: REG_IN });
+      HubApps.init({ toast: toast, getPass: getSyncPass, openScreen: function () { openScreen(hubView); }, showGate: function (f) { showSyncGate(!!f); }, mode: HUB_OPEN, points: POINT_APPS !== 'off', regIn: REG_IN, hideLabs: HUB_LABS === 'off' });
       var hubGrid = $('homeTools'), hubSub = hubGrid && hubGrid.querySelector('.tools-sub');
       if (HUB_APPS !== 'off' && $('btnHub')) {
         if (hubGrid && hubSub) hubGrid.insertBefore($('btnHub'), hubSub);   // 홈 도구 맨 끝(사진첩 다음) — 기존 칸 자리는 그대로
