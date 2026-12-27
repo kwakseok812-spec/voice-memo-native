@@ -71,7 +71,7 @@
     p = p.replace(/\([^)]*\)|\[[^\]]*\]|（[^）]*）/g, ' ');            // 괄호 안 보충(층·호실 등)은 뺀다
     var toks = p.split(/[\s,·\/|]+/).filter(Boolean);
     var keep = toks.filter(function (t, i) {
-      // 주소의 번지는 지우지 않는다: 「세종대로 110」「겸재로29길 27」「역삼동 123-4」
+      // 주소의 번지는 지우지 않는다: 「세종대로 110」「예시로12길 34」「역삼동 123-4」
       if (/^\d+(-\d+)?$/.test(t) && i > 0 && /((로|길)|[^\d](동|리|가))$/.test(toks[i - 1])) return true;
       return !ROOM_TOKEN.some(function (re) { return re.test(t); });
     });
