@@ -91,3 +91,14 @@ html[data-cxentry="on"][data-cxentry] .ky-deck > .ky-talk.cx-ent{order:2}
 html[data-cxn] #btnCodex,html[data-cxn] .cx-ent{position:relative}
 html[data-cxn] #btnCodex::after,html[data-cxn] .cx-ent::after{content:var(--cxn);position:absolute;top:4px;right:4px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:var(--rec,#e5484d);color:#fff;font-size:13px;font-weight:800;line-height:22px;text-align:center;font-style:normal;pointer-events:none;z-index:3}
 html[data-cxn] .cv-dk.cx-ent::after{top:-6px;right:-2px;min-width:18px;height:18px;line-height:18px;font-size:11px;padding:0 4px}
+
+/* O-1552 질문 시각과 답변 도구. 말풍선 밖에 두어 본문 선택에 섞이지 않는다. */
+#codexView .cx-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:-6px 0 6px 2px;color:var(--muted);font-size:12px}
+#codexView .cx-tools time{font-variant-numeric:tabular-nums;margin-right:3px}
+#codexView .cx-action{font:inherit;font-weight:650;border:1px solid var(--glass-b);color:var(--text);background:var(--glass);padding:5px 10px;min-height:36px;border-radius:12px;cursor:pointer}
+#codexView .cx-action:active{opacity:.65}
+#codexView .cx-action:focus-visible{outline:2px solid var(--cx-a)}
+#codexView .cx-recover{font-size:14px;background:var(--bg1)}
+#codexView .cx-chip button:disabled{opacity:.4}
+html[data-cxn] .cv-dock .cv-dk.cx-ent{min-width:46px}
+html[data-cxn] .cv-dock .cv-dk.cx-ent::after{top:-9px;right:0;line-height:17px;height:17px}

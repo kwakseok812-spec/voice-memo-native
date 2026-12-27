@@ -5,6 +5,8 @@
 (function (global) {
   'use strict';
   var ctx = null, root, log, input, sendBtn, stat, timer = 0, jobs = null, busy = false, sending = false, pending = null, seq = 0, sig = '', badPass = null;
+  var CHAT_TOOLS = true; // O-1552 말풍선 도구·단축키
+  var fileSeq = 0, resetting = false, inFlight = [], follow = false, draftRevision = 0;
   var WAIT = { queued: 'PC가 받기를 기다리는 중', running: 'Codex가 일하는 중' };
   var att = [], preparing = 0, chips, fileIn, camIn, MAX_MB = 2048, TOTAL_MB = 2048;   // APK 는 받고, 다른 실행 파일은 그대로 막는다
   var PART = 30 * 1048576;                 // 큰 파일은 이 크기로 나눠 한 조각씩만 읽어 올린다(PC codex_files.PART_BYTES)
@@ -23,12 +25,36 @@
     if (text != null) e.textContent = text;
     return e;
   }
+  function action(label, fn) {
+    var b = node('button', 'cx-action', label);
+    b.type = 'button'; b.addEventListener('click', fn); return b;
+  }
+  function reuse(j) {
+    if (resetting || sending) { ctx.toast('전송이 끝나면 질문을 불러올 수 있어요.'); return; }
+    if (input.value.trim() && input.value !== j.prompt &&
+        !global.confirm('입력 중인 글을 이 질문으로 바꿀까요?')) return;
+    input.value = j.prompt; draftRevision++; fit();
+    if ((j.files || []).length || att.length) ctx.toast('글만 불러왔어요. 보낼 첨부파일을 확인해 주세요.', 3500);
+    if (input.readOnly && global.SmartNativeInput) global.SmartNativeInput.open('codex');
+    else { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+  }
+  function tools(j) {
+    var bar = node('div', 'cx-tools');
+    var dt = new Date(j.created_at);
+    if (!isNaN(dt.getTime())) {
+      var t = node('time', '', (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' +
+        ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2));
+      t.dateTime = dt.toISOString(); t.title = '질문을 보낸 시각'; bar.appendChild(t);
+    }
+    if (j.reply && ctx.copy) bar.appendChild(action('답변 복사', function () { ctx.copy(j.reply); }));
+    if (j.prompt) bar.appendChild(action(j.state === 'failed' ? '수정 후 재시도' : '질문 불러오기', function () { reuse(j); }));
+    return bar;
+  }
   function render() {
     var s = JSON.stringify(jobs);
     if (s === sig) return;
-    var stick = !sig || document.documentElement.scrollHeight - window.scrollY - window.innerHeight < 120;
-    sig = s; log.textContent = '';
-    if (jobs && visible() && ctx.onRead) ctx.onRead();          // 방에서 새 내용을 본 것 = 읽음
+    var stick = follow || !sig || document.documentElement.scrollHeight - window.scrollY - window.innerHeight < 120;
+    sig = s; follow = false; log.textContent = '';
     if (!jobs) { log.appendChild(node('div', 'cx-empty', '대화를 불러오는 중이에요')); return; }
     if (!jobs.length) log.appendChild(node('div', 'cx-empty', 'PC에서 시킬 일을 적어 주세요.\n＋로 사진·문서·코드 파일도 함께 보낼 수 있어요.'));
     jobs.forEach(function (j) {
@@ -45,12 +71,13 @@
         if (j.used && j.used.model) a.appendChild(node('small', 'cx-used', ((modelInfo(j.used.model) || {}).name || j.used.model) + ' · ' + (EFFORT[j.used.effort] || '모델 기본')));
       }
       log.appendChild(a);
+      if (CHAT_TOOLS && !WAIT[j.state]) log.appendChild(tools(j));
     });
-    if (stick) requestAnimationFrame(function () { window.scrollTo(0, document.documentElement.scrollHeight); });
+    if (stick) requestAnimationFrame(function () { if (visible()) window.scrollTo(0, document.documentElement.scrollHeight); });
   }
   function paintBusy() {
     busy = !!(jobs && jobs.some(function (j) { return WAIT[j.state]; }));
-    sendBtn.setAttribute('aria-disabled', busy || sending ? 'true' : 'false');
+    sendBtn.setAttribute('aria-disabled', resetting || preparing || busy || sending ? 'true' : 'false');
   }
 
   /* ---- 모델·노력 고르기: 목록은 1호관 PC 가 올린 것만(이 계정에서 되는 것). '' = 기본(PC Codex 앱 설정) ---- */
@@ -90,18 +117,20 @@
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(refresh, ms); }
   function refresh() {
     clearTimeout(timer);
-    if (!visible()) return;                    // 방을 떠나면 조회를 멈춘다(open 이 다시 시작)
+    if (!visible() || resetting) return;
     var p = pass(), my = ++seq;
     if (!p || p === badPass) { setStat('연동 암호 필요', 'off'); schedule(3000); return; }   // 암호를 넣으면 알아서 이어진다
     loadModels();
     global.OfficeBridge.listCodex(p).then(function (list) {
-      if (my !== seq) return;
+      if (my !== seq || !visible()) return;
+      var read = sig !== JSON.stringify(list) || readOnOpen;
       jobs = list; render(); paintBusy();
+      if (read && ctx.onRead) { readOnOpen = false; ctx.onRead(); }
       if (!sending) setStat(busy ? '작업 중' : '연결됨', busy ? 'busy' : 'ok');   // 올리는 동안에는 진행 % 를 덮지 않는다
       schedule(busy ? 3000 : 20000);
     }).catch(function (e) {
-      if (my !== seq) return;
-      setStat('못 불러옴', 'off');
+      if (my !== seq || !visible()) return;
+      if (!sending) setStat('재연결 중', 'off');
       if (!jobs) { log.textContent = ''; sig = ''; log.appendChild(node('div', 'cx-empty', e.message || '대화를 못 불러왔어요.')); }
       if (e.badpass) { badPass = p; ctx.askPass('연동 암호를 다시 넣어 주십시오.'); schedule(3000); return; }
       schedule(10000);
@@ -122,6 +151,7 @@
     return b;
   }
   function paintChips() {
+    paintBusy();
     chips.hidden = !att.length && !preparing;
     chips.textContent = '';
     att.forEach(function (f, i) {
@@ -129,10 +159,17 @@
       c.appendChild(node('b', '', f.name));
       c.appendChild(node('small', '', global.JarvisPure.fmtSize(f.size)));
       var x = node('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', f.name + ' 빼기');
-      x.addEventListener('click', function () { if (sending) return; att.splice(i, 1); paintChips(); });
+      x.disabled = inFlight.indexOf(f) >= 0;
+      x.addEventListener('click', function () {
+        if (inFlight.indexOf(f) >= 0) return;
+        att.splice(i, 1); discard(f); paintChips();
+      });
       c.appendChild(x); chips.appendChild(c);
     });
     if (preparing) chips.appendChild(node('span', 'cx-chip', '사진을 준비하는 중'));
+  }
+  function discard(f) {
+    try { if (f.drop) Promise.resolve(f.drop()).catch(function () {}); } catch (e) {}
   }
   function whyNot(f) {
     var P = global.JarvisPure, ext = P.extOf(f.name);
@@ -150,9 +187,11 @@
     var bad = [];
     Array.prototype.slice.call(list || []).forEach(function (f) {
       var why = whyNot(f);
-      if (why) { bad.push(why); return; }
+      if (why) { bad.push(why); discard(f); return; }
+      var order = ++fileSeq;
       var P = global.JarvisPure, push = function (x) {
-        att.push({ blob: x.blob, name: P.shortName(x.name), size: x.size, oname: f.name, osize: f.size, drop: f.drop });
+        att.push({ order: order, blob: x.blob, name: P.shortName(x.name), size: x.size, oname: f.name, osize: f.size, drop: f.drop });
+        att.sort(function (a, b) { return a.order - b.order; });
         paintChips();
       };
       if (!P.isImage(f.name) || f.lazySlice) { push({ blob: f, name: f.name, size: f.size }); return; }
@@ -195,33 +234,49 @@
   }
 
   function send() {
-    var text = input.value.trim();
+    var raw = input.value, text = raw.trim(), revision = draftRevision;
+    if (resetting) return;
+    if (raw.length > 12000) { ctx.toast("한 번에 12,000자까지 보낼 수 있어요."); return; }
+    if (att.reduce(function (total, f) { return total + f.size; }, 0) > TOTAL_MB * 1048576) {
+      ctx.toast('한 번에 올릴 수 있는 합계는 2GB예요. 파일을 나누어 보내 주세요.'); return;
+    }
     if (preparing) { ctx.toast('사진을 준비하는 중이에요. 잠시만요.'); return; }
     var files = att.slice();
     if (!text && !files.length) return;
     if (!text) text = '첨부한 파일을 확인해 주세요.';
     if (!pass()) { ctx.askPass('연동 암호를 넣어 주십시오.'); return; }
-    if (sending || busy) { ctx.toast('앞 작업이 끝난 뒤 보내 주세요.'); return; }
+    if (sending || busy) { ctx.toast('입력한 글은 남아 있어요. 앞 작업이 끝나면 보내 주세요.'); return; }
     var choice = { model: opt.model, effort: opt.effort };
-    var key = text + '|' + choice.model + '|' + choice.effort + '|' + files.map(function (f) { return f.name + ':' + f.size; }).join(',');
+    var key = JSON.stringify([text, choice.model, choice.effort, files.map(function (f) { return f.order; })]);
     if (!pending || pending.key !== key) pending = { id: global.OfficeBridge.uuid(), key: key, done: {} };   // 다시 눌러도 같은 번호 = 두 번 실행 안 됨
     var id = pending.id, p = pass();
-    sending = true; paintBusy();
-    var lock = null;
+    sending = true; inFlight = files; paintChips(); setStat('전송 중', 'busy');
+    var lock = null, released = false;
     if (files.length) {
       setStat('파일 올리는 중', 'busy');
-      try { navigator.wakeLock.request('screen').then(function (l) { lock = l; }, function () {}); } catch (e) {}   // 큰 파일: 화면이 꺼지지 않게(되는 기기만)
+      try { navigator.wakeLock.request('screen').then(function (l) { if (released) l.release(); else lock = l; }, function () {}); } catch (e) {}   // 큰 파일: 화면이 꺼지지 않게(되는 기기만)
     }
-    function unlock() { if (lock) { try { lock.release(); } catch (e) {} lock = null; } }
+    function unlock() { released = true; if (lock) { try { lock.release(); } catch (e) {} lock = null; } }
     (files.length ? upload(id, files, pending.done) : Promise.resolve([])).then(function (metas) {
       return global.OfficeBridge.sendCodex(p, id, text, metas, choice);
     }).then(function () {
-      pending = null; input.value = ''; fit(); unlock();
-      att.forEach(function (f) { if (f.drop) f.drop(); });          // 폰 입력 바가 앱 안에 만들어 둔 큰 사본 지우기
-      att = []; paintChips();
-      sending = false; seq++; refresh();
+      pending = null; unlock();
+      if (revision === draftRevision && input.value === raw) { input.value = ''; fit(); }
+      files.forEach(discard);
+      att = att.filter(function (f) { return files.indexOf(f) < 0; });
+      sending = false; inFlight = []; paintChips(); follow = true;
+      setStat('조회 중', 'busy');
+      seq++; refresh();
     }).catch(function (e) {
-      sending = false; unlock(); paintBusy();
+      sending = false; inFlight = []; unlock(); paintChips(); setStat('전송 실패', 'off');
+      if (raw && !input.value) { input.value = raw; fit(); }
+      if (raw && input.value !== raw) {
+        var restore = action('전송 실패한 글 불러오기', function () {
+          reuse({ prompt: raw, files: files });
+          if (input.value === raw) restore.remove();
+        });
+        restore.classList.add('cx-recover'); chips.parentNode.insertBefore(restore, chips);
+      }
       ctx.toast(e.message || '보내지 못했어요. 붙인 파일은 그대로 있어요.', 3500);
       if (e.badpass) ctx.askPass('연동 암호를 다시 넣어 주십시오.');
     });
@@ -229,20 +284,23 @@
   function newTalk() {
     var p = pass();
     if (!p) { ctx.askPass('연동 암호를 넣어 주십시오.'); return; }
-    if (busy || sending) { ctx.toast('일하는 중에는 새 대화를 시작할 수 없어요.'); return; }
+    if (resetting || busy || sending) { ctx.toast('일하는 중에는 새 대화를 시작할 수 없어요.'); return; }
     if (!global.confirm('새 대화를 시작할까요?\n지금 대화는 화면에서 비워지고, Codex도 이어받지 않아요.')) return;
+    resetting = true; seq++; paintBusy();
     global.OfficeBridge.newCodex(p).then(function () {
+      resetting = false;
       seq++; jobs = null; sig = ''; pending = null; render(); refresh();
       ctx.toast('새 대화를 시작했어요.');
-    }).catch(function (e) { ctx.toast(e.message || '새 대화를 시작하지 못했어요.', 3500); });
+    }).catch(function (e) { resetting = false; paintBusy(); refresh(); ctx.toast(e.message || '새 대화를 시작하지 못했어요.', 3500); });
   }
   function fit() { input.style.height = 'auto'; if (input.value) input.style.height = Math.min(input.scrollHeight, 120) + 'px'; else input.style.height = ''; }
 
+  var readOnOpen = false;
   function open() {
     if (!ctx) return;
     ctx.openScreen();
     render(); window.scrollTo(0, document.documentElement.scrollHeight);
-    if (ctx.onRead) ctx.onRead();
+    readOnOpen = true;
     if (!pass()) ctx.askPass('Codex를 쓰려면 연동 암호가 필요해요');
     refresh();
   }
@@ -261,8 +319,23 @@
     root.addEventListener('dragover', function (ev) { ev.preventDefault(); });
     root.addEventListener('drop', function (ev) { ev.preventDefault(); addFiles(ev.dataTransfer.files); });
     $('cxNew').addEventListener('click', newTalk);
-    input.addEventListener('input', fit);
-    document.addEventListener('visibilitychange', function () { if (visible()) refresh(); });
+    if (CHAT_TOOLS) input.addEventListener('paste', function (ev) {
+      var clip = ev.clipboardData;
+      if (!clip || !clip.files || !clip.files.length) return;
+      ev.preventDefault();
+      addFiles(clip.files);
+    });
+    input.addEventListener('input', function () { draftRevision++; fit(); });
+    if (CHAT_TOOLS) sendBtn.title = '보내기 (Ctrl 또는 ⌘ + Enter)';
+    if (CHAT_TOOLS) input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && !ev.isComposing && !ev.repeat) {
+        ev.preventDefault(); send();
+      }
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (visible()) { readOnOpen = true; refresh(); } else { seq++; clearTimeout(timer); }
+    });
+    global.addEventListener('online', function () { if (visible()) refresh(); });
     new MutationObserver(function () { if (visible()) refresh(); else clearTimeout(timer); }).observe(root, { attributes: true, attributeFilter: ['style'] });
     return true;
   }

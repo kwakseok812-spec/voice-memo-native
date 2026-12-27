@@ -32,6 +32,7 @@
   };
   var current = null;      // 현재 열려 있는 입력 대상('chat' | 'locker')
   var hiddenBar = null;    // 네이티브 입력 중 숨겨둔 웹 하단 바(.chatbar) — 닫힐 때 복원
+  var codexSent = false; // 보낸 뒤 자동으로 비워진 네이티브 칸이 전송 대기 글을 덮지 않게 한다.
   var lastOpen = 0;        // click/touchend 중복 방지용
 
   function el(id) { return id ? document.getElementById(id) : null; }
@@ -140,6 +141,7 @@
     if (now - lastOpen < 400) { current = target; return; }  // 탭 한 번에 이벤트가 두 번 와도 한 번만
     lastOpen = now;
     current = target;
+    codexSent = false;
     hideWebBar(ta);   // 웹 하단 바 숨김 → 화면엔 네이티브 입력 바 하나만
     niNote(true);
     var quote = hasNativeQuote() ? quoteFor(target) : null;   // (O-0545) · O-1370 자비스 방도
@@ -181,6 +183,10 @@
     var m = MAP[current]; var ta = el(m.input); var btn = el(m.send);
     if (!ta || !btn) return;
     ta.value = (ev && ev.text) || '';
+    if (current === 'codex') {
+      codexSent = true;
+      ta.dispatchEvent(new Event('input'));
+    }
     // v5.8: 네이티브 칩 상태를 이번 전송에 반영(웹 sendChatMsg 가 takeOpus 로 쓰고 끈다)
     if (MAP[current].opus && global.SmartOpus) { try { global.SmartOpus.set(!!(ev && ev.opus)); } catch (e) {} }
     try { btn.click(); } catch (e) {}
@@ -307,7 +313,7 @@
     restoreWebBar();
     if (!current) return;
     var m = MAP[current]; var ta = el(m.input);
-    if (ta) {
+    if (ta && !(current === 'codex' && codexSent && !(ev && ev.text))) {
       ta.value = (ev && ev.text) || '';
       try { ta.dispatchEvent(new Event('input')); } catch (_) {}   // 높이 자동조절 반영
     }
