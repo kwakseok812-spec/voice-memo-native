@@ -163,7 +163,8 @@
     } else if (k === 'lead') {
       h = '<b class="ph">책임저자 논문 — ' + SW[c.lead.s] + '</b>필수 요건은 SCI·등재급 책임저자(제1저자 또는 교신저자) 논문 1편 이상입니다.';
       if (c.lead.papers.length) {
-        h += '<ul class="ppl">' + c.lead.papers.map(function (p) {
+        var byId = {}; A.today.rows.forEach(function (r) { byId[r.id] = r; });
+        h += '<ul class="ppl">' + c.lead.papers.slice().sort(function (a, b) { return byId[a.id] && byId[b.id] ? newestFirst(byId[a.id], byId[b.id]) : 0; }).map(function (p) {
           var b = p.check === 'confirmed' ? '<span class="pb yes">확인됨</span>' : (p.check === 'need' ? '<span class="pb need">확인 필요</span>' : '<span class="pb asis">입력대로</span>');
           return '<li>' + esc(p.title) + ' <small>' + esc(p.journal) + ' · ' + (p.sci ? 'SCI급' : '등재급') + '</small> ' + b + '</li>';
         }).join('') + '</ul>';
@@ -342,6 +343,25 @@
     if (r.status === 'partial') return 'part';
     return 'in';
   }
+  /* O-1589: 항목 줄 순서 = 최신이 위. 화면 순서만 바꾼다(점수 계산은 이 순서를 쓰지 않는다).
+   *   열쇠 = 연*10000 + 월*100 + 일. 날짜가 없으면 0(맨 아래), 같으면 id 순. */
+  function ymdKey(y, m, d) {
+    y = parseInt(y, 10); m = parseInt(m, 10); d = parseInt(d, 10);
+    if (!(y >= 1900 && y <= 2100)) return 0;
+    var mm = m >= 1 && m <= 12 ? m : 0;
+    return y * 10000 + mm * 100 + (mm && d >= 1 && d <= 31 ? d : 0);
+  }
+  function rowDate(r) {
+    var v = isObj(r.v) ? r.v : {}, k;
+    function at(p) { return ymdKey(v[p + 'Year'], v[p + 'Month'], v[p + 'Day']); }
+    k = ymdKey(v.pubYear, v.pubMonth) || (r.code === '3-3' ? at('completion') : 0) || at('start') || at('completion') || at('end') || ymdKey(v.year, v.month);
+    if (k) return k;
+    var m = /^\s*(\d{4})(?:\s*-\s*([12]))?/.exec(String(r.ay || ''));          // 학년도: 1학기=3월, 2학기=9월로 본다(2026-2학기 꼴 포함)
+    if (m) { var sem = String(m[2] || v.semester || ''); return ymdKey(m[1], sem === '1' ? 3 : (sem === '2' ? 9 : 0)); }
+    var a = r.it && r.it._link && r.it._link.ach;                               // 날짜 칸이 없는 종류는 연결한 실적의 연도
+    return a ? ymdKey(a.year) : 0;
+  }
+  function newestFirst(a, b) { return (rowDate(b) - rowDate(a)) || (String(a.id) < String(b.id) ? -1 : 1); }
   var CATTXT = { unk: '확인 전', exc: '점수 제외', dup: '중복 의심', part: '부분 인정', 'in': '' };
   var FILTERS = [['all', '전체'], ['unk', '확인 전'], ['exc', '제외'], ['dup', '중복 의심']];
   function filterHit(f, r) {
@@ -398,7 +418,7 @@
       var all = A.today.rows.filter(function (r) { return r.code === code; }), rows = all.filter(function (r) { return filterHit(f, r); }), tot = A.today.itemTotals[code] || 0, lim = 99, more = 0;
       cnt += all.length;
       if (f !== 'all' && !rows.length) return;
-      rows.sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
+      rows.sort(newestFirst);
       if (f === 'all' && rows.length > 6 && !S.more[code]) { lim = 5; more = rows.length - 5; }
       body += pxGroupHead(code, tot, all.length);
       if (!rows.length) body += '<div class="px-none">아직 넣은 항목이 없습니다.</div>';
@@ -549,7 +569,7 @@
     codes.forEach(function (code) {
       var rows = A.today.rows.filter(function (r) { return r.code === code; }), tot = A.today.itemTotals[code] || 0;
       h += '<section class="pcard"><h3><span>' + esc(code + ' ' + ((R.names || {})[code] || '')) + ' <span class="pcnt">' + fmtS(tot) + '점 · ' + rows.length + '건</span></span>' + (S.edit ? '<button type="button" class="pbtn sm" data-add="' + code + '" aria-label="' + esc(code + ' 항목 추가') + '">＋ 추가</button>' : '') + '</h3><ul class="plist">';
-      rows.sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
+      rows.sort(newestFirst);
       if (!rows.length) h += '<li class="psb pnone">아직 넣은 항목이 없습니다.</li>';
       rows.forEach(function (r) {
         var tags = [];
@@ -669,5 +689,5 @@
     if (S.sec) { S.sec = 0; render(); return true; }
     return false;
   }
-  global.PromoTab = { init: init, open: open, back: back };
+  global.PromoTab = { init: init, open: open, back: back, sortKey: rowDate, newestFirst: newestFirst };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -297,6 +297,18 @@
     };
   }
 
+  /* O-1589: 같은 연도 안의 순서를 정할 「월」(YYYYMM00~YYYYMMDD). 그 항목의 연도와 같은 해의 날짜만 쓴다. 모르면 0(같은 해 안에서 뒤).
+   *   논문 권·호로는 추측하지 않는다. */
+  function monthKey(x) {
+    var y = toInt(x.year), d = dataOf(x);
+    if (!y) return 0;
+    function key(s) { var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(String(s || '')); return m && +m[1] === y && +m[2] >= 1 && +m[2] <= 12 ? y * 10000 + (+m[2]) * 100 + (+m[3] || 0) : 0; }
+    var got = key(x.item_date) || key(d.pub_ym) || key(d.start_ym) || key(d.grad_ym);
+    if (got) return got;
+    var fs = Array.isArray(d.filings) ? d.filings.filter(isObj) : [];          // 특허: 연도와 같은 해의 첫 등록일, 없으면 첫 출원일(연도 자동 제안과 같은 기준)
+    function first(list) { var a = list.map(key).filter(Boolean); return a.length ? Math.min.apply(null, a) : 0; }
+    return first(fs.filter(isRegF).map(function (f) { return f.reg_date; })) || first(fs.map(function (f) { return f.app_date; }));
+  }
   function sortItems(list, key) {
     var l = list.slice();
     l.sort(function (a, b) {
@@ -304,6 +316,7 @@
       var ya = toInt(a.year), yb = toInt(b.year);
       if (key === 'old') { if (ya !== yb) return (ya || 9999) - (yb || 9999); }
       else if (ya !== yb) return (yb || 0) - (ya || 0);
+      else { var ma = monthKey(a), mb = monthKey(b); if (ma !== mb) return mb - ma; }   // O-1589: 최신순은 같은 연도에서 최신 월 먼저
       return String(b.updated_at || '') < String(a.updated_at || '') ? -1 : 1;
     });
     return l;
